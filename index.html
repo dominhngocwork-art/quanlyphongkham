@@ -406,14 +406,19 @@ function subscribeStatic(){
 }
 function subscribeDay(){
   if (S.unsubDay) { try{S.unsubDay();}catch(e){} }
+  clearTimeout(S.dayTimer);
   S.visits = []; S.dayLoaded = false; S.selKham = null; S.selSoan = null; S.draft = null;
-  const t = setTimeout(()=>{ if(!S.dayLoaded) setBanner('Chưa tải được dữ liệu ngày này từ máy chủ. Kiểm tra kết nối mạng.', 'warn'); }, 10000);
-  S.unsubDay = S.db.collection(visitPath(S.day)).onSnapshot(s => {
+  if ($('#banner').classList.contains('warn')) setBanner('');
+  S.dayTimer = setTimeout(()=>{ if(!S.dayLoaded) setBanner('Chưa tải được dữ liệu ngày này từ máy chủ. Kiểm tra kết nối mạng.', 'warn'); }, 15000);
+  const onData = s => {
     S.visits = s.docs.map(d => Object.assign({}, d.data(), {id:d.id})).sort((a,b) => (a.stt||0)-(b.stt||0));
-    if (!s.metadata.fromCache && !S.dayLoaded){ S.dayLoaded = true; clearTimeout(t); if ($('#banner').classList.contains('warn')) setBanner(''); }
-    // keep draft in sync if someone else changed status
+    if (!s.metadata.fromCache && !S.dayLoaded){ S.dayLoaded = true; clearTimeout(S.dayTimer); if ($('#banner').classList.contains('warn')) setBanner(''); }
     scheduleRender();
-  }, e => { console.error(e); clearTimeout(t); setBanner('Lỗi tải dữ liệu: ' + (e && e.code), 'warn'); });
+  };
+  const onErr = e => { console.error(e); clearTimeout(S.dayTimer); setBanner('Lỗi tải dữ liệu: ' + (e && e.code), 'warn'); };
+  const q = S.db.collection(visitPath(S.day));
+  // Firebase: báo cả khi chỉ có "đã xác nhận với máy chủ" (dữ liệu không đổi, ví dụ ngày chưa có lượt khám)
+  S.unsubDay = S.db._fire ? q.onSnapshot({includeMetadataChanges: true}, onData, onErr) : q.onSnapshot(onData, onErr);
 }
 async function withLease(path, fn){
   if (S.db._fire){ const real = S.db._fs.doc(path); return withRetry(() => S.db._fs.runTransaction(tx => fn({ get: () => tx.get(real), set: d => { tx.set(real, d); return Promise.resolve(); } }))); }
