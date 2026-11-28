@@ -216,6 +216,13 @@ tr.click:hover{background:var(--surface-2)}
 @media (max-width:980px){.sticky{position:static}.c-day{grid-template-columns:1fr}}
 @media (max-width:700px){.hide-s{display:none}.f3{grid-template-columns:1fr 1fr}}
 .foot{color:var(--muted);font-size:12px;padding:10px 0 40px;text-align:center}
+.tag.new{background:var(--ok-bg);color:var(--ok-ink)}
+.tag.info{background:var(--info-bg);color:var(--info-ink)}
+.big-bill{background:var(--warn-bg);color:var(--warn-ink);border:1px solid var(--warn-line);border-radius:10px;padding:0 10px}
+.dup-g{border:1px solid var(--border);border-radius:10px;padding:8px 12px;margin-bottom:10px}
+.dup-g label{display:flex;gap:10px;align-items:flex-start;padding:6px 0;cursor:pointer;border-bottom:1px solid var(--grid)}
+.dup-g label:last-child{border-bottom:0}
+.dup-g input[type=radio]{margin-top:4px;width:16px;height:16px;flex:none}
 </style>
 </head>
 <body>
@@ -312,6 +319,22 @@ function parseQty(v){
 }
 function soLanTrongNgay(buoi){ return String(buoi||'').split(/[,;+\/]| và /).map(x=>x.trim()).filter(Boolean).length; }
 function tuoi(ns){ const y = +String(ns||'').slice(-4); return y > 1900 && y <= new Date().getFullYear() ? new Date().getFullYear() - y : ''; }
+// Số điện thoại bị mất số 0 đầu (Excel/Sheets đổi thành số): 9 chữ số -> thêm 0 (như fixPhone_ của script Sheets cũ)
+function fixPhone(v){ const s = String(v ?? '').trim(); const d = s.replace(/[\s.\-]/g,''); return (/^\d{9}$/.test(d) && d[0] !== '0') ? '0' + d : s; }
+const phoneDigits = v => fixPhone(v).replace(/\D/g,'');
+const isoDay = iso => { const d = new Date(iso); return iso && !isNaN(d) ? `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}` : ''; };
+const dayDiff = (a, b) => Math.round((Date.parse(b+'T00:00:00') - Date.parse(a+'T00:00:00')) / 86400000);
+const isNone = s => !String(s ?? '').trim() || /^(khong|k|ko|0|-|none)$/.test(norm(s));
+const soMa = ma => +((String(ma||'').match(/(\d+)\s*$/)||[])[1] || 0);
+// Các lần khám TRƯỚC ngày `ngay` của một bệnh nhân (theo danh sách lượt khám đã lưu trong hồ sơ)
+function prevVisits(ma, ngay){
+  const p = ma && S.patients.get(ma); const days = new Set();
+  if (p && Array.isArray(p.lk)) for (const r of p.lk){ const d = String(r).slice(0,10); if (d < ngay) days.add(d); }
+  const arr = [...days].sort(); const last = arr[arr.length-1] || '';
+  return { n: arr.length, last, gap: last ? dayDiff(last, ngay) : null };
+}
+const taiKham7 = pv => pv.gap != null && pv.gap <= 7; // như cột "Tái khám tuần trước" của Thống kê bệnh nhân cũ
+function lanTag(v){ const pv = prevVisits(v.maBN, v.ngay); return pv.n ? `<span class="tag" title="Lần trước ${viDate(pv.last)}">Lần ${pv.n+1}</span>` : '<span class="tag new">Mới</span>'; }
 
 /* ================= UI primitives ================= */
 let toastT;
@@ -367,7 +390,8 @@ function LocalDB(){
 }
 
 /* ================= state ================= */
-const DEFAULT_SETTINGS = { tenPK:'Phòng khám', diaChi:'', dienThoai:'', phiKham:50000, phuThu:50000, phuThuMacDinh:false, bacSi:[], loiDan:'Uống thuốc đúng hướng dẫn. Tái khám khi hết thuốc hoặc khi có bất thường.' };
+const DEFAULT_SETTINGS = { tenPK:'Phòng khám', diaChi:'', dienThoai:'', phiKham:50000, phuThu:50000, phuThuMacDinh:false, bacSi:[], loiDan:'Uống thuốc đúng hướng dẫn. Tái khám khi hết thuốc hoặc khi có bất thường.', lichKham:'', lienHe:'', inGia:false, khoGiay:'A5' };
+const BIG_BILL = 1000000; // toa từ 1 triệu được tô nổi bật ở quầy thuốc (như định dạng có điều kiện của Dashboard cũ)
 const S = {
   db:null, dl:null, mode:'loading',
   settings: JSON.parse(JSON.stringify(DEFAULT_SETTINGS)),
@@ -376,7 +400,7 @@ const S = {
   selKham: null, selSoan: null, draft: null, histCache: new Map(),
   bacSi: lsGet('pk-bacsi') || '',
   tdFilter:'all', bnSearch:'', bnPage:0, drugSearch:'', tkMode:'thang', tkYear:new Date().getFullYear(), tkMonth:new Date().getMonth()+1, tkData:null,
-  pickPat:null, imp:null
+  pickPat:null, imp:null, dupHidden: new Set()
 };
 function lsGet(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }
 function lsSet(k,v){ try { localStorage.setItem(k,v); } catch(e){} }
@@ -394,6 +418,7 @@ async function withRetry(fn, tries=3){
 }
 function subscribeStatic(){
   S.db.doc('cauhinh/chung').onSnapshot(s => { if (s.exists) S.settings = Object.assign({}, DEFAULT_SETTINGS, s.data()); scheduleRender(); }, e => console.error(e));
+  S.db.doc('cauhinh/trung').onSnapshot(s => { S.dupHidden = new Set((s.exists && s.data().an) || []); S._dupFor = null; if (S.route === 'benh-nhan') scheduleRender(); }, e => console.error(e));
   S.db.collection('thuoc').onSnapshot(s => { S.drugs = s.docs.map(d => Object.assign({}, d.data(), {id:d.id})).sort((a,b) => (a.thuTu??9999)-(b.thuTu??9999) || String(a.ten).localeCompare(String(b.ten),'vi')); scheduleRender(); }, e => console.error(e));
   for (let i=0;i<10;i++){
     const sh = 's'+i;
@@ -485,6 +510,7 @@ function applyRoute(){
   if (!canTab(S.route)){ const first = ROUTES.find(canTab); if (first && first !== S.route){ if (h) toast('Bạn không có quyền vào mục “' + TAB_LABELS[S.route] + '”.'); S.route = first; history.replaceState(null, '', '#' + first); } }
   ROUTES.forEach(r => { $('#v-'+r).hidden = r !== S.route; });
   $$('#tabs a').forEach(a => a.classList.toggle('on', a.dataset.r === S.route));
+  const on = $('#tabs a.on'); if (on && on.scrollIntoView) try { on.scrollIntoView({block:'nearest', inline:'nearest'}); } catch(e){}
   renderAll(true);
 }
 window.addEventListener('hashchange', applyRoute);
@@ -515,7 +541,7 @@ function searchPatients(q, limit=8){
   const toks = n.split(' ');
   const out = [];
   for (const p of S.patients.values()){
-    const hay = p._k || (p._k = norm([p.ten, p.namSinh, p.diaChi, p.dienThoai, p.ma].join(' ')));
+    const hay = p._k || (p._k = norm([p.ten, p.namSinh, p.diaChi, p.dienThoai, phoneDigits(p.dienThoai), p.ma].join(' ')));
     if (toks.every(t => hay.includes(t))) { out.push(p); }
   }
   out.sort((a,b) => String(b.lanCuoi||'').localeCompare(String(a.lanCuoi||'')) || String(a.ten).localeCompare(String(b.ten),'vi'));
@@ -577,7 +603,7 @@ function tdListHTML(){
   if (!S.dayLoaded && S.db && !S.db._local) return '<div class="empty">Đang tải…</div>';
   if (!list.length) return `<div class="empty"><h3>Chưa có bệnh nhân</h3><p>Phát số cho bệnh nhân đầu tiên ở khung bên trái.</p></div>`;
   return `<div class="scroll tall"><table><thead><tr><th>STT</th><th>Họ tên</th><th>NS</th><th class="hide-s">Địa chỉ</th><th>Giờ đến</th><th>Trạng thái</th><th class="r">Tổng tiền</th><th></th></tr></thead><tbody>
-    ${list.map(v => `<tr><td class="num"><b>${pad(v.stt,3)}</b></td><td><b>${esc(v.ten)}</b><div class="sm">${esc(v.maBN||'')}</div></td><td class="num">${esc(v.namSinh)}</td><td class="hide-s sm">${esc(v.diaChi)}</td><td class="num sm">${hhmm(v.gioDen)}</td><td>${chip(v.trangThai)}${v.bacSi&&v.trangThai!=='cho-kham'?`<div class="sm">${esc(v.bacSi)}</div>`:''}</td><td class="r num">${v.tongTien?fmt(v.tongTien):''}</td>
+    ${list.map(v => `<tr><td class="num"><b>${pad(v.stt,3)}</b></td><td><b>${esc(v.ten)}</b> ${lanTag(v)}<div class="sm">${esc(v.maBN||'')}</div></td><td class="num">${esc(v.namSinh)}</td><td class="hide-s sm">${esc(v.diaChi)}</td><td class="num sm">${hhmm(v.gioDen)}</td><td>${chip(v.trangThai)}${v.bacSi&&v.trangThai!=='cho-kham'?`<div class="sm">${esc(v.bacSi)}</div>`:''}</td><td class="r num">${v.tongTien?fmt(v.tongTien):''}</td>
     <td class="r" style="white-space:nowrap">${v.trangThai==='cho-kham'?`<button class="btn sm" data-edit="${esc(v.id)}">Sửa</button> <button class="btn sm danger" data-del="${esc(v.id)}">Hủy số</button>`:''}</td></tr>`).join('')}
   </tbody></table></div>`;
 }
@@ -587,7 +613,7 @@ function bindTdList(){
 }
 async function phatSo(){
   const g = k => ($('#tdF-'+k)?.value || '').trim();
-  const info = {}; PFIELDS.forEach(([k]) => info[k] = g(k));
+  const info = {}; PFIELDS.forEach(([k]) => info[k] = g(k)); info.dienThoai = fixPhone(info.dienThoai);
   if (!info.ten){ $('#tdErr').textContent = 'Vui lòng nhập họ tên.'; $('#tdF-ten').focus(); return; }
   const stt = parseInt(String($('#tdF-stt')?.value || '').replace(/\D/g,''), 10);
   if (!stt || stt < 1){ $('#tdErr').textContent = 'Vui lòng nhập số thứ tự.'; $('#tdF-stt').focus(); return; }
@@ -613,13 +639,15 @@ function editPatientModal(ma, visit){
   const p = S.patients.get(ma) || (visit ? {ma, ten:visit.ten, namSinh:visit.namSinh, diaChi:visit.diaChi, dienThoai:visit.dienThoai, luuY:visit.luuY, tienSu:visit.tienSu, diUng:visit.diUng} : null);
   if (!p) return;
   const m = openModal(`<h3>Hồ sơ bệnh nhân ${esc(ma)}</h3>
-    ${visit ? `<div class="field" style="max-width:140px"><label>Số thứ tự</label><input type="text" id="epStt" inputmode="numeric" value="${pad(visit.stt,3)}"></div>` : ''}
+    ${visit ? `<div class="field ac" style="background:var(--surface-2);padding:10px 12px;border-radius:10px"><label for="epQ">Bệnh nhân đã có hồ sơ cũ? Tìm hồ sơ đúng để chuyển lượt khám số ${pad(visit.stt,3)} sang</label><input type="search" id="epQ" placeholder="Tên, năm sinh, SĐT hoặc mã BN…" autocomplete="off"><div class="ac-list" id="epAc"></div></div>
+    <div class="field" style="max-width:140px"><label>Số thứ tự</label><input type="text" id="epStt" inputmode="numeric" value="${pad(visit.stt,3)}"></div>` : ''}
     ${PFIELDS.map(([k,l]) => `<div class="field"><label>${l}</label><input type="text" data-k="${k}" value="${esc(p[k])}"></div>`).join('')}
     <div class="sm bad" id="epErr"></div>
     <div class="actions"><button class="btn" data-a="no">Hủy</button><button class="btn primary" data-a="ok">Lưu</button></div>`);
   m.querySelector('[data-a=no]').onclick = closeModal;
+  if (visit) bindPatientPicker($('#epQ', m), $('#epAc', m), t => relinkAsk(visit, t), [ma]);
   m.querySelector('[data-a=ok]').onclick = async () => {
-    const np = Object.assign({}, p); $$('[data-k]', m).forEach(i => np[i.dataset.k] = i.value.trim()); delete np._k;
+    const np = Object.assign({}, p); $$('[data-k]', m).forEach(i => np[i.dataset.k] = i.value.trim()); delete np._k; np.dienThoai = fixPhone(np.dienThoai);
     if (!np.ten){ $('#epErr').textContent = 'Cần họ tên.'; return; }
     try {
       if (visit && $('#epStt')){ const ns = parseInt($('#epStt').value.replace(/\D/g,''),10); if (!ns){ $('#epErr').textContent = 'Số thứ tự không hợp lệ.'; return; } if (ns !== +visit.stt){ const d = S.visits.find(v => v.id !== visit.id && +v.stt === ns); if (d){ $('#epErr').textContent = `Số ${pad(ns,3)} đang là của ${d.ten}.`; return; } await patchVisit(visit, {stt: ns}); } }
@@ -631,6 +659,73 @@ function editPatientModal(ma, visit){
       closeModal(); toast('Đã lưu hồ sơ.'); scheduleRender();
     } catch(e){ $('#epErr').textContent = errMsg(e); }
   };
+}
+// Ô tìm bệnh nhân có danh sách gợi ý (dùng khi chuyển lượt khám / gộp hồ sơ)
+function bindPatientPicker(q, ac, onPick, exclude){
+  let idx = 0, res = [];
+  const draw = () => { ac.innerHTML = res.map((p,i) => `<div class="ac-it ${i===idx?'on':''}" data-i="${i}"><div><b>${esc(p.ten)}</b> <span class="m">${esc(patientLine(p))}</span></div><div class="m">${esc(p.ma)}${p.lanCuoi?' · '+viDate(p.lanCuoi):''}</div></div>`).join('') || (q.value.trim()?'<div class="ac-it"><span class="m">Không tìm thấy</span></div>':''); ac.classList.toggle('show', !!q.value.trim()); };
+  q.oninput = () => { res = searchPatients(q.value, 12).filter(p => !(exclude||[]).includes(p.ma)).slice(0,8); idx = 0; draw(); };
+  q.onkeydown = e => { if (e.key==='ArrowDown'){ idx=Math.min(idx+1,res.length-1); draw(); e.preventDefault(); } else if (e.key==='ArrowUp'){ idx=Math.max(idx-1,0); draw(); e.preventDefault(); } else if (e.key==='Enter' && res[idx]){ e.preventDefault(); ac.classList.remove('show'); onPick(res[idx]); } };
+  q.onblur = () => setTimeout(()=> ac.classList.remove('show'), 150);
+  ac.onmousedown = e => { const it = e.target.closest('[data-i]'); if (it){ e.preventDefault(); ac.classList.remove('show'); onPick(res[+it.dataset.i]); } };
+}
+const PINFO = p => ({ten:p.ten||'', namSinh:p.namSinh||'', diaChi:p.diaChi||'', dienThoai:p.dienThoai||'', luuY:p.luuY||'', tienSu:p.tienSu||'', diUng:p.diUng||''});
+const patRef = ma => S.db.collection(`bn/${shardOf(ma)}/ds`).doc(ma);
+// Hồ sơ tạo nhầm trong ngày (chưa có lần khám nào khác) thì xóa luôn khi chuyển lượt khám sang hồ sơ cũ
+function willDropPatient(o, v){ const ref = `${v.ngay}/${v.id}`; const lk = (Array.isArray(o.lk)?o.lk:[]).filter(r => r !== ref); return !lk.length && !S.visits.some(x => x.id !== v.id && x.maBN === o.ma) && isoDay(o.taoLuc) === v.ngay; }
+async function relinkAsk(visit, t){
+  const v = S.visits.find(x => x.id === visit.id) || visit; const o = v.maBN && S.patients.get(v.maBN);
+  const msg = `Lượt khám này sẽ gắn vào hồ sơ ${t.ma} – ${t.ten}${t.namSinh?' ('+t.namSinh+')':''}, dùng tiền sử, dị ứng và các lần khám cũ của hồ sơ đó. ` + (o ? (willDropPatient(o, v) ? `Hồ sơ ${o.ma} tạo nhầm hôm nay sẽ bị xóa vì chưa có lần khám nào khác.` : `Hồ sơ ${o.ma} vẫn được giữ nguyên.`) : '');
+  if (!(await confirmBox(`Chuyển số ${pad(v.stt,3)} sang hồ sơ ${t.ma}?`, msg, 'Chuyển'))) return;
+  try {
+    const r = await relinkVisit(v, t.ma);
+    if (S.draft && S.draft.id === v.id) S.draft.maBN = t.ma;
+    toast(`Đã chuyển số ${pad(v.stt,3)} sang ${t.ma}${r.removed ? ' · đã xóa hồ sơ ' + r.fromMa : ''}.`);
+    if (S.route === 'kham-benh') rKham(); else renderAll(true);
+  } catch(e){ console.error(e); toast(errMsg(e)); }
+}
+async function relinkVisit(v, toMa){
+  const fromMa = v.maBN; const t = S.patients.get(toMa); if (!t || fromMa === toMa) return {};
+  const ref = `${v.ngay}/${v.id}`; const info = Object.assign({maBN: toMa}, PINFO(t));
+  await patchVisit(v, info); S.histCache.delete(ref);
+  if (v.trangThai === 'cho-soan' || v.trangThai === 'xong') await linkVisitToPatient(Object.assign({}, v, info));
+  const o = fromMa && S.patients.get(fromMa); let removed = false;
+  if (o){
+    const lk = (Array.isArray(o.lk) ? o.lk : []).filter(r => r !== ref);
+    if (willDropPatient(o, v)){ await withRetry(()=> patRef(fromMa).delete()); S.patients.delete(fromMa); removed = true; }
+    else if (lk.length !== (o.lk||[]).length){ await withRetry(()=> patRef(fromMa).update({lk, lanCuoi: lk.length ? lk[lk.length-1].slice(0,10) : ''})); o.lk = lk; }
+  }
+  if (S.pickPat && S.pickPat.ma === fromMa && removed) S.pickPat = null;
+  return {removed, fromMa};
+}
+// Gộp hồ sơ trùng: chuyển mọi lượt khám của `srcMa` sang `dstMa`, bổ sung thông tin còn thiếu, rồi xóa hồ sơ `srcMa`
+function mergeInfo(dst, src){
+  const o = PINFO(dst);
+  ['ten','namSinh','diaChi','dienThoai'].forEach(k => { if (!String(o[k]).trim() && String(src[k]||'').trim()) o[k] = src[k]; });
+  ['luuY','tienSu','diUng'].forEach(k => { // không để mất tiền sử / dị ứng của hồ sơ bị gộp
+    const a = String(o[k]||'').trim(), b = String(src[k]||'').trim();
+    if (!b || (isNone(b) && a)) return;
+    if (isNone(a)){ o[k] = b; return; }
+    const na = norm(a), nb = norm(b); if (na.includes(nb)) return;
+    o[k] = nb.includes(na) ? b : a + '; ' + b;
+  });
+  return o;
+}
+async function mergePatients(srcMa, dstMa){
+  const src = S.patients.get(srcMa), dst = S.patients.get(dstMa); if (!src || !dst || srcMa === dstMa) throw {code:'invalid_argument'};
+  const srcLk = Array.isArray(src.lk) ? src.lk : []; const lk = [...new Set([...(dst.lk||[]), ...srcLk])].sort();
+  const info = mergeInfo(dst, src);
+  const daGop = (Array.isArray(dst.daGop) ? dst.daGop : []).filter(g => g.ma !== srcMa).concat([Object.assign({ma: srcMa}, PINFO(src), {soLan: srcLk.length, luc: new Date().toISOString(), boi: (S.me && S.me.email) || ''})]);
+  const np = Object.assign({}, dst, info, {ma: dstMa, lk, lanCuoi: lk.length ? lk[lk.length-1].slice(0,10) : (dst.lanCuoi||src.lanCuoi||''), daGop}); delete np._k;
+  await savePatient(np); // 1) hồ sơ đích có đủ lượt khám trước, lỗi giữa chừng cũng không mất liên kết
+  let fail = 0;
+  for (const r of srcLk){ const [day, id] = r.split('/'); try { await withRetry(()=> S.db.collection(visitPath(day)).doc(id).update({maBN: dstMa})); } catch(e){ if (!(e && ['not-found','invalid_argument'].includes(e.code))) fail++; } S.histCache.delete(r); }
+  for (const v of S.visits.filter(x => x.maBN === srcMa && !srcLk.includes(`${x.ngay}/${x.id}`))){ try { await patchVisit(v, Object.assign({maBN: dstMa}, info)); } catch(e){ fail++; } }
+  if (fail) throw {code:'unavailable'}; // chưa xóa hồ sơ cũ, bấm gộp lại sẽ làm tiếp phần còn thiếu
+  await withRetry(()=> patRef(srcMa).delete()); S.patients.delete(srcMa);
+  if (S.draft && S.draft.maBN === srcMa) S.draft.maBN = dstMa;
+  if (S.pickPat && S.pickPat.ma === srcMa) S.pickPat = null;
+  S._dupFor = null;
 }
 
 /* ================= KHÁM BỆNH ================= */
@@ -662,10 +757,12 @@ function khMainHTML(){
   const p = S.patients.get(d.maBN) || v;
   const warn = s => s && !/^(khong|k|ko|0|-|none)$/.test(norm(s));
   const total = d.thuoc.reduce((a,l) => a + (+l.tien||0), 0) + (+d.phuThu||0);
+  const pv = prevVisits(d.maBN, v.ngay);
   return `<div class="card" style="margin-bottom:14px">
-    <div class="ph"><div class="grow"><div class="stt">Số ${pad(v.stt,3)} · ${esc(v.maBN||'')} · ${chip(v.trangThai)}</div>
+    <div class="ph"><div class="grow"><div class="stt">Số ${pad(v.stt,3)} · ${esc(d.maBN||v.maBN||'')} · ${chip(v.trangThai)}${+v.suaLan>1?` <span class="tag red">đã sửa lần ${+v.suaLan}</span>`:''}</div>
       <div class="big">${esc(p.ten)} <span class="muted" style="font-weight:500;font-size:15px">${esc(p.namSinh)}${tuoi(p.namSinh)!==''?` (${tuoi(p.namSinh)} tuổi)`:''}</span></div>
-      <div class="muted">${esc([p.diaChi, p.dienThoai].filter(Boolean).join(' · '))}</div></div>
+      <div class="muted">${esc([p.diaChi, p.dienThoai].filter(Boolean).join(' · '))}</div>
+      <div class="sm" style="margin-top:2px">${pv.n ? `Lần khám thứ ${pv.n+1} · lần trước ${viDate(pv.last)} (${pv.gap} ngày trước)` : '<span class="tag new" style="margin-left:0">Mới</span> chưa có lần khám nào trước đây'}</div></div>
       <button class="btn sm" id="khEditP">Sửa hồ sơ</button></div>
     <div class="flags">
       <div class="flag ${warn(p.diUng)?'warn':''}"><b>Dị ứng:</b>${esc(p.diUng||'—')}</div>
@@ -684,7 +781,7 @@ function khMainHTML(){
     <div class="total" style="flex-wrap:wrap;padding-top:6px"><label class="check"><input type="checkbox" id="ptOn" ${d.ptOn?'checked':''}> Cộng thêm</label><input type="text" id="ptTien" class="num" inputmode="numeric" value="${fmt(d.ptTien)}" style="width:110px;text-align:right" ${d.ptOn?'':'disabled'}><input type="text" id="ptLyDo" placeholder="Lý do (không bắt buộc)" value="${esc(d.ptLyDo)}" style="width:200px" ${d.ptOn?'':'disabled'}></div>
     <div class="total" style="padding-top:4px"><span class="muted">Tổng tiền</span><b class="num" id="rxTotal">${money(total)}</b></div>
     <div class="sm bad" id="khErr" style="text-align:right"></div>
-    <div class="actions"><button class="btn left danger" id="khCancel">${v.trangThai==='dang-kham'?'Trả về hàng chờ':'Đóng'}</button><button class="btn" id="khSave">Lưu tạm</button><button class="btn primary big" id="khSend">Gửi soạn thuốc</button></div>
+    <div class="actions"><button class="btn left danger" id="khCancel">${v.trangThai==='dang-kham'?'Trả về hàng chờ':'Đóng'}</button><button class="btn" id="khPrint" title="In toa thuốc đang kê (theo mẫu Toa thuốc)">🖨 In toa</button><button class="btn" id="khSave">Lưu tạm</button><button class="btn primary big" id="khSend">${v.gioGui || v.trangThai==='cho-soan' || v.trangThai==='xong' ? 'Gửi lại toa đã sửa' : 'Gửi soạn thuốc'}</button></div>
   </div>`;
 }
 function rxRowsHTML(){
@@ -744,6 +841,8 @@ function bindKhMain(){
   function pickFree(name){ d.thuoc.push({ten:name, sl:1, donGia:0, tien:0, tienSua:false, cachDung:'', buoi:'', moiLan:'', soNgay:'', luuY:''}); redrawRx(); add.value=''; ac.classList.remove('show'); }
   bindRx();
   $('#khCancel').onclick = cancelExam;
+  $('#khPrint').onclick = () => { const v = S.visits.find(x => x.id === d.id) || {}; const thuoc = d.thuoc.filter(l => String(l.ten).trim()); const p = S.patients.get(d.maBN) || v;
+    printRx(Object.assign({}, v, PINFO(p), {maBN: d.maBN, chanDoan: d.chanDoan, ghiChu: d.ghiChu, thuoc, phuThu: +d.phuThu||0, phuThuLyDo: d.phuThu ? d.ptLyDo||'' : '', tongTien: thuoc.reduce((a,l)=>a+(+l.tien||0),0) + (+d.phuThu||0), bacSi: S.bacSi || v.bacSi || ''})); };
   $('#khSave').onclick = () => saveExam(false);
   $('#khSend').onclick = () => saveExam(true);
 }
@@ -816,18 +915,26 @@ async function cancelExam(){
   if (v && v.trangThai === 'dang-kham'){ try { await patchVisit(v, {trangThai:'cho-kham'}); } catch(e){} }
   S.draft = null; S.selKham = null; rKham();
 }
+const rxSig = x => JSON.stringify([(x.thuoc||[]).map(l => [String(l.ten||'').trim(), +l.sl||0, +l.tien||0, l.cachDung||'', l.buoi||'', l.moiLan||'', String(l.soNgay??''), l.luuY||'']), +x.phuThu||0, String(x.chanDoan||'').trim(), String(x.ghiChu||'').trim()]);
 async function saveExam(send){
   const d = S.draft; const v = S.visits.find(x => x.id === d.id); if (!v) return;
   d.thuoc = d.thuoc.filter(l => String(l.ten).trim());
   if (send && !d.thuoc.length){ $('#khErr').textContent = 'Toa chưa có dòng nào.'; return; }
   const tongTien = d.thuoc.reduce((a,l)=>a+(+l.tien||0),0) + (+d.phuThu||0);
   const patch = { phuThu: +d.phuThu||0, phuThuLyDo: d.phuThu ? String(d.ptLyDo||'').trim() : '', chanDoan:d.chanDoan.trim(), ghiChu:d.ghiChu.trim(), thuoc:d.thuoc, tongTien, bacSi:S.bacSi || v.bacSi || '', gioKham: v.gioKham || new Date().toISOString() };
-  if (send){ patch.trangThai = 'cho-soan'; patch.gioGui = new Date().toISOString(); }
+  if (send){
+    // Toa đã gửi rồi mà bác sĩ sửa và gửi lại -> báo quầy thuốc "đã sửa lần 2, 3…" (như trạng thái "Soạn thuốc, đã sửa lần 2" của Sheets cũ)
+    const now = new Date().toISOString(); const resend = !!(v.gioGui || v.trangThai === 'cho-soan' || v.trangThai === 'xong');
+    const changed = rxSig(v) !== rxSig(Object.assign({}, v, patch));
+    if (resend && !changed && v.trangThai !== 'dang-kham'){ toast('Toa không thay đổi, giữ nguyên ở quầy thuốc.'); S.draft = null; S.selKham = null; rKham(); return; }
+    patch.trangThai = 'cho-soan'; if (!v.gioGui) patch.gioGui = now;
+    if (resend && changed){ patch.suaLan = (+v.suaLan || 1) + 1; patch.gioSua = now; patch.tongTienTruoc = +v.tongTien || 0; }
+  }
   const btns = $$('#khMain .actions button'); btns.forEach(b => b.disabled = true);
   try {
     await patchVisit(v, patch);
     S.histCache.delete(`${v.ngay}/${v.id}`);
-    if (send){ await linkVisitToPatient(Object.assign({}, v, patch)); toast(`Đã gửi soạn thuốc: ${pad(v.stt,3)} ${v.ten} — ${money(tongTien)}`); S.draft = null; S.selKham = null; rKham();
+    if (send){ await linkVisitToPatient(Object.assign({}, v, patch)); toast(`${patch.suaLan ? 'Đã gửi lại toa sửa lần ' + patch.suaLan : 'Đã gửi soạn thuốc'}: ${pad(v.stt,3)} ${v.ten} — ${money(tongTien)}`); S.draft = null; S.selKham = null; rKham();
       const nx = S.visits.find(x => x.trangThai === 'cho-kham'); if (nx) setTimeout(()=>{ $$('#khQueue [data-v]').find(q => q.dataset.v === nx.id)?.classList.add('on'); }, 50);
     } else toast('Đã lưu tạm.');
   } catch(e){ console.error(e); const er = $('#khErr'); if (er) er.textContent = errMsg(e); }
@@ -835,7 +942,8 @@ async function saveExam(send){
 }
 
 /* ================= SOẠN THUỐC ================= */
-const picked = new Map(); // visitId -> Set of line idx (per device)
+const picked = new Map(); // visitId:lần sửa -> Set of line idx (per device); toa sửa lại thì đánh dấu lại từ đầu
+const pickKey = v => v.id + ':' + (+v.suaLan || 1);
 function rSoan(){
   const el = $('#v-soan-thuoc');
   const wait = S.visits.filter(v => v.trangThai === 'cho-soan');
@@ -843,23 +951,25 @@ function rSoan(){
   if (S.selSoan && !S.visits.some(v => v.id === S.selSoan)) S.selSoan = null;
   if (!S.selSoan && wait.length) S.selSoan = wait[0].id;
   const v = S.visits.find(x => x.id === S.selSoan);
-  const it = x => `<div class="qi ${S.selSoan===x.id?'on':''}" data-v="${esc(x.id)}"><div class="stt num">${pad(x.stt,3)}</div><div class="grow"><div class="nm">${esc(x.ten)}</div><div class="meta">${esc(x.namSinh)} · ${fmt(x.tongTien)}</div></div></div>`;
+  const sua = x => +x.suaLan > 1 ? ` <span class="tag red">đã sửa lần ${+x.suaLan}</span>` : '';
+  const it = x => `<div class="qi ${S.selSoan===x.id?'on':''}" data-v="${esc(x.id)}"><div class="stt num">${pad(x.stt,3)}</div><div class="grow"><div class="nm">${esc(x.ten)}${sua(x)}</div><div class="meta">${esc(x.namSinh)} · ${+x.tongTien >= BIG_BILL ? `<b class="big-bill">${fmt(x.tongTien)}</b>` : fmt(x.tongTien)}</div></div></div>`;
   let main;
   if (!v) main = `<div class="card empty"><h3>Không có toa chờ soạn</h3><p>Toa sẽ hiện ở đây ngay khi bác sĩ bấm "Gửi soạn thuốc".</p></div>`;
   else {
-    const set = picked.get(v.id) || new Set();
+    const set = picked.get(pickKey(v)) || new Set(); const big = +v.tongTien >= BIG_BILL;
     main = `<div class="card">
-      <div class="ph"><div class="grow"><div class="stt">Số ${pad(v.stt,3)} · ${esc(v.maBN||'')} · ${chip(v.trangThai)}</div>
+      ${+v.suaLan > 1 ? `<div class="banner warn" style="margin:0 0 12px">Bác sĩ đã sửa toa này (lần ${+v.suaLan}${v.gioSua?' lúc '+hhmm(v.gioSua):''}). Kiểm tra lại từng dòng trước khi soạn${v.tongTienTruoc != null && +v.tongTienTruoc !== +v.tongTien ? `; tổng tiền trước khi sửa: <b>${money(v.tongTienTruoc)}</b>` : ''}.</div>` : ''}
+      <div class="ph"><div class="grow"><div class="stt">Số ${pad(v.stt,3)} · ${esc(v.maBN||'')} · ${chip(v.trangThai)}${sua(v)}</div>
         <div class="big">${esc(v.ten)} <span class="muted" style="font-weight:500;font-size:15px">${esc(v.namSinh)}</span></div>
         <div class="muted">${esc([v.diaChi, v.dienThoai].filter(Boolean).join(' · '))}</div></div>
-        <div style="text-align:right"><div class="sm">Tổng tiền</div><div class="big num" style="font-size:26px">${money(v.tongTien)}</div></div></div>
-      <div class="flags"><div class="flag"><b>Chẩn đoán:</b>${esc(v.chanDoan||'—')}</div>${v.ghiChu?`<div class="flag"><b>Ghi chú:</b>${esc(v.ghiChu)}</div>`:''}<div class="flag"><b>Bác sĩ:</b>${esc(v.bacSi||'—')}</div>${v.diUng && !/^khong$/.test(norm(v.diUng))?`<div class="flag warn"><b>Dị ứng:</b>${esc(v.diUng)}</div>`:''}</div>
+        <div style="text-align:right"><div class="sm">Tổng tiền${big ? ' · từ 1 triệu, kiểm tra lại' : ''}</div><div class="big num ${big?'big-bill':''}" style="font-size:26px">${money(v.tongTien)}</div></div></div>
+      <div class="flags"><div class="flag"><b>Chẩn đoán:</b>${esc(v.chanDoan||'—')}</div>${v.ghiChu?`<div class="flag"><b>Ghi chú:</b>${esc(v.ghiChu)}</div>`:''}<div class="flag"><b>Bác sĩ:</b>${esc(v.bacSi||'—')}</div>${!isNone(v.diUng)?`<div class="flag warn"><b>Dị ứng:</b>${esc(v.diUng)}</div>`:''}${!isNone(v.tienSu)?`<div class="flag"><b>Tiền sử:</b>${esc(v.tienSu)}</div>`:''}${v.luuY?`<div class="flag"><b>Lưu ý:</b>${esc(v.luuY)}</div>`:''}</div>
       <div class="scroll" style="margin-top:12px"><table><thead><tr><th style="width:34px"></th><th>Tên thuốc / dịch vụ</th><th class="r">SL</th><th class="r">Tiền</th><th>Cách dùng</th><th>Buổi</th><th>Mỗi lần</th><th>Ngày</th><th>Lưu ý</th></tr></thead><tbody>
       ${(v.thuoc||[]).map((l,i) => `<tr class="click ${set.has(i)?'dispensed':''}" data-li="${i}"><td><input type="checkbox" ${set.has(i)?'checked':''} aria-label="Đã soạn"></td><td><b>${esc(l.ten)}</b></td><td class="r num"><b>${fmtQ(l.sl)}</b></td><td class="r num">${fmt(l.tien)}</td><td>${esc(l.cachDung)}</td><td>${esc(l.buoi)}</td><td>${esc(l.moiLan)}</td><td class="num">${esc(l.soNgay)}</td><td>${esc(l.luuY)}</td></tr>`).join('')}
       </tbody>${+v.phuThu?`<tfoot><tr><td></td><td class="muted">Cộng thêm${v.phuThuLyDo?' ('+esc(v.phuThuLyDo)+')':''}</td><td></td><td class="r num">${fmt(v.phuThu)}</td><td colspan="5"></td></tr></tfoot>`:''}</table></div>
       <div class="actions" style="margin-top:14px">
         <button class="btn left" id="soBack">Trả về bác sĩ</button>
-        <button class="btn" id="soPrint" ${S.dl?'':'disabled title="Tải file không khả dụng ở chế độ xem này"'}>⬇ Tải đơn thuốc để in</button>
+        <button class="btn" id="soPrint" title="In toa thuốc theo mẫu (mở hộp thoại in)">🖨 In toa</button>${S.dl?'<button class="btn sm" id="soDl" title="Tải file đơn thuốc nếu máy không in thẳng được">⬇ Tải file</button>':''}
         ${v.trangThai==='xong' ? `<button class="btn" id="soUndo">Đánh dấu chưa xong</button>` : `<button class="btn primary big" id="soDone">Đã soạn xong & thu tiền</button>`}
       </div></div>`;
   }
@@ -867,25 +977,83 @@ function rSoan(){
     <details><summary class="qh" style="cursor:pointer">Đã xong (${done.length})</summary><div class="q">${done.slice().reverse().map(it).join('')}</div></details></div><div>${main}</div></div>`;
   $$('#v-soan-thuoc [data-v]').forEach(q => q.onclick = () => { S.selSoan = q.dataset.v; rSoan(); });
   if (!v) return;
-  $$('#v-soan-thuoc tr[data-li]').forEach(tr => tr.onclick = () => { const s = picked.get(v.id) || new Set(); const i = +tr.dataset.li; s.has(i) ? s.delete(i) : s.add(i); picked.set(v.id, s); rSoan(); });
+  $$('#v-soan-thuoc tr[data-li]').forEach(tr => tr.onclick = () => { const k = pickKey(v); const s = picked.get(k) || new Set(); const i = +tr.dataset.li; s.has(i) ? s.delete(i) : s.add(i); picked.set(k, s); rSoan(); });
   const dn = $('#soDone'); if (dn) dn.onclick = async () => { try { await patchVisit(v, {trangThai:'xong', gioXong:new Date().toISOString()}); toast(`Xong: ${pad(v.stt,3)} ${v.ten}`); S.selSoan = null; } catch(e){ toast(errMsg(e)); } };
   const un = $('#soUndo'); if (un) un.onclick = async () => { try { await patchVisit(v, {trangThai:'cho-soan'}); } catch(e){ toast(errMsg(e)); } };
   $('#soBack').onclick = async () => { if (!(await confirmBox('Trả toa về bác sĩ?', 'Toa sẽ chuyển về trạng thái "Đang khám" để bác sĩ sửa lại.', 'Trả về'))) return; try { await patchVisit(v, {trangThai:'dang-kham'}); S.selSoan = null; } catch(e){ toast(errMsg(e)); } };
   $('#soPrint').onclick = () => printRx(v);
+  const dl = $('#soDl'); if (dl) dl.onclick = () => downloadRx(v);
 }
-async function printRx(v){
-  if (!S.dl) return; const st = S.settings;
-  const rows = (v.thuoc||[]).map((l,i) => `<tr><td>${i+1}</td><td><b>${esc(l.ten)}</b>${l.cachDung||l.buoi?`<div class="u">${esc([l.cachDung, l.buoi?('buổi '+l.buoi):'', l.moiLan?('mỗi lần '+l.moiLan):'', l.soNgay?(l.soNgay+' ngày'):''].filter(Boolean).join(', '))}</div>`:''}${l.luuY?`<div class="u"><i>${esc(l.luuY)}</i></div>`:''}</td><td class="r">${fmtQ(l.sl)}</td><td class="r">${fmt(l.tien)}</td></tr>`).join('');
-  const html = `<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8"><title>Đơn thuốc ${esc(v.ten)}</title><style>body{font-family:Arial,sans-serif;font-size:14px;max-width:720px;margin:24px auto;color:#000}h1{text-align:center;font-size:20px;margin:16px 0}.hd{text-align:center}.hd b{font-size:16px}table{width:100%;border-collapse:collapse;margin-top:10px}td,th{border-bottom:1px solid #999;padding:6px;text-align:left;vertical-align:top}.r{text-align:right}.u{font-size:12.5px;color:#333}.sig{display:flex;justify-content:space-between;margin-top:28px}.sig div{text-align:center;width:45%}@media print{body{margin:0}}</style></head><body>
-  <div class="hd"><b>${esc(st.tenPK)}</b><br>${esc(st.diaChi||'')}${st.dienThoai?' — ĐT: '+esc(st.dienThoai):''}</div>
-  <h1>ĐƠN THUỐC</h1>
-  <p>Họ tên: <b>${esc(v.ten)}</b> &nbsp; Năm sinh: ${esc(v.namSinh)} &nbsp; Mã BN: ${esc(v.maBN||'')}<br>Địa chỉ: ${esc(v.diaChi||'')} ${v.dienThoai?'&nbsp; ĐT: '+esc(v.dienThoai):''}<br>Chẩn đoán: <b>${esc(v.chanDoan||'')}</b></p>
-  <table><thead><tr><th>#</th><th>Thuốc / dịch vụ — cách dùng</th><th class="r">SL</th><th class="r">Thành tiền</th></tr></thead><tbody>${rows}</tbody><tfoot>${+v.phuThu?`<tr><td></td><td class="r">Cộng thêm${v.phuThuLyDo?' ('+esc(v.phuThuLyDo)+')':''}</td><td></td><td class="r">${fmt(v.phuThu)}</td></tr>`:''}<tr><td></td><td class="r"><b>Tổng cộng</b></td><td></td><td class="r"><b>${fmt(v.tongTien)} đ</b></td></tr></tfoot></table>
-  <p><i>Lời dặn: ${esc(st.loiDan||'')}</i></p>
-  <div class="sig"><div>Ngày ${viDate(v.ngay)}<br><b>Người nhận thuốc</b><br><br><br></div><div>${esc(dayName(v.ngay))}, ${viDate(v.ngay)}<br><b>Bác sĩ khám</b><br><br><br><br>${esc(v.bacSi||'')}</div></div>
-  <script>window.onload=function(){setTimeout(function(){window.print()},300)}<\/script></body></html>`;
-  try { await S.dl.save({filename:`Don-thuoc-${pad(v.stt,3)}-${norm(v.ten).replace(/\s+/g,'-')}-${v.ngay}.html`, data:html}); toast('Đã tải đơn thuốc. Mở file để in.'); }
+/* ---- In toa thuốc theo mẫu "Toa thuốc.docx" của phòng khám (không in giá, trừ khi bật trong Cài đặt) ---- */
+const isFeeLine = l => /^kham benh$/.test(norm(l.ten));
+function donVi(l){ const m = String(l.moiLan||'').trim().match(/^[\d.,\/\s]+([^\d\s.,\/].*)$/); return m ? m[1].trim() : ''; }
+function cachUong(l){
+  const bs = String(l.buoi||'').split(/[,;+\/]| và /).map(s => s.trim()).filter(Boolean); const ml = String(l.moiLan||'').trim();
+  const dose = bs.length && ml ? bs.map(b => `${b} ${ml}`).join(' – ') : [bs.join(', '), ml].filter(Boolean).join(', ');
+  const cd = String(l.cachDung||'').trim();
+  return dose && cd ? `${dose} (${cd})` : (dose || cd);
+}
+const ngayChu = s => s ? `Ngày ${s.slice(8,10)} tháng ${s.slice(5,7)} năm ${s.slice(0,4)}` : '';
+const nlHTML = s => esc(s).replace(/\n/g, '<br>');
+function rxDocHTML(v, autoPrint){
+  const st = S.settings; const inGia = !!st.inGia; const a5 = st.khoGiay !== 'A4';
+  const lines = (v.thuoc||[]).filter(l => String(l.ten||'').trim() && (inGia || !isFeeLine(l)));
+  const rows = lines.map((l,i) => { const u = donVi(l), cu = cachUong(l);
+    return `<tr class="ln"><td class="no">${i+1}.</td><td class="nm">${esc(l.ten)}</td><td class="sl">${fmtQ(l.sl)}${u ? ' ' + esc(u) : ''}</td>${inGia ? `<td class="tien">${fmt(l.tien)}</td>` : ''}</tr>` +
+      (cu || l.luuY ? `<tr class="cu"><td></td><td colspan="${inGia?3:2}">${esc(cu)}${l.luuY ? `${cu?' — ':''}<b>${esc(l.luuY)}</b>` : ''}</td></tr>` : ''); }).join('');
+  const tot = !inGia ? '' : `${+v.phuThu ? `<tr class="tt"><td></td><td colspan="2">Cộng thêm${v.phuThuLyDo?' ('+esc(v.phuThuLyDo)+')':''}</td><td class="tien">${fmt(v.phuThu)}</td></tr>` : ''}<tr class="tt"><td></td><td colspan="2"><b>Tổng cộng</b></td><td class="tien"><b>${fmt(v.tongTien)} đ</b></td></tr>`;
+  const age = tuoi(v.namSinh); const lh = String(st.lienHe||'').split('\n').map(s => s.trim()).filter(Boolean);
+  return `<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8"><title>Toa thuốc ${esc(v.ten)} ${viDate(v.ngay)}</title><style>
+@page{size:${a5?'A5':'A4'} portrait;margin:${a5?'9mm 10mm':'14mm 16mm'}}
+*{box-sizing:border-box}html,body{margin:0;padding:0}
+body{font-family:"Times New Roman",Times,serif;color:#000;font-size:${a5?'12.5pt':'14pt'};line-height:1.35}
+.hd{text-align:center}.hd .pk{font-weight:bold;font-size:1.12em}.hd .sub{font-size:.85em}
+h1{text-align:center;font-size:1.6em;margin:.35em 0 .3em;letter-spacing:.06em}
+.info div{margin:.12em 0}.info .r{float:right;margin-left:1em}
+table{width:100%;border-collapse:collapse;margin-top:.2em}td{padding:.1em .2em;vertical-align:top}
+.ln td{padding-top:.4em}.no{width:1.9em;font-weight:bold}.nm{font-weight:bold}.sl{text-align:right;white-space:nowrap;font-weight:bold}.tien{text-align:right;white-space:nowrap;width:6.5em}
+.cu td{font-style:italic}.cu b{font-style:normal;font-weight:normal;text-decoration:underline}
+.tt td{border-top:1px solid #888}
+.dd{margin-top:.7em}.dd div{margin:.15em 0}
+.sig{margin:.7em 0 0 auto;width:60%;text-align:center}.sig .bs{margin-top:2.8em;font-weight:bold}
+.ma{margin-top:.6em;font-size:.78em;color:#333}
+</style></head><body>
+<div class="hd"><div class="pk">${esc(st.tenPK||'')}</div>${st.diaChi||st.dienThoai?`<div class="sub">${esc(st.diaChi||'')}${st.diaChi&&st.dienThoai?' — ':''}${st.dienThoai?'ĐT: '+esc(st.dienThoai):''}</div>`:''}</div>
+<h1>TOA THUỐC</h1>
+<div class="info"><div><span class="r">Sinh năm: <b>${esc(v.namSinh||'')}</b>${age!==''?` (${age} tuổi)`:''}</span>Họ tên: <b>${esc(String(v.ten||'').toLocaleUpperCase('vi'))}</b></div>
+${v.diaChi?`<div>Địa chỉ: ${esc(v.diaChi)}</div>`:''}<div>Chẩn đoán: <b>${esc(v.chanDoan||'')}</b></div></div>
+<table>${rows || '<tr><td></td><td>(Chưa có thuốc)</td></tr>'}${tot}</table>
+<div class="dd"><div><b>Dặn dò:</b> ${nlHTML(st.loiDan||'')}</div>${st.lichKham?`<div><b>Lịch khám lần tới:</b> ${nlHTML(st.lichKham)}</div>`:''}${lh.length?`<div><b>Liên hệ, đặt hẹn:</b> ${lh.map(esc).join(' · ')}</div>`:''}</div>
+<div class="sig">${ngayChu(v.ngay)}<div>Bác sĩ khám</div><div class="bs">${esc(v.bacSi||'')}</div></div>
+<div class="ma">Mã BN: ${esc(v.maBN||'')} · Số thứ tự ${pad(v.stt||0,3)}</div>
+${autoPrint ? '<script>window.onload=function(){setTimeout(function(){window.print()},300)}<\/script>' : ''}</body></html>`;
+}
+// In thẳng (không cần tải file): dựng trang in trong khung ẩn rồi mở hộp thoại in của trình duyệt
+const isIOS = () => /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+function printHTML(html){
+  if (isIOS()){ const w = window.open('', '_blank'); if (w){ w.document.open(); w.document.write(html.replace('</body>', '<script>window.onload=function(){setTimeout(function(){window.print()},300)}<\/script></body>')); w.document.close(); return; } }
+  const old = document.getElementById('printFrame'); if (old) old.remove();
+  const fr = document.createElement('iframe'); fr.id = 'printFrame'; fr.title = 'In'; fr.setAttribute('aria-hidden', 'true');
+  fr.style.cssText = 'position:fixed;left:0;bottom:0;width:0;height:0;border:0;opacity:0;pointer-events:none';
+  document.body.appendChild(fr);
+  const w = fr.contentWindow; w.document.open(); w.document.write(html); w.document.close();
+  setTimeout(() => { try { w.focus(); w.print(); } catch(e){ console.error(e); toast('Máy này không in thẳng được. Hãy dùng nút “Tải file”.'); } }, 350);
+}
+function printRx(v){ printHTML(rxDocHTML(v, false)); }
+async function downloadRx(v){
+  if (!S.dl) return;
+  try { await S.dl.save({filename:`Toa-thuoc-${pad(v.stt,3)}-${norm(v.ten).replace(/\s+/g,'-')}-${v.ngay}.html`, data:rxDocHTML(v, true)}); toast('Đã tải toa thuốc. Mở file để in.'); }
   catch(e){ if (!(e && e.code==='declined')) toast('Không tải được file (' + (e && e.code || 'lỗi') + ').'); }
+}
+// Tờ thông báo lịch khám (như các ô "LỊCH KHÁM BỆNH TUẦN TIẾP THEO" trong Google Sheets cũ)
+function noticeHTML(){
+  const st = S.settings;
+  return `<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8"><title>Lịch khám bệnh tuần tiếp theo</title><style>
+@page{size:A5 landscape;margin:10mm}html,body{margin:0}
+body{font-family:"Times New Roman",Times,serif;text-align:center;color:#000}
+.pk{font-size:16pt;font-weight:bold;margin-top:2mm}h1{font-size:24pt;margin:6mm 0 5mm;letter-spacing:.02em}
+.lk{font-size:21pt;font-weight:bold;line-height:1.4}.lh{font-size:15pt;margin-top:8mm;line-height:1.55}
+</style></head><body><div class="pk">${esc(st.tenPK||'')}</div><h1>LỊCH KHÁM BỆNH TUẦN TIẾP THEO</h1><div class="lk">${nlHTML(st.lichKham||'')}</div>${st.lienHe?`<div class="lh">Gọi điện thoại để biết lịch khám và đặt hẹn<br>${nlHTML(st.lienHe)}</div>`:''}</body></html>`;
 }
 
 /* ================= QUẢN LÝ TRONG NGÀY ================= */
@@ -902,16 +1070,18 @@ function rTrongNgay(){
   const fee = billed.reduce((a,v)=>a+(+v.phuThu||0)+(v.thuoc||[]).filter(l=>/^kham benh$/.test(norm(l.ten))).reduce((x,l)=>x+(+l.tien||0),0),0);
   const usage = drugUsage(billed);
   const cnt = s => vs.filter(v => v.trangThai===s).length;
+  const pvs = vs.map(v => prevVisits(v.maBN, v.ngay)); const nMoi = pvs.filter(p => !p.n).length, n7 = pvs.filter(taiKham7).length;
   el.innerHTML = `<div class="tiles">
     <div class="card tile"><div class="lab">Số bệnh nhân</div><div class="val num">${fmt(vs.length)}</div><div class="note">${esc(dayName(S.day))} ${viDate(S.day)}</div></div>
     <div class="card tile"><div class="lab">Tổng tiền (đã kê đơn)</div><div class="val num">${fmt(total)} <small>₫</small></div><div class="note">${fmt(billed.length)} toa · TB ${billed.length?fmt(total/billed.length):0} ₫/toa</div></div>
     <div class="card tile"><div class="lab">Tiền khám + cộng thêm / thuốc & dịch vụ</div><div class="val num" style="font-size:18px">${fmt(fee)} / ${fmt(total-fee)}</div><div class="note">₫</div></div>
     <div class="card tile"><div class="lab">Tiến độ</div><div class="val num" style="font-size:18px">${cnt('cho-kham')+cnt('dang-kham')} · ${cnt('cho-soan')} · ${cnt('xong')}</div><div class="note">chờ/đang khám · chờ soạn · đã xong</div></div>
+    <div class="card tile"><div class="lab">Bệnh nhân mới · tái khám</div><div class="val num" style="font-size:18px">${fmt(nMoi)} · ${fmt(vs.length-nMoi)}</div><div class="note">${fmt(n7)} tái khám trong 7 ngày</div></div>
   </div>
   <div class="cols c-day">
     <div class="card"><h2>Danh sách lượt khám <span class="sp"></span><button class="btn sm" id="tnEx" ${S.dl?'':'disabled'}>⬇ Xuất Excel</button></h2>
       ${vs.length ? `<div class="scroll tall"><table><thead><tr><th>STT</th><th>Mã BN</th><th>Họ tên</th><th>NS</th><th class="r">Tổng tiền</th><th>Bác sĩ</th><th>Chẩn đoán</th><th>Trạng thái</th></tr></thead><tbody>
-      ${vs.map(v => `<tr class="click" data-v="${esc(v.id)}"><td class="num">${pad(v.stt,3)}</td><td class="sm">${esc(v.maBN)}</td><td><b>${esc(v.ten)}</b></td><td class="num">${esc(v.namSinh)}</td><td class="r num">${v.tongTien?fmt(v.tongTien):''}</td><td class="sm">${esc(v.bacSi)}</td><td>${esc(v.chanDoan)}</td><td>${chip(v.trangThai)}</td></tr>`).join('')}
+      ${vs.map(v => `<tr class="click" data-v="${esc(v.id)}"><td class="num">${pad(v.stt,3)}</td><td class="sm">${esc(v.maBN)}</td><td><b>${esc(v.ten)}</b> ${lanTag(v)}${+v.suaLan>1?' <span class="tag red">sửa</span>':''}</td><td class="num">${esc(v.namSinh)}</td><td class="r num">${v.tongTien?fmt(v.tongTien):''}</td><td class="sm">${esc(v.bacSi)}</td><td>${esc(v.chanDoan)}</td><td>${chip(v.trangThai)}</td></tr>`).join('')}
       </tbody><tfoot><tr><td colspan="4"><b>Tổng</b></td><td class="r num"><b>${fmt(total)}</b></td><td colspan="3"></td></tr></tfoot></table></div>` : '<div class="empty">Chưa có lượt khám trong ngày này.</div>'}
     </div>
     <div class="card"><h2>Thuốc đã dùng trong ngày <span class="hint">tổng số lượng</span></h2>
@@ -927,14 +1097,14 @@ function visitDetailHTML(v){
     <div class="scroll"><table style="margin-top:6px"><thead><tr><th>Tên</th><th class="r">SL</th><th class="r">Tiền</th><th>Cách dùng</th><th>Buổi</th><th>Mỗi lần</th><th>Ngày</th><th>Lưu ý</th></tr></thead><tbody>
     ${(v.thuoc||[]).map(l => `<tr><td>${esc(l.ten)}</td><td class="r num">${fmtQ(l.sl)}</td><td class="r num">${fmt(l.tien)}</td><td>${esc(l.cachDung)}</td><td>${esc(l.buoi)}</td><td>${esc(l.moiLan)}</td><td>${esc(l.soNgay)}</td><td>${esc(l.luuY)}</td></tr>`).join('')}${+v.phuThu?`<tr><td class="muted">Cộng thêm${v.phuThuLyDo?' ('+esc(v.phuThuLyDo)+')':''}</td><td></td><td class="r num">${fmt(v.phuThu)}</td><td colspan="5"></td></tr>`:''}</tbody></table></div>`;
 }
-function showVisitModal(v){ if (!v) return; const m = openModal(`<h3>${pad(v.stt,3)} — ${esc(v.ten)} <span class="sm">${esc(v.maBN||'')}</span></h3>${visitDetailHTML(v)}<div class="actions"><button class="btn" data-a="c">Đóng</button></div>`, true); m.querySelector('[data-a=c]').onclick = closeModal; }
+function showVisitModal(v){ if (!v) return; const m = openModal(`<h3>${pad(v.stt,3)} — ${esc(v.ten)} <span class="sm">${esc(v.maBN||'')}</span></h3>${visitDetailHTML(v)}<div class="actions"><button class="btn" data-a="p">🖨 In toa</button><button class="btn" data-a="c">Đóng</button></div>`, true); m.querySelector('[data-a=c]').onclick = closeModal; m.querySelector('[data-a=p]').onclick = () => printRx(v); }
 function needX(){ if (!window.XLSX){ toast('Thư viện Excel đang tải, thử lại sau giây lát.'); return false; } return true; }
 function numFmt(ws, cols){ const rg = XLSX.utils.decode_range(ws['!ref']); for (let r=rg.s.r; r<=rg.e.r; r++) for (const c of cols){ const cell = ws[XLSX.utils.encode_cell({r,c})]; if (cell && cell.t==='n') cell.z = '#,##0.##'; } }
 async function saveWb(name, wb){ const buf = XLSX.write(wb, {bookType:'xlsx', type:'array'}); try { await S.dl.save({filename:name, data:buf}); toast('Đã tải file.'); } catch(e){ if (!(e && e.code==='declined')) toast('Không tải được file (' + (e && e.code || 'lỗi') + ').'); } }
 function exportDay(vs, usage){
   if (!S.dl || !needX()) return;
-  const a = [['STT','Mã BN','Tên','Năm sinh','Tổng tiền','Địa chỉ','Điện thoại','Lưu ý','Bác sĩ','Tiền sử','Dị ứng','Ngày','Chẩn đoán','Ghi chú (CLS)','Trạng thái']];
-  vs.forEach(v => a.push([pad(v.stt,3), v.maBN, v.ten, v.namSinh, +v.tongTien||0, v.diaChi, v.dienThoai, v.luuY, v.bacSi, v.tienSu, v.diUng, viDate(v.ngay), v.chanDoan, v.ghiChu, STATUS[v.trangThai]]));
+  const a = [['STT','Mã BN','Tên','Năm sinh','Tổng tiền','Địa chỉ','Điện thoại','Lưu ý','Bác sĩ','Tiền sử','Dị ứng','Ngày','Chẩn đoán','Ghi chú (CLS)','Trạng thái','Lần khám thứ','Tái khám tuần trước']];
+  vs.forEach(v => { const pv = prevVisits(v.maBN, v.ngay); a.push([pad(v.stt,3), v.maBN, v.ten, v.namSinh, +v.tongTien||0, v.diaChi, v.dienThoai, v.luuY, v.bacSi, v.tienSu, v.diUng, viDate(v.ngay), v.chanDoan, v.ghiChu, STATUS[v.trangThai], pv.n+1, taiKham7(pv)?'Có':'Không']); });
   const ws1 = XLSX.utils.aoa_to_sheet(a); numFmt(ws1,[4]);
   const b = [['Tên thuốc','SL đã dùng','Tiền']]; usage.forEach(u => b.push([u.ten, u.sl, u.tien])); const ws2 = XLSX.utils.aoa_to_sheet(b); numFmt(ws2,[1,2]);
   const c = [['STT','Mã BN','Tên','Ngày','Bác sĩ','Tên thuốc','Số lượng','Đơn giá','Tiền','Cách dùng','Buổi','Mỗi lần uống','Số ngày','Lưu ý']];
@@ -950,7 +1120,8 @@ function rBenhNhan(){
   const q = S.bnSearch; const all = q ? searchPatients(q, 100000) : [...S.patients.values()].sort((a,b) => String(b.ma).localeCompare(String(a.ma)));
   const per = 50, pages = Math.max(1, Math.ceil(all.length/per)); S.bnPage = Math.min(S.bnPage, pages-1);
   const list = all.slice(S.bnPage*per, S.bnPage*per+per);
-  el.innerHTML = `<div class="card"><h2>Hồ sơ bệnh nhân <span class="hint">${fmt(S.patients.size)} bệnh nhân</span><span class="sp"></span><button class="btn sm" id="bnEx" ${S.dl?'':'disabled'}>⬇ Xuất Excel</button></h2>
+  const adm = isAdmin(); const dups = adm ? dupGroups() : []; const badPh = adm ? phonesToFix() : [];
+  el.innerHTML = `<div class="card"><h2>Hồ sơ bệnh nhân <span class="hint">${fmt(S.patients.size)} bệnh nhân</span><span class="sp"></span>${dups.length?`<button class="btn sm" id="bnDup" title="Các hồ sơ cùng tên và năm sinh (hoặc cùng tên và SĐT)">Hồ sơ trùng (${dups.length})</button>`:''}${badPh.length?`<button class="btn sm" id="bnPh" title="Số điện thoại 9 chữ số bị mất số 0 đầu khi chuyển từ Google Sheets">SĐT thiếu số 0 (${badPh.length})</button>`:''}<button class="btn sm" id="bnEx" ${S.dl?'':'disabled'}>⬇ Xuất Excel</button></h2>
     <input type="search" id="bnQ" placeholder="Tìm theo tên, năm sinh, địa chỉ, SĐT, mã BN…" value="${esc(q)}" style="margin-bottom:10px">
     ${list.length ? `<div class="scroll"><table><thead><tr><th>Mã BN</th><th>Họ tên</th><th>NS</th><th>Địa chỉ</th><th>Điện thoại</th><th>Tiền sử</th><th>Dị ứng</th><th class="r">Số lần khám</th><th>Gần nhất</th></tr></thead><tbody>
     ${list.map(p => `<tr class="click" data-m="${esc(p.ma)}"><td class="sm num">${esc(p.ma)}</td><td><b>${esc(p.ten)}</b></td><td class="num">${esc(p.namSinh)}</td><td class="sm">${esc(p.diaChi)}</td><td class="num sm">${esc(p.dienThoai)}</td><td class="sm">${esc(p.tienSu)}</td><td class="sm">${esc(p.diUng)}</td><td class="r num">${(p.lk||[]).length}</td><td class="num sm">${p.lanCuoi?viDate(p.lanCuoi):''}</td></tr>`).join('')}</tbody></table></div>
@@ -958,6 +1129,8 @@ function rBenhNhan(){
     : `<div class="empty"><h3>${S.patients.size?'Không tìm thấy':'Chưa có hồ sơ bệnh nhân'}</h3><p>${S.patients.size?'Thử từ khóa khác.':'Bệnh nhân được tạo khi phát số ở mục Tiếp đón, hoặc nhập từ Google Sheets cũ ở mục Cài đặt.'}</p></div>`}</div>`;
   const qi = $('#bnQ'); qi.oninput = () => { S.bnSearch = qi.value; S.bnPage = 0; clearTimeout(qi._t); qi._t = setTimeout(()=>{ rBenhNhan(); const n=$('#bnQ'); n.focus(); n.setSelectionRange(n.value.length,n.value.length); }, 250); };
   $$('#v-benh-nhan tr[data-m]').forEach(tr => tr.onclick = () => patientModal(tr.dataset.m));
+  const bd = $('#bnDup'); if (bd) bd.onclick = dupListModal;
+  const bp = $('#bnPh'); if (bp) bp.onclick = fixPhonesAsk;
   const pv = $('#bnPrev'), nx = $('#bnNext'); if (pv) pv.onclick = () => { S.bnPage--; rBenhNhan(); }; if (nx) nx.onclick = () => { S.bnPage++; rBenhNhan(); };
   $('#bnEx').onclick = () => { if (!S.dl || !needX()) return; const a = [['Mã BN','Tên','Năm sinh','Địa chỉ','Điện thoại','Lưu ý','Tiền sử','Dị ứng','Số lần khám','Khám gần nhất']]; [...S.patients.values()].sort((x,y)=>String(x.ma).localeCompare(String(y.ma))).forEach(p => a.push([p.ma,p.ten,p.namSinh,p.diaChi,p.dienThoai,p.luuY,p.tienSu,p.diUng,(p.lk||[]).length,p.lanCuoi?viDate(p.lanCuoi):''])); const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(a), 'Benh nhan'); saveWb('Thong-tin-benh-nhan.xlsx', wb); };
 }
@@ -966,16 +1139,91 @@ async function patientModal(ma){
   const refs = (p.lk||[]).slice().sort().reverse();
   const m = openModal(`<h3>${esc(p.ten)} <span class="sm">${esc(p.ma)} · ${esc(p.namSinh)}</span></h3>
     <div class="flags" style="margin-top:0"><div class="flag"><b>Địa chỉ:</b>${esc(p.diaChi||'—')}</div><div class="flag"><b>ĐT:</b>${esc(p.dienThoai||'—')}</div><div class="flag"><b>Tiền sử:</b>${esc(p.tienSu||'—')}</div><div class="flag"><b>Dị ứng:</b>${esc(p.diUng||'—')}</div>${p.luuY?`<div class="flag"><b>Lưu ý:</b>${esc(p.luuY)}</div>`:''}</div>
-    <div class="actions" style="justify-content:flex-start"><button class="btn sm" data-a="edit">Sửa hồ sơ</button><button class="btn sm" data-a="reg">Phát số hôm nay</button></div>
+    ${Array.isArray(p.daGop) && p.daGop.length ? `<div class="sm" style="margin-top:6px">Đã gộp từ: ${p.daGop.map(g => esc(g.ma + ' ' + (g.ten||''))).join(', ')}</div>` : ''}
+    <div class="actions" style="justify-content:flex-start"><button class="btn sm" data-a="edit">Sửa hồ sơ</button><button class="btn sm" data-a="reg">Phát số hôm nay</button>${isAdmin()?'<button class="btn sm" data-a="merge" title="Hồ sơ này bị trùng với một hồ sơ khác">Gộp vào hồ sơ khác…</button>':''}</div>
     <h3 style="margin-top:16px;font-size:15px">Tất cả đơn thuốc đã khám (${refs.length})</h3><div id="pmList"><div class="sm">Đang tải…</div></div>
     <div class="actions"><button class="btn" data-a="c">Đóng</button></div>`, true);
   m.querySelector('[data-a=c]').onclick = closeModal;
   m.querySelector('[data-a=edit]').onclick = () => editPatientModal(ma);
+  const mg = m.querySelector('[data-a=merge]'); if (mg) mg.onclick = () => mergeIntoModal(ma);
   m.querySelector('[data-a=reg]').onclick = () => { S.pickPat = Object.assign({}, p); closeModal(); if (S.day !== todayStr()){ S.day = todayStr(); $('#selDay').value = S.day; subscribeDay(); } location.hash = 'tiep-don'; applyRoute(); };
   try {
     const vs = []; for (let i=0;i<refs.length;i+=10){ vs.push(...(await Promise.all(refs.slice(i,i+10).map(getVisitByRef)))); if (!$('#pmList')) return; }
-    $('#pmList').innerHTML = vs.filter(Boolean).map(v => `<div class="hc" style="margin-bottom:10px">${visitDetailHTML(v)}</div>`).join('') || '<div class="sm">Chưa có lần khám nào.</div>';
+    const ok = vs.filter(Boolean);
+    $('#pmList').innerHTML = ok.map((v,i) => `<div class="hc" style="margin-bottom:10px">${visitDetailHTML(v)}<div class="actions" style="margin-top:6px"><button class="btn sm" data-pi="${i}">🖨 In toa</button></div></div>`).join('') || '<div class="sm">Chưa có lần khám nào.</div>';
+    $$('#pmList [data-pi]').forEach(b => b.onclick = () => printRx(ok[+b.dataset.pi]));
   } catch(e){ const b = $('#pmList'); if (b) b.innerHTML = '<div class="sm bad">Không tải được lịch sử.</div>'; }
+}
+
+/* ---- Dọn hồ sơ: gộp hồ sơ trùng, sửa SĐT mất số 0 (chỉ quản trị viên) ---- */
+// Nhóm các hồ sơ có thể là cùng một người: cùng tên + năm sinh, hoặc cùng tên + SĐT
+function dupGroups(){
+  if (S._dupFor === S.patients && S._dups) return S._dups;
+  const parent = new Map(); const find = x => { while (parent.get(x) !== x){ parent.set(x, parent.get(parent.get(x))); x = parent.get(x); } return x; };
+  const byKey = new Map();
+  for (const p of S.patients.values()){
+    parent.set(p.ma, p.ma); const nm = norm(p.ten); if (!nm) continue;
+    const ns = String(p.namSinh||'').trim(), ph = phoneDigits(p.dienThoai); const keys = [];
+    if (ns) keys.push('n|' + nm + '|' + ns); if (ph.length >= 9) keys.push('p|' + nm + '|' + ph);
+    for (const k of keys){ if (byKey.has(k)){ const a = find(p.ma), b = find(byKey.get(k)); if (a !== b) parent.set(a, b); } else byKey.set(k, p.ma); }
+  }
+  const g = new Map(); for (const ma of parent.keys()){ const r = find(ma); if (!g.has(r)) g.set(r, []); g.get(r).push(ma); }
+  S._dups = [...g.values()].filter(a => a.length > 1).map(a => a.sort((x,y) => soMa(x) - soMa(y))).filter(a => !S.dupHidden.has(a.join('|')))
+    .sort((a,b) => String(S.patients.get(a[0]).ten).localeCompare(String(S.patients.get(b[0]).ten), 'vi'));
+  S._dupFor = S.patients; return S._dups;
+}
+const keepDefault = g => g.slice().sort((x,y) => ((S.patients.get(y).lk||[]).length - (S.patients.get(x).lk||[]).length) || (soMa(x) - soMa(y)))[0];
+const patSummary = p => `<b>${esc(p.ma)}</b> · <b>${esc(p.ten)}</b> ${esc(p.namSinh||'')}<div class="sm">${esc([p.diaChi, p.dienThoai].filter(Boolean).join(' · ') || '—')}${!isNone(p.tienSu)?' · Tiền sử: '+esc(p.tienSu):''}${!isNone(p.diUng)?' · <span class="bad">Dị ứng: '+esc(p.diUng)+'</span>':''}</div><div class="sm">${(p.lk||[]).length} lần khám${p.lanCuoi?' · gần nhất '+viDate(p.lanCuoi):''}${p.taoLuc?' · tạo '+viDate(isoDay(p.taoLuc)):''}</div>`;
+function dupListModal(){
+  const gs = dupGroups();
+  const m = openModal(`<h3>Hồ sơ có thể bị trùng <span class="sm">${gs.length} nhóm</span></h3>
+    <p class="sm" style="margin-top:-6px">Mỗi nhóm là các hồ sơ cùng tên và năm sinh (hoặc cùng tên và số điện thoại). Bấm một nhóm để chọn hồ sơ giữ lại và gộp các hồ sơ còn lại vào. Nếu là người khác nhau, bấm “Không phải trùng” để ẩn nhóm.</p>
+    <div class="scroll tall"><table><thead><tr><th>Họ tên</th><th>Năm sinh</th><th>Các mã</th><th class="r">Lần khám</th></tr></thead><tbody>
+    ${gs.map((g,i) => { const p = S.patients.get(g[0]); return `<tr class="click" data-g="${i}"><td><b>${esc(p.ten)}</b></td><td class="num">${esc(p.namSinh||'')}</td><td class="sm">${g.map(esc).join(', ')}</td><td class="r num">${g.map(ma => (S.patients.get(ma).lk||[]).length).join(' + ')}</td></tr>`; }).join('') || '<tr><td colspan="4" class="sm">Không còn hồ sơ trùng.</td></tr>'}
+    </tbody></table></div><div class="actions"><button class="btn" data-a="c">Đóng</button></div>`, true);
+  m.querySelector('[data-a=c]').onclick = closeModal;
+  $$('[data-g]', m).forEach(tr => tr.onclick = () => dupGroupModal(gs[+tr.dataset.g]));
+}
+function dupGroupModal(g, keepMa, manual){
+  g = g.filter(ma => S.patients.has(ma)).sort((x,y) => soMa(x) - soMa(y)); if (g.length < 2){ manual ? closeModal() : dupListModal(); return; }
+  let keep = keepMa && g.includes(keepMa) ? keepMa : keepDefault(g);
+  const draw = () => { const others = g.filter(x => x !== keep); const merged = others.reduce((acc, ma) => Object.assign({}, acc, mergeInfo(acc, S.patients.get(ma))), S.patients.get(keep));
+    return `<h3>Gộp hồ sơ trùng</h3><p class="sm" style="margin-top:-6px">Chọn hồ sơ <b>giữ lại</b>. Mọi lần khám của các hồ sơ kia được chuyển sang hồ sơ này; thông tin còn thiếu (SĐT, địa chỉ…) được bổ sung; tiền sử và dị ứng được ghép lại, không bị mất.</p>
+      <div class="dup-g">${g.map(ma => `<label><input type="radio" name="keep" value="${esc(ma)}" ${ma===keep?'checked':''}><div>${patSummary(S.patients.get(ma))}</div></label>`).join('')}</div>
+      <div class="flag" style="margin-bottom:8px"><b>Sau khi gộp:</b> ${esc(keep)} · ${esc(merged.ten)} ${esc(merged.namSinh)} · ${esc([merged.diaChi, merged.dienThoai].filter(Boolean).join(' · ') || '—')}${merged.tienSu?' · Tiền sử: '+esc(merged.tienSu):''}${merged.diUng?' · Dị ứng: '+esc(merged.diUng):''}</div>
+      <div class="sm bad" id="dgErr"></div>
+      <div class="actions"><button class="btn left" data-a="back">${manual ? 'Hủy' : '‹ Danh sách'}</button>${manual ? '' : '<button class="btn" data-a="hide">Không phải trùng</button>'}<button class="btn primary" data-a="go">Gộp ${others.length} hồ sơ vào ${esc(keep)}</button></div>`; };
+  const m = openModal(draw(), true);
+  const bind = () => {
+    $$('input[name=keep]', m).forEach(r => r.onchange = () => { keep = r.value; m.innerHTML = draw(); bind(); });
+    m.querySelector('[data-a=back]').onclick = manual ? closeModal : dupListModal;
+    const hd = m.querySelector('[data-a=hide]'); if (hd) hd.onclick = async () => { try { const an = [...new Set([...S.dupHidden, g.join('|')])]; await withRetry(()=> S.db.doc('cauhinh/trung').set({an})); S.dupHidden = new Set(an); S._dupFor = null; toast('Đã ẩn nhóm này.'); dupListModal(); } catch(e){ $('#dgErr').textContent = errMsg(e); } };
+    m.querySelector('[data-a=go]').onclick = async () => {
+      const btns = $$('.actions button', m); btns.forEach(b => b.disabled = true); $('#dgErr').textContent = 'Đang gộp…';
+      try { for (const ma of g.filter(x => x !== keep)) await mergePatients(ma, keep); toast(`Đã gộp vào ${keep}.`); S._dupFor = null; if (manual) patientModal(keep); else if (dupGroups().length) dupListModal(); else closeModal(); scheduleRender(); }
+      catch(e){ console.error(e); $('#dgErr').textContent = 'Chưa gộp xong: ' + errMsg(e) + ' Bấm gộp lại để làm tiếp.'; btns.forEach(b => b.disabled = false); }
+    };
+  };
+  bind();
+}
+function mergeIntoModal(srcMa){
+  const src = S.patients.get(srcMa); if (!src) return;
+  const m = openModal(`<h3>Gộp hồ sơ ${esc(srcMa)} vào hồ sơ khác</h3><div class="flag" style="margin-bottom:10px">${patSummary(src)}</div>
+    <div class="field ac"><label for="mgQ">Tìm hồ sơ đúng (giữ lại)</label><input type="search" id="mgQ" placeholder="Tên, năm sinh, SĐT hoặc mã BN…" autocomplete="off"><div class="ac-list" id="mgAc"></div></div>
+    <div class="sm">Mọi lần khám của ${esc(srcMa)} sẽ chuyển sang hồ sơ được chọn, rồi hồ sơ ${esc(srcMa)} bị xóa.</div>
+    <div class="actions"><button class="btn" data-a="c">Hủy</button></div>`);
+  m.querySelector('[data-a=c]').onclick = closeModal;
+  bindPatientPicker($('#mgQ', m), $('#mgAc', m), t => dupGroupModal([t.ma, srcMa], t.ma, true), [srcMa]);
+  $('#mgQ', m).focus();
+}
+function phonesToFix(){ return [...S.patients.values()].filter(p => p.dienThoai && fixPhone(p.dienThoai) !== String(p.dienThoai).trim()); }
+async function fixPhonesAsk(){
+  const list = phonesToFix(); if (!list.length) return;
+  if (!(await confirmBox(`Sửa ${list.length} số điện thoại?`, `Các số chỉ có 9 chữ số (bị mất số 0 đầu khi chuyển từ Google Sheets) sẽ được thêm số 0, ví dụ ${list[0].dienThoai} → ${fixPhone(list[0].dienThoai)}.`, 'Sửa tất cả'))) return;
+  let ok = 0, fail = 0;
+  for (const p of list){ try { const dt = fixPhone(p.dienThoai); await withRetry(()=> patRef(p.ma).update({dienThoai: dt})); p.dienThoai = dt; delete p._k; ok++; } catch(e){ fail++; } }
+  for (const v of S.visits) { const dt = fixPhone(v.dienThoai); if (v.dienThoai && dt !== String(v.dienThoai).trim()) { try { await patchVisit(v, {dienThoai: dt}); } catch(e){} } }
+  toast(fail ? `Đã sửa ${ok} số, ${fail} số lỗi.` : `Đã sửa ${ok} số điện thoại.`); S._dupFor = null; renderAll(true);
 }
 
 /* ================= DANH MỤC THUỐC ================= */
@@ -1026,7 +1274,7 @@ async function loadStats(){
     const ds = await withRetry(()=> S.db.collection('ngay').get());
     const days = ds.docs.map(d => d.id).filter(d => d.startsWith(key)).sort();
     const out = [];
-    for (let i=0;i<days.length;i+=6){ const parts = await Promise.all(days.slice(i,i+6).map(d => withRetry(()=> S.db.collection(visitPath(d)).get()))); parts.forEach((p,j) => out.push({day:days[i+j], visits:p.docs.map(x => Object.assign({}, x.data(), {id:x.id}))})); }
+    for (let i=0;i<days.length;i+=6){ const parts = await Promise.all(days.slice(i,i+6).map(d => withRetry(()=> S.db.collection(visitPath(d)).get()))); parts.forEach((p,j) => out.push({day:days[i+j], visits:p.docs.map(x => Object.assign({ngay:days[i+j]}, x.data(), {id:x.id}))})); }
     if (S.tkData.key === key) { S.tkData = {key, days:out}; rThongKe(); }
   } catch(e){ console.error(e); S.tkData = {key, error:true}; rThongKe(); }
 }
@@ -1046,20 +1294,22 @@ function rThongKe(){
     const days = S.tkData.days.map(d => { const b = d.visits.filter(v => v.trangThai==='cho-soan'||v.trangThai==='xong'); return {day:d.day, n:d.visits.length, tien:b.reduce((a,v)=>a+(+v.tongTien||0),0), visits:b}; });
     const allV = days.flatMap(d => d.visits); const tot = days.reduce((a,d)=>a+d.tien,0); const n = days.reduce((a,d)=>a+d.n,0);
     const pts = new Set(allV.map(v => v.maBN)); const usage = drugUsage(allV);
+    const pvs = allV.map(v => prevVisits(v.maBN, v.ngay)); const nMoi = pvs.filter(p => !p.n).length, n7 = pvs.filter(taiKham7).length;
     const docs = new Map(); allV.forEach(v => { const k = v.bacSi||'(không rõ)'; const o = docs.get(k)||{n:0,t:0}; o.n++; o.t+=+v.tongTien||0; docs.set(k,o); });
     const topT = usage.slice().sort((a,b)=>b.tien-a.tien).slice(0,12); const maxT = topT[0]?.tien || 1;
     body = `<div class="tiles">
       <div class="card tile"><div class="lab">Doanh thu</div><div class="val num">${fmt(tot)} <small>₫</small></div><div class="note">${days.length} ngày khám</div></div>
       <div class="card tile"><div class="lab">Lượt khám</div><div class="val num">${fmt(n)}</div><div class="note">${fmt(pts.size)} bệnh nhân khác nhau</div></div>
       <div class="card tile"><div class="lab">Trung bình / lượt</div><div class="val num">${fmt(allV.length?tot/allV.length:0)} <small>₫</small></div><div class="note">trên ${fmt(allV.length)} toa</div></div>
-      <div class="card tile"><div class="lab">Trung bình / ngày khám</div><div class="val num">${fmt(days.length?tot/days.length:0)} <small>₫</small></div><div class="note">${days.length?fmt(n/days.length):0} lượt/ngày</div></div></div>
+      <div class="card tile"><div class="lab">Trung bình / ngày khám</div><div class="val num">${fmt(days.length?tot/days.length:0)} <small>₫</small></div><div class="note">${days.length?fmt(n/days.length):0} lượt/ngày</div></div>
+      <div class="card tile"><div class="lab">Bệnh nhân mới · tái khám</div><div class="val num" style="font-size:20px">${fmt(nMoi)} · ${fmt(allV.length-nMoi)}</div><div class="note">${fmt(n7)} lượt tái khám trong 7 ngày${allV.length?` (${Math.round(n7*100/allV.length)}%)`:''}</div></div></div>
     <div class="card" style="margin-bottom:14px"><h2>Doanh thu theo ngày khám</h2>${days.length?'<div class="chart-wrap" id="tkChart"><div class="tip" id="tkTip"></div></div>':'<div class="sm">Chưa có dữ liệu.</div>'}</div>
     <div class="cols" style="grid-template-columns:repeat(auto-fit,minmax(340px,1fr))">
       <div class="card"><h2>Thuốc / dịch vụ theo doanh thu</h2><div class="bars">${topT.map(u => `<div class="b" title="${esc(u.ten)}"><span class="nm">${esc(u.ten)}</span><div class="tr"><div class="fl" style="width:${(u.tien/maxT*100).toFixed(1)}%"></div></div><span class="v num">${fmt(u.tien)}</span></div>`).join('') || '<div class="sm">—</div>'}</div></div>
       <div class="card"><h2>Số lượng thuốc đã dùng</h2><div class="scroll" style="max-height:360px"><table><thead><tr><th>Tên thuốc</th><th class="r">SL</th><th class="r">Số toa</th></tr></thead><tbody>${usage.map(u => `<tr><td>${esc(u.ten)}</td><td class="r num"><b>${fmtQ(u.sl)}</b></td><td class="r num sm">${u.n}</td></tr>`).join('')}</tbody></table></div></div>
       <div class="card"><h2>Theo bác sĩ</h2><table><thead><tr><th>Bác sĩ</th><th class="r">Lượt</th><th class="r">Doanh thu</th></tr></thead><tbody>${[...docs.entries()].sort((a,b)=>b[1].n-a[1].n).map(([k,o]) => `<tr><td>${esc(k)}</td><td class="r num">${o.n}</td><td class="r num">${fmt(o.t)}</td></tr>`).join('')}</tbody></table></div>
     </div>`;
-    S._tk = {days, usage, docs};
+    S._tk = {days, usage, docs, allV};
   }
   el.innerHTML = ctrl + body;
   $$('#tkSeg button').forEach(b => b.onclick = () => { S.tkMode = b.dataset.v; rThongKe(); });
@@ -1068,7 +1318,12 @@ function rThongKe(){
   $('#tkRe').onclick = () => { S.tkData = null; rThongKe(); };
   $('#tkEx').onclick = () => { if (!S.dl || !needX() || !S._tk) return; const a = [['Ngày','Thứ','Lượt khám','Doanh thu']]; S._tk.days.forEach(d => a.push([viDate(d.day), dayName(d.day), d.n, d.tien])); const b = [['Tên thuốc','SL','Số toa','Tiền']]; S._tk.usage.forEach(u => b.push([u.ten,u.sl,u.n,u.tien])); const wb = XLSX.utils.book_new(); const w1 = XLSX.utils.aoa_to_sheet(a); numFmt(w1,[3]); const w2 = XLSX.utils.aoa_to_sheet(b); numFmt(w2,[1,3]); XLSX.utils.book_append_sheet(wb, w1, 'Theo ngay'); XLSX.utils.book_append_sheet(wb, w2, 'Thuoc');
     const names = S._tk.usage.map(u => u.ten); const mtx = [['Ngày'].concat(names)]; S._tk.days.forEach(d => { const u = new Map(drugUsage(d.visits).map(x => [x.ten, x.sl])); mtx.push([viDate(d.day)].concat(names.map(n => u.get(n) || ''))); });
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(mtx), 'Thuoc theo ngay'); saveWb(`Thong-ke-${key}.xlsx`, wb); };
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(mtx), 'Thuoc theo ngay');
+    // Nhật ký từng lượt khám, như trang "Thống kê bệnh nhân" của Google Sheets cũ (có cột Tái khám tuần trước)
+    const tb = [['Ngày khám','Mã Bệnh nhân','Tên','Năm sinh','Tổng tiền','Chẩn đoán','CLS','Bác sĩ','Địa chỉ','Điện thoại','Lưu ý','Tiền sử','Dị ứng','Lần khám thứ','Tái khám tuần trước']];
+    S._tk.allV.slice().sort((a,b) => a.ngay.localeCompare(b.ngay) || (a.stt||0)-(b.stt||0)).forEach(v => { const pv = prevVisits(v.maBN, v.ngay); tb.push([viDate(v.ngay), v.maBN||'', v.ten, v.namSinh, +v.tongTien||0, v.chanDoan||'', v.ghiChu||'', v.bacSi||'', v.diaChi||'', v.dienThoai||'', v.luuY||'', v.tienSu||'', v.diUng||'', pv.n+1, taiKham7(pv)?'Có':'Không']); });
+    const w3 = XLSX.utils.aoa_to_sheet(tb); numFmt(w3,[4]); XLSX.utils.book_append_sheet(wb, w3, 'Thong ke benh nhan');
+    saveWb(`Thong-ke-${key}.xlsx`, wb); };
   if (S._tk && $('#tkChart')) drawDayChart(S._tk.days);
 }
 function niceStep(x){ if (x<=0) return 1; const p = Math.pow(10, Math.floor(Math.log10(x))); const f = x/p; return (f<=1?1:f<=2?2:f<=5?5:10)*p; }
@@ -1092,6 +1347,11 @@ function drawDayChart(days){
 }
 
 /* ================= CÀI ĐẶT + NHẬP DỮ LIỆU ================= */
+function sampleRx(){
+  const L = (ten, sl, tien, buoi, cachDung) => ({ten, sl, donGia: Math.round(tien/sl), tien, cachDung: cachDung||'', buoi: buoi||'', moiLan: buoi ? '1 viên' : '', soNgay: buoi ? '7' : '', luuY:''});
+  const thuoc = [L('Khám bệnh', 1, +S.settings.phiKham||0), L('Celecoxib 200mg Stella', 14, 28000, 'Sáng, Chiều', 'Uống sau ăn'), L('Medrol 4mg', 14, 28000, 'Sáng, Chiều', 'Uống sau ăn'), L('Famotidine 40mg', 7, 7000, 'Sáng', 'Uống trước ăn 15 phút')];
+  return { ngay: todayStr(), stt: 1, maBN: 'DN.00000', ten: 'Nguyễn Văn Mẫu', namSinh: '1960', diaChi: 'Ấp 1, xã Định Quán', chanDoan: 'Thoái hóa khớp gối 2 bên', bacSi: (S.settings.bacSi||[])[0] || S.bacSi || '', thuoc, phuThu: 0, tongTien: thuoc.reduce((a,l)=>a+l.tien,0) };
+}
 function rCaiDat(){
   const el = $('#v-cai-dat'); const st = S.settings; const I = S.imp;
   el.innerHTML = `<div class="cols" style="grid-template-columns:repeat(auto-fit,minmax(360px,1fr))">
@@ -1106,6 +1366,13 @@ function rCaiDat(){
     <div class="field"><label>Danh sách bác sĩ (mỗi dòng một người)</label><textarea id="cBS" rows="4">${esc((st.bacSi||[]).join('\n'))}</textarea></div>
     <div class="field"><label>Lời dặn in trên đơn</label><textarea id="cLD" rows="2">${esc(st.loiDan)}</textarea></div>
     <div class="actions"><button class="btn primary" id="cSave">Lưu cài đặt</button></div></div>
+  <div class="card"><h2>Toa thuốc & lịch khám <span class="hint">mẫu Toa thuốc cũ</span></h2>
+    <div class="field"><label for="cLK">Lịch khám lần tới — in trên toa và tờ thông báo</label><textarea id="cLK" rows="2" placeholder="VD: Chủ nhật 06/12, khám từ 7 giờ sáng đến 5 giờ chiều">${esc(st.lichKham)}</textarea></div>
+    <div class="field"><label for="cLH">Điện thoại liên hệ, đặt hẹn (mỗi dòng một người)</label><textarea id="cLH" rows="3" placeholder="VD: Quầy thuốc: 0900 000 000">${esc(st.lienHe)}</textarea></div>
+    <div class="f2"><div class="field"><label for="cKG">Khổ giấy in toa</label><select id="cKG"><option value="A5" ${st.khoGiay!=='A4'?'selected':''}>A5 (nửa tờ A4)</option><option value="A4" ${st.khoGiay==='A4'?'selected':''}>A4</option></select></div>
+    <label class="check" style="margin-top:18px"><input type="checkbox" id="cInGia" ${st.inGia?'checked':''}> In kèm giá tiền trên toa</label></div>
+    <p class="sm" style="margin-top:0">Toa in giống mẫu “Toa thuốc” cũ: họ tên, năm sinh, chẩn đoán, từng thuốc kèm số lượng và cách uống (Sáng 1 viên – Chiều 1 viên), dặn dò, ngày khám. Mặc định không in giá và không in dòng “Khám bệnh”.</p>
+    <div class="actions"><button class="btn" id="cRxTest">🖨 In thử toa mẫu</button><button class="btn" id="cNotice">🖨 In thông báo lịch khám</button><button class="btn primary" id="cSave2">Lưu</button></div></div>
   <div class="card"><h2>Nhập dữ liệu từ Google Sheets cũ</h2>
     <p class="sm" style="margin-top:-4px">Trên Google Sheets chọn <b>Tệp → Tải xuống → Microsoft Excel (.xlsx)</b>, rồi chọn file đó ở đây. App đọc các trang <b>Danh mục thuốc</b>, <b>Thông tin Bệnh nhân</b> và <b>Toa thuốc cũ</b>. File chỉ được đọc trên trình duyệt này; nhập lại lần hai sẽ không tạo bản trùng.</p>
     <input type="file" id="impFile" accept=".xlsx,.xls">
@@ -1116,9 +1383,14 @@ function rCaiDat(){
   ${S.db && S.db._fire ? `<div class="card" style="margin-top:14px"><h2>Người dùng & phân quyền <span class="hint">đăng nhập bằng email</span></h2><div id="nvBox"><div class="sm">Đang tải…</div></div></div>` : ''}
   <p class="sm" style="margin-top:12px">${S.db && S.db._fire ? 'Dữ liệu lưu trên Firebase (Google Cloud) của phòng khám. Chỉ tài khoản có trong danh sách nhân viên mới đọc/ghi được.' : S.db && S.db._local ? 'Chế độ thử: dữ liệu chỉ lưu trên trình duyệt này.' : 'Dữ liệu lưu trên máy chủ Claude của trang này; mọi người được chia sẻ trang (quyền chỉnh sửa trở lên) đều thấy và cập nhật theo thời gian thực.'}</p>`;
   $('#cSave').onclick = async () => {
-    const st2 = Object.assign({}, S.settings, { tenPK: $('#cTen').value.trim() || 'Phòng khám', diaChi: $('#cDC').value.trim(), dienThoai: $('#cDT').value.trim(), phiKham: parseAmount($('#cPhi').value), phuThu: parseAmount($('#cPhu').value), phuThuMacDinh: $('#cPhuOn').checked, bacSi: [...new Set($('#cBS').value.split('\n').map(s=>s.trim()).filter(Boolean))], loiDan: $('#cLD').value.trim() });
+    const st2 = Object.assign({}, S.settings, { tenPK: $('#cTen').value.trim() || 'Phòng khám', diaChi: $('#cDC').value.trim(), dienThoai: $('#cDT').value.trim(), phiKham: parseAmount($('#cPhi').value), phuThu: parseAmount($('#cPhu').value), phuThuMacDinh: $('#cPhuOn').checked, bacSi: [...new Set($('#cBS').value.split('\n').map(s=>s.trim()).filter(Boolean))], loiDan: $('#cLD').value.trim() }, rxVals());
     try { await withRetry(()=> S.db.doc('cauhinh/chung').set(st2)); S.settings = st2; toast('Đã lưu cài đặt.'); renderAll(true); } catch(e){ toast(errMsg(e)); }
   };
+  const rxVals = () => ({ lichKham: $('#cLK').value.trim(), lienHe: $('#cLH').value.split('\n').map(x => x.trim()).filter(Boolean).join('\n'), khoGiay: $('#cKG').value, inGia: $('#cInGia').checked });
+  const withForm = fn => { const keep = S.settings; S.settings = Object.assign({}, keep, rxVals()); try { fn(); } finally { S.settings = keep; } };
+  $('#cSave2').onclick = () => $('#cSave').click(); // hai nút Lưu cùng lưu mọi ô trong hai thẻ, không bỏ sót phần đã sửa ở thẻ kia
+  $('#cRxTest').onclick = () => withForm(() => printRx(sampleRx()));
+  $('#cNotice').onclick = () => withForm(() => { if (!S.settings.lichKham){ toast('Nhập lịch khám lần tới trước.'); $('#cLK').focus(); return; } printHTML(noticeHTML()); });
   $('#impFile').onchange = e => { const f = e.target.files[0]; if (f) readImport(f); };
   $('#bkGo').onclick = exportAll;
   if (S.db && S.db._fire) loadStaff();
@@ -1154,8 +1426,8 @@ async function exportAll(){
     });
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(ta), 'Toa thuốc cũ');
     // Bảng phẳng để xem/tính toán
-    const la = [['Ngày','STT','Mã BN','Tên','Năm sinh','Bác sĩ','Chẩn đoán','Ghi chú','Cộng thêm','Tổng tiền','Trạng thái']];
-    visits.forEach(v => la.push([viDate(v.ngay), pad(v.stt||0,3), v.maBN, v.ten, v.namSinh, v.bacSi, v.chanDoan, v.ghiChu, +v.phuThu||0, +v.tongTien||0, STATUS[v.trangThai]||'']));
+    const la = [['Ngày','STT','Mã BN','Tên','Năm sinh','Bác sĩ','Chẩn đoán','Ghi chú','Cộng thêm','Tổng tiền','Trạng thái','Lần khám thứ','Tái khám tuần trước']];
+    visits.forEach(v => { const pv = prevVisits(v.maBN, v.ngay); la.push([viDate(v.ngay), pad(v.stt||0,3), v.maBN, v.ten, v.namSinh, v.bacSi, v.chanDoan, v.ghiChu, +v.phuThu||0, +v.tongTien||0, STATUS[v.trangThai]||'', pv.n+1, taiKham7(pv)?'Có':'Không']); });
     const wl = XLSX.utils.aoa_to_sheet(la); numFmt(wl,[8,9]); XLSX.utils.book_append_sheet(wb, wl, 'Lượt khám');
     const ca = [['Ngày','STT','Mã BN','Tên','Tên thuốc','Số lượng','Đơn giá','Tiền','Cách dùng','Buổi','Mỗi lần uống','Số ngày','Lưu ý']];
     visits.forEach(v => (v.thuoc||[]).forEach(l => ca.push([viDate(v.ngay), pad(v.stt||0,3), v.maBN, v.ten, l.ten, +l.sl||0, +l.donGia||0, +l.tien||0, l.cachDung, l.buoi, l.moiLan, l.soNgay, l.luuY])));
@@ -1209,7 +1481,7 @@ async function readImport(f){
       t.id = 'd' + fnv(t.ten + '|' + t.sl + '|' + t.buoi); drugs.push(t); } }
     // --- patients
     const pats = new Map(); const pr = rows('Thông tin Bệnh nhân');
-    if (pr){ const hi = pr.findIndex(r => norm(r[0]) === 'ma bn'); for (const r of pr.slice(hi+1)){ const ma = String(cell(r[0])); const ten = String(cell(r[1])); if (!/^[A-Za-z]+\.\d+$/.test(ma) || !ten) continue; pats.set(ma, {ma, ten, namSinh:parseNS(r[2]), diaChi:String(cell(r[3])), dienThoai:String(cell(r[4])), luuY:String(cell(r[5])), tienSu:String(cell(r[6])), diUng:String(cell(r[7])), lk:[]}); } }
+    if (pr){ const hi = pr.findIndex(r => norm(r[0]) === 'ma bn'); for (const r of pr.slice(hi+1)){ const ma = String(cell(r[0])); const ten = String(cell(r[1])); if (!/^[A-Za-z]+\.\d+$/.test(ma) || !ten) continue; pats.set(ma, {ma, ten, namSinh:parseNS(r[2]), diaChi:String(cell(r[3])), dienThoai:fixPhone(cell(r[4])), luuY:String(cell(r[5])), tienSu:String(cell(r[6])), diUng:String(cell(r[7])), lk:[]}); } }
     // --- old prescriptions (blocks starting with "STT")
     const visits = []; const vr = rows('Toa thuốc cũ'); const doctors = new Set();
     if (vr){
@@ -1219,7 +1491,7 @@ async function readImport(f){
         const a = norm(r[0]);
         if (a === 'stt'){ flush(); cur = {stt: parseInt(r[1])||0, thuoc:[]}; continue; }
         if (!cur) continue;
-        const key = LBL[a]; if (key){ const v = r[1]; if (key==='ngayRaw') cur.ngay = parseDay(v); else if (key==='tongTien') cur.tongTien = parseMoney(v); else if (key==='namSinh') cur.namSinh = parseNS(v); else cur[key] = String(cell(v)); }
+        const key = LBL[a]; if (key){ const v = r[1]; if (key==='ngayRaw') cur.ngay = parseDay(v); else if (key==='tongTien') cur.tongTien = parseMoney(v); else if (key==='namSinh') cur.namSinh = parseNS(v); else if (key==='dienThoai') cur.dienThoai = fixPhone(cell(v)); else cur[key] = String(cell(v)); }
         const ten = String(cell(r[4])); if (ten && norm(ten) !== 'ten thuoc'){
           const sl = parseQty(r[5]); const tien = parseMoney(r[6]); const dg = parseMoney(r[12]) || (sl ? Math.round(tien/sl) : tien);
           cur.thuoc.push({ten, sl, donGia:dg, tien, tienSua: Math.round(sl*dg) !== tien, cachDung:String(cell(r[7])), buoi:String(cell(r[8])), moiLan:String(cell(r[9])), soNgay:String(cell(r[10])), luuY:String(cell(r[11]))});
