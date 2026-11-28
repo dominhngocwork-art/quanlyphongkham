@@ -202,6 +202,11 @@ tr.click:hover{background:var(--surface-2)}
 .so-f.so-ten{background:var(--surface-2);align-items:center}
 .so-f.so-ten span{font-size:26px;font-weight:700;line-height:1.25;letter-spacing:-.01em}
 td.ly-on{background:color-mix(in srgb,var(--danger) 14%,transparent);color:var(--danger);font-weight:600}
+/* bảng thuốc: Lưu ý dài thì xuống nhiều dòng, không lấn chỗ tên thuốc / buổi */
+.rx-view td.c-buoi{min-width:96px}
+.rx-view td.c-ly{min-width:110px}
+.rx-view .nw{white-space:nowrap}
+.rx-view .ly-t{max-width:300px;overflow-wrap:anywhere}
 @media (max-width:700px){.so-hd{grid-template-columns:1fr}.so-tot{grid-row:auto;text-align:left}}
 .qh{font-size:12.5px;color:var(--text-2);font-weight:600;margin:10px 0 2px;display:flex;justify-content:space-between;align-items:center}
 .qh .qn{min-width:44px;padding:1px 10px;border:2px solid #d93025;border-radius:8px;color:#d93025;background:color-mix(in srgb,#d93025 8%,var(--surface));font-size:20px;font-weight:800;line-height:1.3;text-align:center}
@@ -242,10 +247,10 @@ details > summary.qh > span:first-child::before{content:'▸';display:inline-blo
 .bp-pop{position:fixed;z-index:60;min-width:220px;background:var(--surface);border:1px solid var(--border);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.16);padding:6px}
 .bp-pop label{display:flex;align-items:center;gap:9px;padding:7px 10px;border-radius:8px;cursor:pointer;font-size:14px;white-space:nowrap}
 .bp-pop label:hover{background:var(--surface-2)}
-.dm-buoi{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;min-height:42px}
+.dm-buoi{display:flex;flex-wrap:wrap;gap:6px 22px;align-items:center;min-height:42px}
 .dm-buoi .check{white-space:nowrap}
-#v-thuoc .c-het{width:44px;text-align:center;cursor:default;vertical-align:middle}
-#v-thuoc .c-het label{display:flex;align-items:center;justify-content:center;min-height:30px;cursor:pointer}
+#v-thuoc .c-het{width:44px;text-align:center;cursor:default}
+#v-thuoc .c-het label{display:flex;align-items:center;justify-content:center;margin:-8px;padding:8px;min-height:36px;cursor:pointer}
 #v-thuoc .c-het input{width:18px;height:18px;margin:0;cursor:pointer}
 .td-btns{display:inline-flex;flex-direction:column;align-items:stretch;gap:5px}
 .bp-pop input{width:17px;height:17px;margin:0}
@@ -760,6 +765,10 @@ function tdStartEdit(id){
   tdSetPick(Object.assign({}, rec || {}, PINFO(rec || v), {ma: v.maBN || ''}));
   rTiepDon(); const t = $('#tdF-ten'); if (t){ t.focus(); t.select(); }
 }
+// Ô Buổi trong bảng thuốc: "Sáng, Chiều" không bị tách giữa chữ; "Tối trước khi đi ngủ" có thể xuống dòng
+const buoiTd = s => String(s||'').split(/\s*,\s*/).filter(Boolean).map(x => x.length <= 6 ? `<span class="nw">${esc(x)}</span>` : esc(x)).join(', ');
+const tenTd = (s, b) => `<td class="c-ten${String(s||'').length <= 28 ? ' nw' : ''}">${b ? `<b>${esc(s)}</b>` : esc(s)}</td>`; // tên thường gặp không bị ép xuống dòng
+const lyTd = (s, hot) => `<td class="c-ly${hot && String(s||'').trim() ? ' ly-on' : ''}">${s ? `<div class="ly-t">${esc(s)}</div>` : ''}</td>`;
 const bsNgan = s => String(s||'').trim().split(/\s+/).slice(-2).join(' '); // "Đặng Nguyễn Minh Hải" -> "Minh Hải"
 const bsTen = s => 'BS ' + bsNgan(String(s||'').replace(/^\s*(bs|bác sĩ)\.?\s+/i, '')); // "Đặng Nguyễn Minh Hải" -> "BS Minh Hải"
 const TD_MAX = 999; // "Tất cả" luôn hiện sẵn các số 001 đến 999
@@ -771,7 +780,7 @@ function tdListHTML(){
   const bs0 = (S.settings.bacSi || [])[0] || ''; // số đang chờ chưa có ai khám: ghi bác sĩ đầu tiên trong danh sách ở Cài đặt
   const row = v => { const bs = v.bacSi || (v.trangThai === 'cho-kham' ? bs0 : '');
     return `<tr data-v="${esc(v.id)}" class="${v.trangThai==='cho-kham'?'click':''}${v.id===S.tdEdit?' on':''}"><td class="num"><b>${pad(v.stt,3)}</b></td><td>${chip(v.trangThai)}</td><td><b>${esc(v.ten)}</b><div class="sm">${esc(v.maBN||'')}</div></td><td class="num">${esc(v.namSinh)}</td><td class="hide-s sm">${esc(v.diaChi)}</td><td class="r num">${v.tongTien?fmt(v.tongTien):''}</td><td class="sm" style="white-space:nowrap" title="${esc(bs)}">${bs?esc(bsTen(bs)):''}</td>
-    <td class="r" style="white-space:nowrap">${v.trangThai==='cho-kham'?`<button class="btn sm" data-edit="${esc(v.id)}">Sửa</button> <button class="btn sm danger" data-del="${esc(v.id)}">Hủy số</button>`:''}</td></tr>`; };
+    <td class="r">${v.trangThai==='cho-kham'?`<div class="td-btns"><button class="btn sm" data-edit="${esc(v.id)}">Sửa</button><button class="btn sm danger" data-del="${esc(v.id)}">Hủy số</button></div>`:''}</td></tr>`; };
   let body;
   if (all){ // mọi số từ 001 đến 999 (và số lớn hơn nếu có), số chưa phát để trống
     const by = new Map(); list.forEach(v => { const n = +v.stt||0; if (!by.has(n)) by.set(n, []); by.get(n).push(v); });
@@ -1344,8 +1353,8 @@ function rSoan(){
         <div class="kh-col">${KH_RIGHT.map(F).join('')}<div class="so-f"><b>Ngày giờ đến khám:</b><span>${esc(den)}</span></div></div>
       </div>
       <div class="flags"><div class="flag"><b>Chẩn đoán:</b>${esc(v.chanDoan||'—')}</div>${v.ghiChu?`<div class="flag"><b>Ghi chú:</b>${esc(v.ghiChu)}</div>`:''}<div class="flag"><b>Bác sĩ:</b>${esc(v.bacSi||'—')}</div></div>
-      <div class="scroll" style="margin-top:12px"><table><thead><tr><th>Tên thuốc / dịch vụ</th><th class="r">SL</th><th class="r">Tiền</th><th>Cách dùng</th><th>Buổi</th><th>Mỗi lần</th><th>Ngày</th><th>Lưu ý</th></tr></thead><tbody>
-      ${(v.thuoc||[]).map(l => `<tr><td><b>${esc(l.ten)}</b></td><td class="r num"><b>${fmtQ(l.sl)}</b></td><td class="r num">${fmt(l.tien)}</td><td>${esc(l.cachDung)}</td><td>${esc(l.buoi)}</td><td>${esc(l.moiLan)}</td><td class="num">${esc(l.soNgay)}</td><td${String(l.luuY||'').trim() ? ' class="ly-on"' : ''}>${esc(l.luuY)}</td></tr>`).join('')}
+      <div class="scroll" style="margin-top:12px"><table class="rx-view"><thead><tr><th>Tên thuốc / dịch vụ</th><th class="r">SL</th><th class="r">Tiền</th><th>Cách dùng</th><th>Buổi</th><th>Mỗi lần</th><th>Ngày</th><th>Lưu ý</th></tr></thead><tbody>
+      ${(v.thuoc||[]).map(l => `<tr>${tenTd(l.ten, true)}<td class="r num nw"><b>${fmtQ(l.sl)}</b></td><td class="r num nw">${fmt(l.tien)}</td><td>${esc(l.cachDung)}</td><td class="c-buoi">${buoiTd(l.buoi)}</td><td class="nw">${esc(l.moiLan)}</td><td class="num nw">${esc(l.soNgay)}</td>${lyTd(l.luuY, true)}</tr>`).join('')}
       </tbody>${+v.phuThu?`<tfoot><tr><td class="muted">Cộng thêm${v.phuThuLyDo?' ('+esc(v.phuThuLyDo)+')':''}</td><td></td><td class="r num">${fmt(v.phuThu)}</td><td colspan="5"></td></tr></tfoot>`:''}</table></div>
       <div class="actions" style="margin-top:14px">
         <button class="btn left" id="soBack">Trả về bác sĩ</button>
@@ -1491,8 +1500,8 @@ function rTrongNgay(){
 function visitDetailHTML(v){
   return `<div class="row" style="margin-bottom:6px"><b>${viDate(v.ngay)}</b> ${chip(v.trangThai||'xong')}<span class="sm grow">${esc(v.bacSi||'')}</span><b class="num">${money(v.tongTien)}</b></div>
     <div><b>Chẩn đoán:</b> ${esc(v.chanDoan||'—')}</div>${v.ghiChu?`<div class="sm">${esc(v.ghiChu)}</div>`:''}
-    <div class="scroll"><table style="margin-top:6px"><thead><tr><th>Tên</th><th class="r">SL</th><th class="r">Tiền</th><th>Cách dùng</th><th>Buổi</th><th>Mỗi lần</th><th>Ngày</th><th>Lưu ý</th></tr></thead><tbody>
-    ${(v.thuoc||[]).map(l => `<tr><td>${esc(l.ten)}</td><td class="r num">${fmtQ(l.sl)}</td><td class="r num">${fmt(l.tien)}</td><td>${esc(l.cachDung)}</td><td>${esc(l.buoi)}</td><td>${esc(l.moiLan)}</td><td>${esc(l.soNgay)}</td><td>${esc(l.luuY)}</td></tr>`).join('')}${+v.phuThu?`<tr><td class="muted">Cộng thêm${v.phuThuLyDo?' ('+esc(v.phuThuLyDo)+')':''}</td><td></td><td class="r num">${fmt(v.phuThu)}</td><td colspan="5"></td></tr>`:''}</tbody></table></div>`;
+    <div class="scroll"><table class="rx-view" style="margin-top:6px"><thead><tr><th>Tên</th><th class="r">SL</th><th class="r">Tiền</th><th>Cách dùng</th><th>Buổi</th><th>Mỗi lần</th><th>Ngày</th><th>Lưu ý</th></tr></thead><tbody>
+    ${(v.thuoc||[]).map(l => `<tr>${tenTd(l.ten)}<td class="r num nw">${fmtQ(l.sl)}</td><td class="r num nw">${fmt(l.tien)}</td><td>${esc(l.cachDung)}</td><td class="c-buoi">${buoiTd(l.buoi)}</td><td class="nw">${esc(l.moiLan)}</td><td class="nw">${esc(l.soNgay)}</td>${lyTd(l.luuY)}</tr>`).join('')}${+v.phuThu?`<tr><td class="muted">Cộng thêm${v.phuThuLyDo?' ('+esc(v.phuThuLyDo)+')':''}</td><td></td><td class="r num">${fmt(v.phuThu)}</td><td colspan="5"></td></tr>`:''}</tbody></table></div>`;
 }
 function showVisitModal(v){ if (!v) return; const m = openModal(`<h3>${pad(v.stt,3)} — ${esc(v.ten)} <span class="sm">${esc(v.maBN||'')}</span></h3>${visitDetailHTML(v)}<div class="actions">${dxBox(v)}<button class="btn" data-a="p">🖨 In toa</button><button class="btn" data-a="c">Đóng</button></div>`, true); m.querySelector('[data-a=c]').onclick = closeModal; m.querySelector('[data-a=p]').onclick = () => printRx(v); }
 function needX(){ if (!window.XLSX){ toast('Thư viện Excel đang tải, thử lại sau giây lát.'); return false; } return true; }
@@ -1668,9 +1677,9 @@ function drugModal(t){
     ${F('ten','Tên thuốc * — thuốc chích/truyền ghi dạng [Chích] Tên')}
     ${F('ghiChu','Ghi chú / hoạt chất (dùng để tìm)')}
     <div class="f3" style="grid-template-columns:1fr 1fr 1fr">${F('sl','Số lượng mặc định','inputmode="decimal"')}${F('donGia','Đơn giá (giá bán lẻ)','inputmode="numeric"')}${F('tien','Tiền của mẫu kê','inputmode="numeric"')}</div>
-    <div class="f2"><div class="field"><label>Buổi</label><div class="dm-buoi" id="dmBuoi">${BUOI_OPTS.map((o,i) => `<label class="check"><input type="checkbox" data-bo="${i}"${buoiParts(d.buoi).on[i]?' checked':''}> ${esc(o)}</label>`).join('')}</div></div>
-    <div class="field"><label for="dmML">Mỗi lần uống</label><span id="dmMLw"><select id="dmML" class="w-ml" data-k="moiLan">${mlOptions(d.moiLan)}</select></span></div></div>
-    <div class="f2">${F('soNgay','Số ngày','inputmode="numeric"')}${F('cachDung','Cách dùng')}</div>
+    ${F('cachDung','Cách dùng')}
+    <div class="field"><label>Buổi</label><div class="dm-buoi" id="dmBuoi">${BUOI_OPTS.map((o,i) => `<label class="check"><input type="checkbox" data-bo="${i}"${buoiParts(d.buoi).on[i]?' checked':''}> ${esc(o)}</label>`).join('')}</div></div>
+    <div class="f2"><div class="field"><label for="dmML">Mỗi lần uống</label><span id="dmMLw"><select id="dmML" class="w-ml" data-k="moiLan">${mlOptions(d.moiLan)}</select></span></div>${F('soNgay','Số ngày','inputmode="numeric"')}</div>
     ${F('luuY','Lưu ý')}
     <div class="sm" id="dmCalc"></div><div class="sm bad" id="dmErr"></div>
     <div class="actions">${t?'<button class="btn danger left" data-a="del">Xóa</button>':''}<button class="btn" data-a="no">Hủy</button><button class="btn primary" data-a="ok">Lưu</button></div>`);
