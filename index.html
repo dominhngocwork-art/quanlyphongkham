@@ -190,6 +190,17 @@ tr.click:hover{background:var(--surface-2)}
 .kh-col .flag input{min-height:30px;padding:4px 8px}
 .kh-act{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px}
 @media (max-width:700px){.kh-hd{grid-template-columns:1fr}}
+/* Soạn thuốc: khung thông tin bệnh nhân chỉ để xem */
+.so-hd{display:grid;grid-template-columns:1fr 1fr auto;gap:8px 14px;align-items:start;margin-bottom:10px}
+.so-tot{grid-row:span 2;text-align:right}
+.so-tot .big{font-size:26px;font-weight:700;letter-spacing:-.01em}
+.so-f{display:flex;gap:6px;align-items:baseline;font-size:14.5px;padding:4px 10px;min-height:32px;border-radius:8px;border:1px solid transparent}
+.so-f b{font-weight:600;white-space:nowrap}
+.so-f.warn{background:var(--warn-bg);color:var(--warn-ink);border-color:var(--warn-line)}
+.so-f.so-ten{background:var(--surface-2);align-items:center}
+.so-f.so-ten span{font-size:26px;font-weight:700;line-height:1.25;letter-spacing:-.01em}
+td.ly-on{background:color-mix(in srgb,var(--danger) 14%,transparent);color:var(--danger);font-weight:600}
+@media (max-width:700px){.so-hd{grid-template-columns:1fr}.so-tot{grid-row:auto;text-align:left}}
 .qh{font-size:12.5px;color:var(--text-2);font-weight:600;margin:10px 0 2px;display:flex;justify-content:space-between}
 
 /* patient header */
@@ -218,6 +229,15 @@ tr.click:hover{background:var(--surface-2)}
 .rx .edited{outline:1.5px dashed var(--warn-line)}
 .xbtn{border:0;background:transparent;cursor:pointer;color:var(--muted);font-size:18px;line-height:1;padding:4px 6px;border-radius:6px}
 .xbtn:hover{background:var(--surface-3);color:var(--danger)}
+.rx td.xc{width:30px;padding-right:0}
+.bpick{display:flex;align-items:center;justify-content:space-between;gap:6px;width:100%;min-width:140px;min-height:32px;padding:4px 7px;border:1px solid var(--border);border-radius:6px;background:var(--surface);cursor:pointer;text-align:left;white-space:nowrap;font-size:13.5px}
+.bpick:hover{background:var(--surface-2)}
+.bpick i{font-style:normal;color:var(--muted);font-size:11px}
+.bpick .m{color:var(--muted)}
+.bp-pop{position:fixed;z-index:60;min-width:220px;background:var(--surface);border:1px solid var(--border);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.16);padding:6px}
+.bp-pop label{display:flex;align-items:center;gap:9px;padding:7px 10px;border-radius:8px;cursor:pointer;font-size:14px;white-space:nowrap}
+.bp-pop label:hover{background:var(--surface-2)}
+.bp-pop input{width:17px;height:17px;margin:0}
 .total{display:flex;justify-content:flex-end;align-items:baseline;gap:12px;padding:12px 4px 0;font-size:15px}
 .total b{font-size:24px;letter-spacing:-.02em}
 
@@ -259,7 +279,6 @@ tr.click:hover{background:var(--surface-2)}
 .tip{position:absolute;pointer-events:none;background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:8px 10px;font-size:13px;box-shadow:0 4px 18px rgba(0,0,0,.12);min-width:170px;display:none;z-index:5}
 .prog{height:8px;background:var(--surface-2);border-radius:4px;overflow:hidden;margin:8px 0}
 .prog > div{height:100%;background:var(--accent);width:0}
-.dispensed td{color:var(--muted);text-decoration:line-through}
 .sticky{position:sticky;top:110px}
 .c-day{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}
 @media (max-width:980px){.sticky{position:static}.c-day{grid-template-columns:1fr}}
@@ -361,6 +380,8 @@ function parseAmount(v){ // accepts 150k, 1,5tr
 function parseQty(v){
   if (typeof v === 'number') return v;
   let s = String(v ?? '').trim(); if (!s) return 0;
+  const w = norm(s); if (/^nua( |$)/.test(w)) return 0.5; // "nửa viên": máy tính là 0,5
+  const ru = w.match(/^(\d+) (?:[a-z]+ )?ruoi$/); if (ru) return +ru[1] + 0.5; // "1 viên rưỡi"
   const fr = s.match(/^(\d+)\s*\/\s*(\d+)/); if (fr) return (+fr[1])/(+fr[2]||1);
   const mx = s.match(/^(\d+(?:[.,]\d+)?)\s*[x×*]\s*(\d+(?:[.,]\d+)?)$/i); if (mx) return parseFloat(mx[1].replace(',','.')) * parseFloat(mx[2].replace(',','.')); // "0.5 x2" = 1
   s = s.replace(/[^\d.,]/g,'');
@@ -949,7 +970,7 @@ function khMainHTML(){
     <div class="f2"><div class="field"><label for="khCD">Chẩn đoán</label><input type="text" id="khCD" value="${esc(d.chanDoan)}"></div>
     <div class="field"><label for="khGC">Ghi chú</label><input type="text" id="khGC" value="${esc(d.ghiChu)}"></div></div>
     <div class="field ac" style="max-width:560px"><label for="khAdd">Thêm thuốc / dịch vụ</label><input type="search" id="khAdd" autocomplete="off"><div class="ac-list" id="khAc"></div></div>
-    <div class="scroll"><table class="rx"><thead><tr><th>Tên thuốc / dịch vụ</th><th>Số lượng</th><th>Đơn giá</th><th class="r">Tiền</th><th>Cách dùng</th><th>Buổi</th><th>Mỗi lần</th><th>Số ngày</th><th>Lưu ý</th><th></th></tr></thead>
+    <div class="scroll"><table class="rx"><thead><tr><th></th><th>Tên thuốc / dịch vụ</th><th>Số lượng</th><th>Đơn giá</th><th class="r">Tiền</th><th>Cách dùng</th><th>Buổi</th><th>Mỗi lần</th><th>Số ngày</th><th>Lưu ý</th></tr></thead>
     <tbody id="rxBody">${rxRowsHTML()}</tbody></table></div>
     <div class="total" style="flex-wrap:wrap;padding-top:10px"><label class="check"><input type="checkbox" id="ptOn" ${d.ptOn?'checked':''}> Cộng thêm</label><input type="text" id="ptTien" class="num" inputmode="numeric" value="${fmt(d.ptTien)}" style="width:110px;text-align:right" ${d.ptOn?'':'disabled'}><input type="text" id="ptLyDo" placeholder="Lý do (không bắt buộc)" value="${esc(d.ptLyDo)}" style="width:200px" ${d.ptOn?'':'disabled'}></div>
     <div class="total" style="padding-top:4px"><span class="muted">Tổng tiền</span><b class="num" id="rxTotal">${money(total)}</b></div>
@@ -1025,19 +1046,31 @@ async function khSaveHead(){
   } catch(e){ console.error(e); err(errMsg(e)); }
   finally { const b = $('#khE-save'); if (b) b.disabled = false; }
 }
+const BUOI_OPTS = ['Sáng', 'Chiều', 'Tối trước khi đi ngủ'];
+const ML_OPTS = ['nửa viên', '1 viên', '2 viên'];
+const buoiKey = s => norm(s).split(' ')[0]; // "Tối trước khi đi ngủ" và "Tối" cùng là ô "Tối"
+function buoiParts(s){ // các ô đang tích + phần ghi khác (giữ nguyên)
+  const toks = String(s||'').split(/[,;+\/]| và /).map(x => x.trim()).filter(Boolean);
+  return { on: BUOI_OPTS.map(o => toks.some(t => buoiKey(t) === buoiKey(o))), other: toks.filter(t => !BUOI_OPTS.some(o => buoiKey(t) === buoiKey(o))) };
+}
+const buoiBtn = l => `${l.buoi ? `<span>${esc(l.buoi)}</span>` : '<span class="m">Chọn buổi</span>'}<i>▾</i>`;
+function mlSelect(l){
+  const v = String(l.moiLan||'').trim(), opts = ['', ...ML_OPTS]; if (v && !opts.includes(v)) opts.push(v);
+  return `<select class="w-ml" data-f="moiLan">${opts.map(o => `<option value="${esc(o)}"${o===v?' selected':''}>${o ? esc(o) : '—'}</option>`).join('')}<option value="__khac">Khác…</option></select>`;
+}
 function rxRowsHTML(){
   const d = S.draft; if (!d.thuoc.length) return `<tr><td colspan="10" class="sm" style="padding:14px">Chưa có dòng nào.</td></tr>`;
   return d.thuoc.map((l,i) => `<tr data-i="${i}">
+    <td class="xc"><button class="xbtn" data-x="${i}" title="Xóa dòng" aria-label="Xóa dòng">×</button></td>
     <td><input type="text" data-f="ten" value="${esc(l.ten)}" style="min-width:200px"></td>
     <td><input type="text" class="w-sl num" data-f="sl" inputmode="decimal" value="${fmtQ(l.sl)}"></td>
     <td><input type="text" class="w-gia num" data-f="donGia" inputmode="numeric" value="${fmt(l.donGia)}"></td>
     <td class="tien"><input type="text" class="w-tien num ${l.tienSua?'edited':''}" data-f="tien" inputmode="numeric" value="${fmt(l.tien)}" title="${l.tienSua?'Tiền đã sửa tay (không tự tính theo SL × đơn giá)':'= Số lượng × Đơn giá'}" style="text-align:right"></td>
     <td><input type="text" data-f="cachDung" value="${esc(l.cachDung)}" style="min-width:150px"></td>
-    <td><input type="text" data-f="buoi" value="${esc(l.buoi)}" style="min-width:110px" list="dlBuoi"></td>
-    <td><input type="text" class="w-ml" data-f="moiLan" value="${esc(l.moiLan)}"></td>
+    <td><button type="button" class="bpick" data-bp="${i}" aria-haspopup="true" title="Tích buổi uống">${buoiBtn(l)}</button></td>
+    <td>${mlSelect(l)}</td>
     <td><input type="text" class="w-nd num" data-f="soNgay" inputmode="numeric" value="${esc(l.soNgay)}"></td>
-    <td><input type="text" data-f="luuY" value="${esc(l.luuY)}" style="min-width:110px"></td>
-    <td><button class="xbtn" data-x="${i}" title="Xóa dòng">×</button></td></tr>`).join('') + `<datalist id="dlBuoi"><option>Sáng</option><option>Chiều</option><option>Tối</option><option>Sáng, Chiều</option><option>Sáng, Tối</option><option>Sáng, Chiều, Tối</option></datalist>`;
+    <td><input type="text" data-f="luuY" value="${esc(l.luuY)}" style="min-width:110px"></td></tr>`).join('');
 }
 function recalcLine(l, f){
   if (['buoi','moiLan','soNgay'].includes(f)){
@@ -1087,26 +1120,60 @@ function bindKhMain(){
   $('#khSave').onclick = () => saveExam(false);
   $('#khSend').onclick = () => saveExam(true);
 }
-function redrawRx(){ $('#rxBody').innerHTML = rxRowsHTML(); bindRx(); updTotal(); khDmMark(); }
+function redrawRx(){ bpClose(); $('#rxBody').innerHTML = rxRowsHTML(); bindRx(); updTotal(); khDmMark(); }
 function updTotal(){ const t = S.draft.thuoc.reduce((a,l)=>a+(+l.tien||0),0); const sm = $('#rxSum'); if (sm) sm.textContent = money(t); $('#rxTotal').textContent = money(t + (+S.draft.phuThu||0)); }
+// Sau khi sửa một ô: tính lại số lượng (buổi × mỗi lần × số ngày), tiền và tổng
+function rxAfter(tr, l, f){
+  recalcLine(l, f);
+  const ti = $('input[data-f=tien]', tr);
+  if (f !== 'tien') ti.value = fmt(l.tien);
+  ti.classList.toggle('edited', !!l.tienSua);
+  if (['buoi','moiLan','soNgay'].includes(f)) $('input[data-f=sl]', tr).value = fmtQ(l.sl);
+  updTotal();
+}
+function bindRxField(inp, tr, l){
+  const f = inp.dataset.f;
+  inp.oninput = () => {
+    const raw = inp.value;
+    if (f === 'moiLan' && raw === '__khac'){ // "Khác…": gõ tay (ví dụ 3 viên, 1 gói)
+      const td = inp.parentElement; td.innerHTML = `<input type="text" class="w-ml" data-f="moiLan" value="${esc(l.moiLan)}">`;
+      const t = $('input', td); bindRxField(t, tr, l); t.focus(); t.select(); return;
+    }
+    if (f==='sl') l.sl = parseQty(raw); else if (f==='donGia') l.donGia = parseAmount(raw); else if (f==='tien') l.tien = parseAmount(raw); else l[f] = raw;
+    rxAfter(tr, l, f);
+  };
+  inp.onblur = () => { if (f==='donGia') inp.value = fmt(l.donGia); if (f==='tien') inp.value = fmt(l.tien); if (f==='sl') inp.value = fmtQ(l.sl); };
+}
+// Ô "Buổi": bấm để hiện các ô tích Sáng / Chiều / Tối trước khi đi ngủ
+function bpClose(){ const p = $('#bpPop'); if (p) p.remove(); }
+function bpOpen(btn){
+  const tr = btn.closest('tr'), l = S.draft && S.draft.thuoc[+btn.dataset.bp]; if (!tr || !l) return;
+  bpClose();
+  const on = buoiParts(l.buoi).on, p = document.createElement('div');
+  p.id = 'bpPop'; p.className = 'bp-pop'; p.dataset.i = btn.dataset.bp; p.setAttribute('role', 'group'); p.setAttribute('aria-label', 'Buổi uống');
+  p.innerHTML = BUOI_OPTS.map((o,i) => `<label><input type="checkbox" data-o="${i}"${on[i]?' checked':''}> ${esc(o)}</label>`).join('');
+  ($('#v-kham-benh') || document.body).appendChild(p);
+  const r = btn.getBoundingClientRect(), w = p.offsetWidth, h = p.offsetHeight;
+  p.style.left = Math.max(8, Math.min(r.left, window.innerWidth - w - 8)) + 'px';
+  p.style.top = (r.bottom + 4 + h > window.innerHeight - 8 ? Math.max(8, r.top - h - 4) : r.bottom + 4) + 'px';
+  p.onmousedown = e => { if (e.target.tagName !== 'INPUT') e.preventDefault(); };
+  p.onchange = e => {
+    const c = buoiParts(l.buoi); c.on[+e.target.dataset.o] = e.target.checked;
+    l.buoi = [...BUOI_OPTS.filter((o,j) => c.on[j]), ...c.other].join(', ');
+    btn.innerHTML = buoiBtn(l); rxAfter(tr, l, 'buoi');
+  };
+  p.onkeydown = e => { if (e.key === 'Escape'){ e.preventDefault(); bpClose(); btn.focus(); } };
+  $('input', p).focus();
+}
+document.addEventListener('pointerdown', e => { const p = $('#bpPop'); if (p && !p.contains(e.target) && !e.target.closest('[data-bp]')) bpClose(); }, true);
+window.addEventListener('scroll', e => { const p = $('#bpPop'); if (p && !p.contains(e.target)) bpClose(); }, true);
 function bindRx(){
   const d = S.draft;
   $$('#rxBody tr[data-i]').forEach(tr => {
     const l = d.thuoc[+tr.dataset.i];
-    $$('input[data-f]', tr).forEach(inp => {
-      const f = inp.dataset.f;
-      inp.oninput = () => {
-        const raw = inp.value;
-        if (f==='sl') l.sl = parseQty(raw); else if (f==='donGia') l.donGia = parseAmount(raw); else if (f==='tien') l.tien = parseAmount(raw); else l[f] = raw;
-        recalcLine(l, f);
-        if (f!=='tien'){ const ti = $('input[data-f=tien]', tr); ti.value = fmt(l.tien); ti.classList.toggle('edited', !!l.tienSua); }
-        else inp.classList.toggle('edited', !!l.tienSua);
-        if (['buoi','moiLan','soNgay'].includes(f)) $('input[data-f=sl]', tr).value = fmtQ(l.sl);
-        updTotal();
-      };
-      inp.onblur = () => { if (f==='donGia') inp.value = fmt(l.donGia); if (f==='tien') inp.value = fmt(l.tien); if (f==='sl') inp.value = fmtQ(l.sl); };
-    });
+    $$('[data-f]', tr).forEach(inp => bindRxField(inp, tr, l));
   });
+  $$('#rxBody [data-bp]').forEach(b => b.onclick = () => { const p = $('#bpPop'); if (p && p.dataset.i === b.dataset.bp) bpClose(); else bpOpen(b); });
   $$('#rxBody [data-x]').forEach(b => b.onclick = () => { d.thuoc.splice(+b.dataset.x, 1); redrawRx(); });
 }
 async function loadHistory(ma, curId){
@@ -1183,8 +1250,6 @@ async function saveExam(send){
 }
 
 /* ================= SOẠN THUỐC ================= */
-const picked = new Map(); // visitId:lần sửa -> Set of line idx (per device); toa sửa lại thì đánh dấu lại từ đầu
-const pickKey = v => v.id + ':' + (+v.suaLan || 1);
 function rSoan(){
   const el = $('#v-soan-thuoc');
   const wait = S.visits.filter(v => v.trangThai === 'cho-soan');
@@ -1193,32 +1258,36 @@ function rSoan(){
   if (!S.selSoan && wait.length) S.selSoan = wait[0].id;
   const v = S.visits.find(x => x.id === S.selSoan);
   const sua = x => +x.suaLan > 1 ? ` <span class="tag red">đã sửa lần ${+x.suaLan}</span>` : '';
-  const it = x => `<div class="qi ${S.selSoan===x.id?'on':''}" data-v="${esc(x.id)}"><div class="stt num">${pad(x.stt,3)}</div><div class="grow"><div class="nm">${esc(x.ten)}${sua(x)}</div><div class="meta">${esc(x.namSinh)} · ${+x.tongTien >= BIG_BILL ? `<b class="big-bill">${fmt(x.tongTien)}</b>` : fmt(x.tongTien)}</div></div></div>`;
+  const it = x => `<div class="qi ${S.selSoan===x.id?'on':''}" data-v="${esc(x.id)}"><div class="stt num">${pad(x.stt,3)}</div><div class="grow"><div class="nm">${esc(x.ten)} <span class="yr">${esc(x.namSinh)}</span>${sua(x)}</div><div class="meta num">${+x.tongTien >= BIG_BILL ? `<b class="big-bill">${fmt(x.tongTien)}</b>` : fmt(x.tongTien)}</div></div></div>`;
   let main;
   if (!v) main = `<div class="card empty"><h3>Không có toa chờ soạn</h3><p>Toa sẽ hiện ở đây ngay khi bác sĩ bấm "Gửi soạn thuốc".</p></div>`;
   else {
-    const set = picked.get(pickKey(v)) || new Set(); const big = +v.tongTien >= BIG_BILL;
+    const big = +v.tongTien >= BIG_BILL, den = [hhmm(v.gioDen), viDate(v.ngay)].filter(Boolean).join(' ');
+    // Thông tin bệnh nhân chỉ để xem (không sửa ở quầy thuốc); tên chữ lớn
+    const F = ([k, label]) => `<div class="so-f${k==='ten' ? ' so-ten' : (k==='diUng'||k==='tienSu') && !isNone(v[k]) ? ' warn' : ''}"><b>${label}:</b><span>${esc(v[k]||'')}${k==='namSinh' && tuoi(v.namSinh)!=='' ? ` (${tuoi(v.namSinh)} tuổi)` : ''}</span></div>`;
     main = `<div class="card">
       ${+v.suaLan > 1 ? `<div class="banner warn" style="margin:0 0 12px">Bác sĩ đã sửa toa này (lần ${+v.suaLan}${v.gioSua?' lúc '+hhmm(v.gioSua):''}). Kiểm tra lại từng dòng trước khi soạn${v.tongTienTruoc != null && +v.tongTienTruoc !== +v.tongTien ? `; tổng tiền trước khi sửa: <b>${money(v.tongTienTruoc)}</b>` : ''}.</div>` : ''}
-      <div class="ph"><div class="grow"><div class="stt">Số ${pad(v.stt,3)} · ${esc(v.maBN||'')} · ${chip(v.trangThai)}${sua(v)}</div>
-        <div class="big">${esc(v.ten)} <span class="muted" style="font-weight:500;font-size:15px">${esc(v.namSinh)}</span></div>
-        <div class="muted">${esc([v.diaChi, v.dienThoai].filter(Boolean).join(' · '))}</div></div>
-        <div style="text-align:right"><div class="sm">Tổng tiền${big ? ' · từ 1 triệu, kiểm tra lại' : ''}</div><div class="big num ${big?'big-bill':''}" style="font-size:26px">${money(v.tongTien)}</div></div></div>
-      <div class="flags"><div class="flag"><b>Chẩn đoán:</b>${esc(v.chanDoan||'—')}</div>${v.ghiChu?`<div class="flag"><b>Ghi chú:</b>${esc(v.ghiChu)}</div>`:''}<div class="flag"><b>Bác sĩ:</b>${esc(v.bacSi||'—')}</div>${!isNone(v.diUng)?`<div class="flag warn"><b>Dị ứng:</b>${esc(v.diUng)}</div>`:''}${!isNone(v.tienSu)?`<div class="flag"><b>Tiền sử:</b>${esc(v.tienSu)}</div>`:''}${v.luuY?`<div class="flag"><b>Lưu ý:</b>${esc(v.luuY)}</div>`:''}</div>
-      <div class="scroll" style="margin-top:12px"><table><thead><tr><th style="width:34px"></th><th>Tên thuốc / dịch vụ</th><th class="r">SL</th><th class="r">Tiền</th><th>Cách dùng</th><th>Buổi</th><th>Mỗi lần</th><th>Ngày</th><th>Lưu ý</th></tr></thead><tbody>
-      ${(v.thuoc||[]).map((l,i) => `<tr class="click ${set.has(i)?'dispensed':''}" data-li="${i}"><td><input type="checkbox" ${set.has(i)?'checked':''} aria-label="Đã soạn"></td><td><b>${esc(l.ten)}</b></td><td class="r num"><b>${fmtQ(l.sl)}</b></td><td class="r num">${fmt(l.tien)}</td><td>${esc(l.cachDung)}</td><td>${esc(l.buoi)}</td><td>${esc(l.moiLan)}</td><td class="num">${esc(l.soNgay)}</td><td>${esc(l.luuY)}</td></tr>`).join('')}
-      </tbody>${+v.phuThu?`<tfoot><tr><td></td><td class="muted">Cộng thêm${v.phuThuLyDo?' ('+esc(v.phuThuLyDo)+')':''}</td><td></td><td class="r num">${fmt(v.phuThu)}</td><td colspan="5"></td></tr></tfoot>`:''}</table></div>
+      <div class="so-hd">
+        <div class="kh-stt"><span>STT</span><b class="num">${pad(v.stt,3)}</b></div>
+        <div class="kh-ma"><span class="flag">${esc(v.maBN||'')}</span></div>
+        <div class="so-tot"><div class="sm">Tổng tiền${big ? ' · từ 1 triệu, kiểm tra lại' : ''}</div><div class="big num ${big?'big-bill':''}">${money(v.tongTien)}</div></div>
+        <div class="kh-col">${KH_LEFT.map(F).join('')}</div>
+        <div class="kh-col">${KH_RIGHT.map(F).join('')}<div class="so-f"><b>Ngày giờ đến khám:</b><span>${esc(den)}</span></div></div>
+      </div>
+      <div class="flags"><div class="flag"><b>Chẩn đoán:</b>${esc(v.chanDoan||'—')}</div>${v.ghiChu?`<div class="flag"><b>Ghi chú:</b>${esc(v.ghiChu)}</div>`:''}<div class="flag"><b>Bác sĩ:</b>${esc(v.bacSi||'—')}</div></div>
+      <div class="scroll" style="margin-top:12px"><table><thead><tr><th>Tên thuốc / dịch vụ</th><th class="r">SL</th><th class="r">Tiền</th><th>Cách dùng</th><th>Buổi</th><th>Mỗi lần</th><th>Ngày</th><th>Lưu ý</th></tr></thead><tbody>
+      ${(v.thuoc||[]).map(l => `<tr><td><b>${esc(l.ten)}</b></td><td class="r num"><b>${fmtQ(l.sl)}</b></td><td class="r num">${fmt(l.tien)}</td><td>${esc(l.cachDung)}</td><td>${esc(l.buoi)}</td><td>${esc(l.moiLan)}</td><td class="num">${esc(l.soNgay)}</td><td${String(l.luuY||'').trim() ? ' class="ly-on"' : ''}>${esc(l.luuY)}</td></tr>`).join('')}
+      </tbody>${+v.phuThu?`<tfoot><tr><td class="muted">Cộng thêm${v.phuThuLyDo?' ('+esc(v.phuThuLyDo)+')':''}</td><td></td><td class="r num">${fmt(v.phuThu)}</td><td colspan="5"></td></tr></tfoot>`:''}</table></div>
       <div class="actions" style="margin-top:14px">
         <button class="btn left" id="soBack">Trả về bác sĩ</button>
         <button class="btn" id="soPrint" title="In toa thuốc theo mẫu (mở hộp thoại in)">🖨 In toa</button>${S.dl?'<button class="btn sm" id="soDl" title="Tải file đơn thuốc nếu máy không in thẳng được">⬇ Tải file</button>':''}
-        ${v.trangThai==='xong' ? `<button class="btn" id="soUndo">Đánh dấu chưa xong</button>` : `<button class="btn primary big" id="soDone">Đã soạn xong & thu tiền</button>`}
+        ${v.trangThai==='xong' ? `<button class="btn" id="soUndo">Đánh dấu chưa xong</button>` : `<button class="btn primary big" id="soDone" title="Đã soạn thuốc xong và thu tiền">Đã xong</button>`}
       </div></div>`;
   }
   el.innerHTML = `<div class="cols c-disp"><div class="card"><div class="qh" style="margin-top:0"><span>Chờ soạn thuốc</span><span>${wait.length}</span></div><div class="q">${wait.map(it).join('') || '<div class="sm">Trống.</div>'}</div>
     <details><summary class="qh" style="cursor:pointer">Đã xong (${done.length})</summary><div class="q">${done.slice().reverse().map(it).join('')}</div></details></div><div>${main}</div></div>`;
   $$('#v-soan-thuoc [data-v]').forEach(q => q.onclick = () => { S.selSoan = q.dataset.v; rSoan(); });
   if (!v) return;
-  $$('#v-soan-thuoc tr[data-li]').forEach(tr => tr.onclick = () => { const k = pickKey(v); const s = picked.get(k) || new Set(); const i = +tr.dataset.li; s.has(i) ? s.delete(i) : s.add(i); picked.set(k, s); rSoan(); });
   const dn = $('#soDone'); if (dn) dn.onclick = async () => { try { await patchVisit(v, {trangThai:'xong', gioXong:new Date().toISOString()}); toast(`Xong: ${pad(v.stt,3)} ${v.ten}`); S.selSoan = null; } catch(e){ toast(errMsg(e)); } };
   const un = $('#soUndo'); if (un) un.onclick = async () => { try { await patchVisit(v, {trangThai:'cho-soan'}); } catch(e){ toast(errMsg(e)); } };
   $('#soBack').onclick = async () => { if (!(await confirmBox('Trả toa về bác sĩ?', 'Toa sẽ chuyển về trạng thái "Đang khám" để bác sĩ sửa lại.', 'Trả về'))) return; try { await patchVisit(v, {trangThai:'dang-kham'}); S.selSoan = null; } catch(e){ toast(errMsg(e)); } };
@@ -1227,7 +1296,7 @@ function rSoan(){
 }
 /* ---- In toa thuốc theo mẫu "Toa thuốc.docx" của phòng khám (không in giá, trừ khi bật trong Cài đặt) ---- */
 const isFeeLine = l => /^kham benh$/.test(norm(l.ten));
-function donVi(l){ const m = String(l.moiLan||'').trim().match(/^[\d.,\/\s]+([^\d\s.,\/].*)$/); return m ? m[1].trim() : ''; }
+function donVi(l){ const m = String(l.moiLan||'').trim().replace(/^nửa\s+/i, '1 ').replace(/\s+rưỡi$/i, '').match(/^[\d.,\/\s]+([^\d\s.,\/].*)$/); return m ? m[1].trim() : ''; }
 function cachUong(l){
   const bs = String(l.buoi||'').split(/[,;+\/]| và /).map(s => s.trim()).filter(Boolean); const ml = String(l.moiLan||'').trim();
   const dose = bs.length && ml ? bs.map(b => `${b} ${ml}`).join(' – ') : [bs.join(', '), ml].filter(Boolean).join(', ');
