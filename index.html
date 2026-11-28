@@ -254,6 +254,7 @@ details > summary.qh > span:first-child::before{content:'▸';display:inline-blo
 .rx input,.rx select{min-height:32px;padding:4px 7px;border-radius:6px}
 .rx .w-sl{width:70px}.rx .w-gia{width:100px}.rx .w-tien{width:110px}.rx .w-nd{width:64px}.rx .w-ml{width:84px}
 .rx td.tien{text-align:right;font-weight:600;white-space:nowrap}
+.rx-ten{display:flex;align-items:center;gap:6px}.rx-ten .tag{margin:0;flex:none;font-weight:600}
 .rx .edited{outline:1.5px dashed var(--warn-line)}
 .xbtn{border:0;background:transparent;cursor:pointer;color:var(--muted);font-size:18px;line-height:1;padding:4px 6px;border-radius:6px}
 .xbtn:hover{background:var(--surface-3);color:var(--danger)}
@@ -1130,11 +1131,12 @@ function mlOptions(val){
 }
 function mlSelect(l){ return `<select class="w-ml" data-f="moiLan">${mlOptions(l.moiLan)}</select>`; }
 const buoiJoin = c => [...BUOI_OPTS.filter((o,j) => c.on[j]), ...c.other].join(', ');
+const rxHet = l => { const t = l.thuocId && S.drugs.find(x => x.id === l.thuocId); return !!(t && t.het); };
 function rxRowsHTML(){
   const d = S.draft; if (!d.thuoc.length) return `<tr><td colspan="10" class="sm" style="padding:14px">Chưa có dòng nào.</td></tr>`;
   return d.thuoc.map((l,i) => `<tr data-i="${i}">
     <td class="xc"><button class="xbtn" data-x="${i}" title="Xóa dòng" aria-label="Xóa dòng">×</button></td>
-    <td><input type="text" data-f="ten" value="${esc(l.ten)}" style="min-width:200px"></td>
+    <td><div class="rx-ten"><input type="text" data-f="ten" value="${esc(l.ten)}" style="min-width:200px">${rxHet(l) ? '<span class="tag red" title="Thuốc này đang đánh dấu hết trong Danh mục thuốc">hết</span>' : ''}</div></td>
     <td><input type="text" class="w-sl num" data-f="sl" inputmode="decimal" value="${fmtQ(l.sl)}"></td>
     <td><input type="text" class="w-gia num" data-f="donGia" inputmode="numeric" value="${fmt(l.donGia)}"></td>
     <td class="tien"><input type="text" class="w-tien num ${l.tienSua?'edited':''}" data-f="tien" inputmode="numeric" value="${fmt(l.tien)}" title="${l.tienSua?'Tiền đã sửa tay (không tự tính theo SL × đơn giá)':'= Số lượng × Đơn giá'}" style="text-align:right"></td>
@@ -1250,6 +1252,20 @@ function bindRx(){
   $$('#rxBody [data-bp]').forEach(b => b.onclick = () => { const p = $('#bpPop'); if (p && p.dataset.i === b.dataset.bp) bpClose(); else bpOpen(b); });
   $$('#rxBody [data-x]').forEach(b => b.onclick = () => { d.thuoc.splice(+b.dataset.x, 1); redrawRx(); });
 }
+// Một dòng của toa cũ khi bấm "Dùng lại toa này": giữ tên, số lượng và cách dùng như toa cũ (cho khớp số lượng),
+// đơn giá và tiền lấy theo Danh mục thuốc hiện tại (bỏ giá cũ, kể cả giá đã sửa tay); thuốc không còn trong danh mục thì giữ giá cũ
+function reuseLine(l){
+  const k = drugKey(l.ten), sl = parseQty(l.sl) || 0;
+  const cat = S.drugs.find(t => t.id === l.thuocId) || S.drugs.find(t => drugKey(t.ten) === k && parseQty(t.sl) === sl) || S.drugs.find(t => drugKey(t.ten) === k);
+  const line = { ten: String(l.ten||'').trim(), thuocId: cat ? cat.id : '', sl, cachDung: l.cachDung||'', buoi: l.buoi||'', moiLan: l.moiLan||'', soNgay: String(l.soNgay ?? ''), luuY: l.luuY||'' };
+  if (cat){
+    const tsl = parseQty(cat.sl) || 1, unit = +cat.donGia || Math.round((+cat.tien||0) / tsl);
+    line.donGia = unit;
+    line.tien = sl === tsl && +cat.tien > 0 ? Math.round(+cat.tien) : Math.round(sl * unit); // đúng số lượng của mẫu kê thì lấy đúng giá mẫu kê
+    line.tienSua = line.tien !== Math.round(sl * unit);
+  } else { line.donGia = +l.donGia || 0; line.tien = Math.round(+l.tien || 0); line.tienSua = !!l.tienSua; }
+  return { line, cat };
+}
 async function loadHistory(ma, curId){
   const box = $('#khHist'); if (!box) return;
   const p = S.patients.get(ma);
@@ -1265,13 +1281,14 @@ async function loadHistory(ma, curId){
     $$('#khHist [data-reuse]').forEach(b => b.onclick = () => {
       const v = vs[+b.dataset.reuse]; const d = S.draft;
       const keepFee = d.thuoc.filter(l => /^kham benh$/.test(norm(l.ten)));
-      const lines = (v.thuoc||[]).filter(l => !/^kham benh$/.test(norm(l.ten))).map(l => {
-        const cat = S.drugs.find(t => t.id === l.thuocId) || S.drugs.find(t => norm(t.ten) === norm(l.ten) && +t.sl === +l.sl) || S.drugs.find(t => norm(t.ten) === norm(l.ten));
-        const nl = Object.assign({}, l); if (cat && !l.tienSua){ nl.donGia = +cat.donGia || nl.donGia; nl.tien = Math.round(nl.sl*nl.donGia); }
-        return nl;
+      const het = [], noCat = [];
+      const lines = (v.thuoc||[]).filter(l => String(l.ten||'').trim() && !/^kham benh$/.test(norm(l.ten))).map(l => {
+        const r = reuseLine(l); if (!r.cat) noCat.push(l.ten); else if (r.cat.het) het.push(l.ten);
+        return r.line;
       });
       d.thuoc = keepFee.concat(lines); if (!d.chanDoan) { d.chanDoan = v.chanDoan || ''; $('#khCD').value = d.chanDoan; }
-      redrawRx(); toast('Đã chép toa ngày ' + viDate(v.ngay) + ' (giá theo danh mục hiện tại).');
+      redrawRx();
+      toast('Đã chép toa ngày ' + viDate(v.ngay) + ', tiền tính theo giá hiện tại trong Danh mục thuốc.' + (het.length ? ` Đang hết: ${het.join(', ')}.` : '') + (noCat.length ? ` Không có trong danh mục (giữ giá cũ): ${noCat.join(', ')}.` : ''), !!(het.length || noCat.length));
     });
   } catch(e){ console.error(e); box.innerHTML = '<div class="sm bad">Không tải được lịch sử.</div>'; }
 }
