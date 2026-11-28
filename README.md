@@ -2,7 +2,7 @@
 
 Web app quản lý phòng khám: **Tiếp đón (phát số) → Khám bệnh (kê đơn) → Soạn thuốc → Quản lý trong ngày**, kèm hồ sơ bệnh nhân, danh mục thuốc và thống kê.
 
-- **Giao diện** chạy trên **GitHub Pages** (miễn phí).
+- **Giao diện** chạy trên **Firebase Hosting** tại **https://quanlyphongkham-c65c3.web.app** (miễn phí). Mỗi lần nhánh `main` thay đổi, GitHub Actions tự đăng bản mới (file `.github/workflows/deploy-firebase.yml`, cần secret `FIREBASE_SERVICE_ACCOUNT`).
 - **Dữ liệu** (bệnh nhân, toa thuốc, cài đặt) lưu trên **Firebase Firestore** của Google (miễn phí ở mức sử dụng của phòng khám).
 - Chỉ người có **tài khoản đã xác nhận email** và **có tên trong danh sách nhân viên** mới vào được.
 
