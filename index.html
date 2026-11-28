@@ -256,6 +256,13 @@ details > summary.qh > span:first-child::before{content:'▸';display:inline-blo
 .rx td.tien{text-align:right;font-weight:600;white-space:nowrap}
 .rx-ten{display:flex;align-items:center;gap:6px}.rx-ten .tag{margin:0;flex:none;font-weight:600}
 .rx .edited{outline:1.5px dashed var(--warn-line)}
+/* dòng Khám bệnh luôn có trong toa; giá để trống hoặc thấp hơn phí khám mặc định thì tô đỏ nhạt */
+.rx input.kb-low{background:color-mix(in srgb,var(--danger) 13%,var(--surface));border-color:color-mix(in srgb,var(--danger) 45%,var(--surface))}
+.rx tr.kb-row input[data-f=ten]{font-weight:600;cursor:default}
+.rx-top{display:flex;align-items:flex-end;gap:10px 16px;flex-wrap:wrap;margin-bottom:10px}
+.rx-top > .field{flex:0 1 560px;min-width:240px;margin-bottom:0}
+.w2{min-height:36px;padding:0 14px;border:1.5px solid var(--border);border-radius:8px;background:var(--surface);font-weight:600;cursor:pointer;white-space:nowrap;user-select:none}
+.w2.on{background:var(--info-bg);border-color:var(--info-ink);color:var(--info-ink)}
 .xbtn{border:0;background:transparent;cursor:pointer;color:var(--muted);font-size:18px;line-height:1;padding:4px 6px;border-radius:6px}
 .xbtn:hover{background:var(--surface-3);color:var(--danger)}
 .rx td.xc{width:30px;padding-right:0}
@@ -1012,7 +1019,7 @@ function bindKhDm(){
     const d = S.draft; if (!d){ toast('Chọn bệnh nhân trong danh sách trước.'); return; }
     const t = S.drugs.find(x => x.id === it.dataset.dm); if (!t) return;
     if (d.thuoc.some(l => l.thuocId === t.id)){ toast('Đã có trong toa: ' + t.ten); return; }
-    d.thuoc.push(drugToLine(t)); redrawRx(); toast('Đã thêm: ' + t.ten);
+    const l = drugToLine(t); d.thuoc.push(l); const rv = w2New([l]); redrawRx(); toast('Đã thêm: ' + t.ten + (rv.length ? '. ' + w2Msg(rv) : ''), !!rv.length);
   };
 }
 function khDmMark(){ const box = $('#khDm'); if (!box) return; const ids = new Set((S.draft ? S.draft.thuoc : []).map(l => l.thuocId).filter(Boolean)); $$('[data-dm]', box).forEach(x => x.classList.toggle('on', ids.has(x.dataset.dm))); }
@@ -1040,7 +1047,7 @@ function khMainHTML(){
     <h2>Khám & kê đơn</h2>
     <div class="f2"><div class="field"><label for="khCD">Chẩn đoán</label><input type="text" id="khCD" value="${esc(d.chanDoan)}"></div>
     <div class="field"><label for="khGC">Ghi chú</label><input type="text" id="khGC" value="${esc(d.ghiChu)}"></div></div>
-    <div class="field ac" style="max-width:560px"><label for="khAdd">Thêm thuốc / dịch vụ</label><input type="search" id="khAdd" autocomplete="off"><div class="ac-list" id="khAc"></div></div>
+    <div class="rx-top"><div class="field ac"><label for="khAdd">Thêm thuốc / dịch vụ</label><input type="search" id="khAdd" autocomplete="off"><div class="ac-list" id="khAc"></div></div><label class="check w2${d.haiTuan ? ' on' : ''}" title="Tích: mọi thuốc uống thành 14 ngày, số lượng và tiền tự tính lại. Bỏ tích: trở lại số ngày cũ."><input type="checkbox" id="kh2w"${d.haiTuan ? ' checked' : ''}> Lấy thuốc 2 tuần</label></div>
     <div class="scroll"><table class="rx"><thead><tr><th></th><th>Tên thuốc / dịch vụ</th><th>Số lượng</th><th>Đơn giá</th><th class="r">Tiền</th><th>Cách dùng</th><th>Buổi</th><th>Mỗi lần</th><th>Số ngày</th><th>Lưu ý</th></tr></thead>
     <tbody id="rxBody">${rxRowsHTML()}</tbody></table></div>
     <div class="total" style="flex-wrap:wrap;padding-top:10px"><label class="check"><input type="checkbox" id="ptOn" ${d.ptOn?'checked':''}> Cộng thêm</label><input type="text" id="ptTien" class="num" inputmode="numeric" value="${fmt(d.ptTien)}" style="width:110px;text-align:right" ${d.ptOn?'':'disabled'}><input type="text" id="ptLyDo" placeholder="Lý do (không bắt buộc)" value="${esc(d.ptLyDo)}" style="width:200px" ${d.ptOn?'':'disabled'}></div>
@@ -1134,17 +1141,19 @@ const buoiJoin = c => [...BUOI_OPTS.filter((o,j) => c.on[j]), ...c.other].join('
 const rxHet = l => { const t = l.thuocId && S.drugs.find(x => x.id === l.thuocId); return !!(t && t.het); };
 function rxRowsHTML(){
   const d = S.draft; if (!d.thuoc.length) return `<tr><td colspan="10" class="sm" style="padding:14px">Chưa có dòng nào.</td></tr>`;
-  return d.thuoc.map((l,i) => `<tr data-i="${i}">
-    <td class="xc"><button class="xbtn" data-x="${i}" title="Xóa dòng" aria-label="Xóa dòng">×</button></td>
-    <td><div class="rx-ten"><input type="text" data-f="ten" value="${esc(l.ten)}" style="min-width:200px">${rxHet(l) ? '<span class="tag red" title="Thuốc này đang đánh dấu hết trong Danh mục thuốc">hết</span>' : ''}</div></td>
+  const fi = d.thuoc.findIndex(isFeeLine);
+  return d.thuoc.map((l,i) => { const pin = i === fi, lw = feeLow(l);
+    return `<tr data-i="${i}"${pin ? ' class="kb-row"' : ''}>
+    <td class="xc">${pin ? '' : `<button class="xbtn" data-x="${i}" title="Xóa dòng" aria-label="Xóa dòng">×</button>`}</td>
+    <td><div class="rx-ten"><input type="text" data-f="ten" value="${esc(l.ten)}" style="min-width:200px"${pin ? ` readonly title="${esc(KB_PIN_TIP)}"` : ''}>${rxHet(l) ? '<span class="tag red" title="Thuốc này đang đánh dấu hết trong Danh mục thuốc">hết</span>' : ''}</div></td>
     <td><input type="text" class="w-sl num" data-f="sl" inputmode="decimal" value="${fmtQ(l.sl)}"></td>
-    <td><input type="text" class="w-gia num" data-f="donGia" inputmode="numeric" value="${fmt(l.donGia)}"></td>
-    <td class="tien"><input type="text" class="w-tien num ${l.tienSua?'edited':''}" data-f="tien" inputmode="numeric" value="${fmt(l.tien)}" title="${l.tienSua?'Tiền đã sửa tay (không tự tính theo SL × đơn giá)':'= Số lượng × Đơn giá'}" style="text-align:right"></td>
+    <td><input type="text" class="w-gia num${lw.g ? ' kb-low' : ''}" data-f="donGia" inputmode="numeric" value="${fmt(l.donGia)}"${lw.g ? ` title="${esc(feeLowTip())}"` : ''}></td>
+    <td class="tien"><input type="text" class="w-tien num ${l.tienSua?'edited':''}${lw.t ? ' kb-low' : ''}" data-f="tien" inputmode="numeric" value="${fmt(l.tien)}" title="${esc(tienTip(l, lw.t))}" style="text-align:right"></td>
     <td><input type="text" data-f="cachDung" value="${esc(l.cachDung)}" style="min-width:150px"></td>
     <td><button type="button" class="bpick" data-bp="${i}" aria-haspopup="true" title="Tích buổi uống">${buoiBtn(l)}</button></td>
     <td>${mlSelect(l)}</td>
     <td><input type="text" class="w-nd num" data-f="soNgay" inputmode="numeric" value="${esc(l.soNgay)}"></td>
-    <td><input type="text" data-f="luuY" value="${esc(l.luuY)}" style="min-width:110px"></td></tr>`).join('');
+    <td><input type="text" data-f="luuY" value="${esc(l.luuY)}" style="min-width:110px"></td></tr>`; }).join('');
 }
 function recalcLine(l, f){
   if (['buoi','moiLan','soNgay'].includes(f)){
@@ -1175,6 +1184,12 @@ function bindKhMain(){
   $('#ptTien').oninput = e => { d.ptTien = parseAmount(e.target.value); syncPT(); };
   $('#ptTien').onblur = e => { e.target.value = fmt(d.ptTien); };
   $('#ptLyDo').oninput = e => { d.ptLyDo = e.target.value; };
+  $('#kh2w').onchange = e => {
+    d.haiTuan = e.target.checked; e.target.closest('label').classList.toggle('on', d.haiTuan);
+    if (d.haiTuan){ const r = w2Apply(d.thuoc); redrawRx();
+      toast((r.n ? `Lấy thuốc 2 tuần: đã đổi ${r.n} thuốc uống thành 14 ngày.` : r.review.length ? 'Lấy thuốc 2 tuần:' : 'Lấy thuốc 2 tuần: toa chưa có thuốc uống nào cần đổi.') + (r.review.length ? ' ' + w2Msg(r.review) : ''), !!r.review.length); }
+    else { const n = w2Undo(d.thuoc); redrawRx(); toast(n ? `Bỏ lấy thuốc 2 tuần: ${n} thuốc uống trở lại số ngày cũ.` : 'Đã bỏ tích Lấy thuốc 2 tuần.'); }
+  };
   const add = $('#khAdd'), ac = $('#khAc'); let idx = 0, res = [];
   const draw = () => { ac.innerHTML = res.map((t,i) => `<div class="ac-it ${i===idx?'on':''} ${t.het?'het':''}" data-i="${i}"><div><b>${esc(t.ten)}</b>${t.het?'<span class="tag red">hết</span>':''}${t.ghiChu&&!t.het?`<span class="tag">${esc(t.ghiChu)}</span>`:''}<div class="m">${esc([t.cachDung,t.buoi,t.moiLan,t.soNgay?t.soNgay+' ngày':''].filter(Boolean).join(' · '))}</div></div><div class="m num" style="text-align:right">SL ${fmtQ(t.sl)}<br>${fmt(t.tien)}</div></div>`).join('') || (add.value.trim() ? `<div class="ac-it" data-free="1"><span>Thêm "<b>${esc(add.value.trim())}</b>" (không có trong danh mục)</span></div>` : ''); ac.classList.toggle('show', !!add.value.trim()); };
   add.oninput = () => { res = searchDrugs(add.value); idx = 0; draw(); };
@@ -1185,7 +1200,7 @@ function bindKhMain(){
   };
   add.onblur = () => setTimeout(()=> ac.classList.remove('show'), 150);
   ac.onmousedown = e => { const it = e.target.closest('[data-i]'); if (it) pickDrug(res[+it.dataset.i]); else if (e.target.closest('[data-free]')) pickFree(add.value.trim()); };
-  function pickDrug(t){ d.thuoc.push(drugToLine(t)); redrawRx(); add.value=''; ac.classList.remove('show'); add.focus(); }
+  function pickDrug(t){ const l = drugToLine(t); d.thuoc.push(l); const rv = w2New([l]); redrawRx(); add.value=''; ac.classList.remove('show'); add.focus(); if (rv.length) toast(w2Msg(rv), true); }
   function pickFree(name){ d.thuoc.push({ten:name, sl:1, donGia:0, tien:0, tienSua:false, cachDung:'', buoi:'', moiLan:'', soNgay:'', luuY:''}); redrawRx(); add.value=''; ac.classList.remove('show'); }
   bindRx();
   $('#khCancel').onclick = cancelExam;
@@ -1203,6 +1218,7 @@ function rxAfter(tr, l, f){
   if (f !== 'tien') ti.value = fmt(l.tien);
   ti.classList.toggle('edited', !!l.tienSua);
   if (['buoi','moiLan','soNgay'].includes(f)) $('input[data-f=sl]', tr).value = fmtQ(l.sl);
+  feeMark(tr, l);
   updTotal();
 }
 function bindRxField(inp, tr, l){
@@ -1286,9 +1302,9 @@ async function loadHistory(ma, curId){
         const r = reuseLine(l); if (!r.cat) noCat.push(l.ten); else if (r.cat.het) het.push(l.ten);
         return r.line;
       });
-      d.thuoc = keepFee.concat(lines); if (!d.chanDoan) { d.chanDoan = v.chanDoan || ''; $('#khCD').value = d.chanDoan; }
+      d.thuoc = keepFee.concat(lines); const rv = w2New(lines); if (!d.chanDoan) { d.chanDoan = v.chanDoan || ''; $('#khCD').value = d.chanDoan; }
       redrawRx();
-      toast('Đã chép toa ngày ' + viDate(v.ngay) + ', tiền tính theo giá hiện tại trong Danh mục thuốc.' + (het.length ? ` Đang hết: ${het.join(', ')}.` : '') + (noCat.length ? ` Không có trong danh mục (giữ giá cũ): ${noCat.join(', ')}.` : ''), !!(het.length || noCat.length));
+      toast('Đã chép toa ngày ' + viDate(v.ngay) + ', tiền tính theo giá hiện tại trong Danh mục thuốc.' + (het.length ? ` Đang hết: ${het.join(', ')}.` : '') + (noCat.length ? ` Không có trong danh mục (giữ giá cũ): ${noCat.join(', ')}.` : '') + (rv.length ? ' ' + w2Msg(rv) : ''), !!(het.length || noCat.length || rv.length));
     });
   } catch(e){ console.error(e); box.innerHTML = '<div class="sm bad">Không tải được lịch sử.</div>'; }
 }
@@ -1301,13 +1317,14 @@ async function openExam(id){
   if (!S.bacSi){ toast('Hãy chọn bác sĩ khám trước.'); $('#khBS')?.focus(); return; }
   S.selKham = id; khEndEdit();
   const thuoc = (v.thuoc && v.thuoc.length) ? JSON.parse(JSON.stringify(v.thuoc)) : [];
-  if (!thuoc.length && (+S.settings.phiKham||0) > 0) thuoc.push({ten:'Khám bệnh', sl:1, donGia:+S.settings.phiKham, tien:+S.settings.phiKham, tienSua:false, cachDung:'', buoi:'', moiLan:'', soNgay:'', luuY:''});
-  S.draft = { id:v.id, ngay:v.ngay, maBN:v.maBN, chanDoan:v.chanDoan||'', ghiChu:v.ghiChu||'', thuoc, prevStatus:v.trangThai };
+  const feeAdded = ensureFee(thuoc) && thuoc.length > 1; // toa đã kê mà chưa có dòng Khám bệnh: thêm ở đầu toa và báo
+  S.draft = { id:v.id, ngay:v.ngay, maBN:v.maBN, chanDoan:v.chanDoan||'', ghiChu:v.ghiChu||'', thuoc, prevStatus:v.trangThai, haiTuan: !!v.haiTuan };
   if (v.thuoc && v.thuoc.length){ S.draft.ptOn = +v.phuThu > 0; S.draft.ptTien = +v.phuThu || +S.settings.phuThu || 0; S.draft.ptLyDo = v.phuThuLyDo || ''; }
   else { const last = lsGet('pk-phuthu-on'); S.draft.ptOn = last == null ? !!S.settings.phuThuMacDinh : last === '1'; S.draft.ptTien = +S.settings.phuThu || 0; S.draft.ptLyDo = ''; }
   S.draft.phuThu = S.draft.ptOn ? S.draft.ptTien : 0;
   if (v.trangThai === 'cho-kham'){ try { await patchVisit(v, {trangThai:'dang-kham', bacSi:S.bacSi, gioKham:new Date().toISOString()}); } catch(e){ toast(errMsg(e)); } }
   rKham(); window.scrollTo({top:0, behavior:'smooth'});
+  if (feeAdded) toast('Toa này chưa có dòng Khám bệnh nên đã thêm sẵn ' + money(phiKham()) + ' ở đầu toa.', true);
 }
 async function cancelExam(){
   const d = S.draft; if (!d) return; const v = S.visits.find(x => x.id === d.id);
@@ -1336,7 +1353,7 @@ async function saveExam(send){
   d.thuoc = d.thuoc.filter(l => String(l.ten).trim());
   if (send && !d.thuoc.length){ $('#khErr').textContent = 'Toa chưa có dòng nào.'; return; }
   const tongTien = d.thuoc.reduce((a,l)=>a+(+l.tien||0),0) + (+d.phuThu||0);
-  const patch = { phuThu: +d.phuThu||0, phuThuLyDo: d.phuThu ? String(d.ptLyDo||'').trim() : '', chanDoan:d.chanDoan.trim(), ghiChu:d.ghiChu.trim(), thuoc:d.thuoc, tongTien, bacSi:S.bacSi || v.bacSi || '', gioKham: v.gioKham || new Date().toISOString() };
+  const patch = { phuThu: +d.phuThu||0, phuThuLyDo: d.phuThu ? String(d.ptLyDo||'').trim() : '', chanDoan:d.chanDoan.trim(), ghiChu:d.ghiChu.trim(), thuoc:d.thuoc, tongTien, haiTuan: !!d.haiTuan, bacSi:S.bacSi || v.bacSi || '', gioKham: v.gioKham || new Date().toISOString() };
   if (send){
     // Toa đã gửi rồi mà bác sĩ sửa và gửi lại -> báo quầy thuốc "đã sửa lần 2, 3…" (như trạng thái "Soạn thuốc, đã sửa lần 2" của Sheets cũ)
     const now = new Date().toISOString(); const resend = !!(v.gioGui || v.trangThai === 'cho-soan' || v.trangThai === 'xong');
@@ -1374,7 +1391,6 @@ function rSoan(){
     // Thông tin bệnh nhân chỉ để xem (không sửa ở quầy thuốc); tên chữ lớn
     const F = ([k, label]) => `<div class="so-f${k==='ten' ? ' so-ten' : (k==='diUng'||k==='tienSu') && !isNone(v[k]) ? ' warn' : ''}"><b>${label}:</b><span>${esc(v[k]||'')}${k==='namSinh' && tuoi(v.namSinh)!=='' ? ` (${tuoi(v.namSinh)} tuổi)` : ''}</span></div>`;
     main = `<div class="card">
-      ${+v.suaLan > 1 ? `<div class="banner warn" style="margin:0 0 12px">Bác sĩ đã sửa toa này (lần ${+v.suaLan}${v.gioSua?' lúc '+hhmm(v.gioSua):''}). Kiểm tra lại từng dòng trước khi soạn${v.tongTienTruoc != null && +v.tongTienTruoc !== +v.tongTien ? `; tổng tiền trước khi sửa: <b>${money(v.tongTienTruoc)}</b>` : ''}.</div>` : ''}
       <div class="so-hd">
         <div class="kh-stt"><span>STT</span><b class="num">${pad(v.stt,3)}</b><span class="so-st">${chip(v.trangThai)}</span></div>
         <div class="kh-ma"><span class="flag">${esc(v.maBN||'')}</span></div>
@@ -1406,6 +1422,69 @@ function rSoan(){
 const isFeeLine = l => /^kham benh$/.test(norm(l.ten));
 // Mục làm tại phòng khám: tên có nhãn [Chích] / [Truyền] / [Thủ thuật]… ở đầu hoặc cuối, hoặc có chữ chích, tiêm, truyền
 const isClinicLine = l => { const t = String(l.ten||'').trim(); return /^\[[^\]]*\]|\[[^\]]*\]$/.test(t) || /(^|[^a-z])(chich|tiem|truyen)([^a-z]|$)/.test(norm(t)); };
+// Dòng "Khám bệnh": toa nào cũng có sẵn ở đầu toa (không xóa được, sửa được giá). Giá mặc định theo Cài đặt, chưa đặt thì 50.000
+const PHI_KHAM = 50000;
+const phiKham = () => +S.settings.phiKham > 0 ? Math.round(+S.settings.phiKham) : PHI_KHAM;
+const KB_PIN_TIP = 'Toa nào cũng có dòng Khám bệnh (không xóa được). Không lấy tiền khám thì sửa giá thành 0.';
+const feeLowTip = () => 'Tiền khám đang để trống hoặc thấp hơn ' + fmt(phiKham());
+// Ô đơn giá / tiền của dòng Khám bệnh để trống hoặc thấp hơn phí khám mặc định: tô đỏ nhạt
+const feeLow = l => { const p = phiKham(), f = isFeeLine(l); return { g: f && !(+l.donGia >= p), t: f && !(+l.tien >= p) }; };
+const tienTip = (l, low) => low ? feeLowTip() : l.tienSua ? 'Tiền đã sửa tay (không tự tính theo SL × đơn giá)' : '= Số lượng × Đơn giá';
+function ensureFee(thuoc){
+  if (thuoc.some(isFeeLine)) return false;
+  const p = phiKham(); thuoc.unshift({ten:'Khám bệnh', sl:1, donGia:p, tien:p, tienSua:false, cachDung:'', buoi:'', moiLan:'', soNgay:'', luuY:''});
+  return true;
+}
+function feeMark(tr, l){
+  const lw = feeLow(l), g = $('input[data-f=donGia]', tr), t = $('input[data-f=tien]', tr);
+  if (g){ g.classList.toggle('kb-low', lw.g); if (lw.g) g.title = feeLowTip(); else g.removeAttribute('title'); }
+  if (t){ t.classList.toggle('kb-low', lw.t); t.title = tienTip(l, lw.t); }
+}
+// "Lấy thuốc 2 tuần": thuốc uống tính theo ngày (số lượng = buổi × mỗi lần × số ngày) đổi thành 14 ngày, số lượng và tiền tính lại.
+// Thuốc uống theo tuần / một lần duy nhất, hoặc số lượng không khớp buổi × mỗi lần × số ngày thì không tự đổi mà báo để bác sĩ xem lại.
+const W2_DAYS = 14, W1_DAYS = 7;
+const w2Snap = new WeakMap(); // dòng thuốc -> số ngày, số lượng, tiền trước khi đổi (để bỏ tích thì trả lại đúng như cũ)
+const isOralLine = l => !isFeeLine(l) && !isClinicLine(l) && (/(^|[^a-z])uong([^a-z]|$)/.test(norm(l.cachDung)) || (!String(l.cachDung||'').trim() && soLanTrongNgay(l.buoi) > 0 && parseQty(l.moiLan) > 0));
+function w2Check(l){
+  if (!String(l.ten||'').trim() || !isOralLine(l)) return 'skip';
+  if (/(^|[^a-z])(tuan|duy nhat)([^a-z]|$)/.test(norm((l.cachDung||'') + ' ' + (l.luuY||'')))) return 'review';
+  const n = soLanTrongNgay(l.buoi), ml = parseQty(l.moiLan), nd = parseQty(l.soNgay);
+  if (!n || !ml || nd < 2 || Math.abs((+l.sl||0) - n*ml*nd) > 0.01) return 'review';
+  return 'ok';
+}
+function w2Apply(lines){
+  const r = {n:0, review:[]};
+  for (const l of lines){
+    const c = w2Check(l);
+    if (c === 'review'){ r.review.push(String(l.ten).trim()); continue; }
+    if (c !== 'ok') continue;
+    const before = {soNgay: l.soNgay, sl: l.sl, donGia: l.donGia, tien: l.tien, tienSua: l.tienSua};
+    if (parseQty(l.soNgay) !== W2_DAYS){
+      if (!(+l.donGia > 0) && +l.tien > 0 && +l.sl > 0) l.donGia = Math.round(+l.tien / +l.sl); // toa cũ chỉ có tiền, chưa có đơn giá
+      l.soNgay = String(W2_DAYS); recalcLine(l, 'soNgay'); r.n++;
+    }
+    w2Snap.set(l, {before, sl: l.sl, tien: l.tien});
+  }
+  return r;
+}
+function w2Undo(lines){
+  let n = 0;
+  for (const l of lines){
+    if (parseQty(l.soNgay) !== W2_DAYS || w2Check(l) !== 'ok') continue;
+    const s = w2Snap.get(l); w2Snap.delete(l);
+    if (s && parseQty(s.before.soNgay) === W2_DAYS) continue; // vốn đã 14 ngày từ trước khi tích
+    if (s && +l.sl === +s.sl && +l.tien === +s.tien) Object.assign(l, s.before);
+    else {
+      // toa mở lại (không còn số ngày cũ): lấy số ngày của mẫu kê trong danh mục, không có thì 7 ngày
+      const t = !s && l.thuocId && S.drugs.find(x => x.id === l.thuocId), td = t ? parseQty(t.soNgay) : 0;
+      l.soNgay = String(s ? s.before.soNgay : (td > 0 && td !== W2_DAYS ? td : W1_DAYS)); recalcLine(l, 'soNgay');
+    }
+    n++;
+  }
+  return n;
+}
+const w2New = lines => S.draft && S.draft.haiTuan ? w2Apply(lines).review : [];
+const w2Msg = names => 'Bạn xem lại số lượng: ' + names.join(', ') + ' (uống theo tuần hoặc số lượng không tính theo ngày nên chưa đổi 14 ngày).';
 function donVi(l){ const m = String(l.moiLan||'').trim().replace(/^nửa\s+/i, '1 ').replace(/\s+rưỡi$/i, '').match(/^[\d.,\/\s]+([^\d\s.,\/].*)$/); return m ? m[1].trim() : ''; }
 function cachUong(l){
   const bs = String(l.buoi||'').split(/[,;+\/]| và /).map(s => s.trim()).filter(Boolean); const ml = String(l.moiLan||'').trim();
@@ -1822,7 +1901,7 @@ function drawDayChart(days){
 /* ================= CÀI ĐẶT + NHẬP DỮ LIỆU ================= */
 function sampleRx(){
   const L = (ten, sl, tien, buoi, cachDung) => ({ten, sl, donGia: Math.round(tien/sl), tien, cachDung: cachDung||'', buoi: buoi||'', moiLan: buoi ? '1 viên' : '', soNgay: buoi ? '7' : '', luuY:''});
-  const thuoc = [L('Khám bệnh', 1, +S.settings.phiKham||0), L('Celecoxib 200mg Stella', 14, 28000, 'Sáng, Chiều', 'Uống sau ăn'), L('Medrol 4mg', 14, 28000, 'Sáng, Chiều', 'Uống sau ăn'), L('Famotidine 40mg', 7, 7000, 'Sáng', 'Uống trước ăn 15 phút')];
+  const thuoc = [L('Khám bệnh', 1, phiKham()), L('Celecoxib 200mg Stella', 14, 28000, 'Sáng, Chiều', 'Uống sau ăn'), L('Medrol 4mg', 14, 28000, 'Sáng, Chiều', 'Uống sau ăn'), L('Famotidine 40mg', 7, 7000, 'Sáng', 'Uống trước ăn 15 phút')];
   return { ngay: todayStr(), stt: 1, maBN: 'DN.00000', ten: 'Nguyễn Văn Mẫu', namSinh: '1960', diaChi: 'Ấp 1, xã Định Quán', chanDoan: 'Thoái hóa khớp gối 2 bên', bacSi: (S.settings.bacSi||[])[0] || S.bacSi || '', thuoc, phuThu: 0, tongTien: thuoc.reduce((a,l)=>a+l.tien,0) };
 }
 function rCaiDat(){
@@ -1832,7 +1911,7 @@ function rCaiDat(){
     <div class="field"><label>Tên phòng khám</label><input type="text" id="cTen" value="${esc(st.tenPK)}"></div>
     <div class="field"><label>Địa chỉ</label><input type="text" id="cDC" value="${esc(st.diaChi)}"></div>
     <div class="f2"><div class="field"><label>Điện thoại</label><input type="text" id="cDT" value="${esc(st.dienThoai)}"></div>
-    <div class="field"><label>Phí khám mặc định (₫)</label><input type="text" id="cPhi" inputmode="numeric" value="${fmt(st.phiKham)}"></div></div>
+    <div class="field"><label>Phí khám mặc định (₫)</label><input type="text" id="cPhi" inputmode="numeric" value="${fmt(+st.phiKham > 0 ? st.phiKham : PHI_KHAM)}" title="Toa nào cũng có sẵn dòng Khám bệnh với giá này. Bác sĩ sửa được giá trong từng toa; thấp hơn giá này thì ô giá tô đỏ nhạt."></div></div>
     <div class="field"><label>Khoản cộng thêm (₫) — bác sĩ bật/tắt cho từng toa</label><input type="text" id="cPhu" inputmode="numeric" value="${fmt(st.phuThu)}">
       <label class="check" style="margin-top:6px"><input type="checkbox" id="cPhuOn" ${st.phuThuMacDinh?'checked':''}> Toa mới bật sẵn “Cộng thêm”</label>
       <span class="sm">Trên mỗi máy, toa mới sẽ theo lựa chọn bật/tắt ở toa gần nhất của máy đó.</span></div>
