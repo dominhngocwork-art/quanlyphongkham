@@ -2,7 +2,7 @@
 
 Web app quản lý phòng khám: **Tiếp đón (phát số) → Khám bệnh (kê đơn) → Soạn thuốc → Quản lý trong ngày**, kèm hồ sơ bệnh nhân, danh mục thuốc và thống kê.
 
-- **Giao diện** chạy trên **Firebase Hosting** tại **https://vungbuoc.web.app** (miễn phí). Mỗi lần nhánh `main` thay đổi, GitHub Actions tự đăng bản mới (file `.github/workflows/deploy-firebase.yml`, cần secret `FIREBASE_SERVICE_ACCOUNT`; site `vungbuoc` phải được tạo trong Firebase Hosting và `vungbuoc.web.app` phải có trong Authentication → Authorized domains).
+- **Giao diện** chạy trên **Firebase Hosting** tại **https://vungbuoc2911.web.app** (miễn phí). Mỗi lần nhánh `main` thay đổi, GitHub Actions tự đăng bản mới (file `.github/workflows/deploy-firebase.yml`, cần secret `FIREBASE_SERVICE_ACCOUNT`; site `vungbuoc2911` phải được tạo trong Firebase Hosting và `vungbuoc2911.web.app` phải có trong Authentication → Authorized domains).
 - **Dữ liệu** (bệnh nhân, toa thuốc, cài đặt) lưu trên **Firebase Firestore** của Google (miễn phí ở mức sử dụng của phòng khám).
 - Chỉ người có **tài khoản đã xác nhận email** và **có tên trong danh sách nhân viên** mới vào được.
 
