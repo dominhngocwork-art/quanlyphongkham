@@ -275,6 +275,7 @@ details > summary.qh > span:first-child::before{content:'▸';display:inline-blo
 .actions .left{margin-right:auto}
 .check{display:flex;align-items:center;gap:8px;font-size:14px}
 .check input{width:18px;height:18px}
+.rx-dx{white-space:nowrap;margin-right:4px}
 .bars .b{display:grid;grid-template-columns:minmax(120px,190px) 1fr auto;gap:10px;align-items:center;font-size:13.5px;padding:3px 0}
 .bars .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--text-2)}
 .bars .tr{height:9px;background:var(--surface-2);border-radius:5px;overflow:hidden}
@@ -1016,7 +1017,7 @@ function khMainHTML(){
     <div class="total" style="flex-wrap:wrap;padding-top:10px"><label class="check"><input type="checkbox" id="ptOn" ${d.ptOn?'checked':''}> Cộng thêm</label><input type="text" id="ptTien" class="num" inputmode="numeric" value="${fmt(d.ptTien)}" style="width:110px;text-align:right" ${d.ptOn?'':'disabled'}><input type="text" id="ptLyDo" placeholder="Lý do (không bắt buộc)" value="${esc(d.ptLyDo)}" style="width:200px" ${d.ptOn?'':'disabled'}></div>
     <div class="total" style="padding-top:4px"><span class="muted">Tổng tiền</span><b class="num" id="rxTotal">${money(total)}</b></div>
     <div class="sm bad" id="khErr" style="text-align:right"></div>
-    <div class="actions"><button class="btn left danger" id="khCancel">${v.trangThai==='dang-kham'?'Trả về hàng chờ':'Đóng'}</button><button class="btn" id="khPrint" title="In toa thuốc đang kê (theo mẫu Toa thuốc)">🖨 In toa</button><button class="btn" id="khSave">Lưu tạm</button><button class="btn primary big" id="khSend">${v.gioGui || v.trangThai==='cho-soan' || v.trangThai==='xong' ? 'Gửi lại toa đã sửa' : 'Gửi soạn thuốc'}</button></div>
+    <div class="actions"><button class="btn left danger" id="khCancel">${v.trangThai==='dang-kham'?'Trả về hàng chờ':'Đóng'}</button>${dxBox(Object.assign({}, v, {id: d.id, ngay: d.ngay}))}<button class="btn" id="khPrint" title="In toa thuốc đang kê (theo mẫu Toa thuốc)">🖨 In toa</button><button class="btn" id="khSave">Lưu tạm</button><button class="btn primary big" id="khSend">${v.gioGui || v.trangThai==='cho-soan' || v.trangThai==='xong' ? 'Gửi lại toa đã sửa' : 'Gửi soạn thuốc'}</button></div>
   </div>`;
 }
 // Khung thông tin bệnh nhân: xem, hoặc sửa ngay trong khung (kể cả STT, chọn lại hồ sơ theo mã)
@@ -1157,7 +1158,7 @@ function bindKhMain(){
   bindRx();
   $('#khCancel').onclick = cancelExam;
   $('#khPrint').onclick = () => { const v = S.visits.find(x => x.id === d.id) || {}; const thuoc = d.thuoc.filter(l => String(l.ten).trim()); const p = S.patients.get(d.maBN) || v;
-    printRx(Object.assign({}, v, PINFO(v.ten ? v : p), {maBN: d.maBN, chanDoan: d.chanDoan, ghiChu: d.ghiChu, thuoc, phuThu: +d.phuThu||0, phuThuLyDo: d.phuThu ? d.ptLyDo||'' : '', tongTien: thuoc.reduce((a,l)=>a+(+l.tien||0),0) + (+d.phuThu||0), bacSi: S.bacSi || v.bacSi || ''})); };
+    printRx(Object.assign({}, v, PINFO(v.ten ? v : p), {id: d.id, ngay: d.ngay, maBN: d.maBN, chanDoan: d.chanDoan, ghiChu: d.ghiChu, thuoc, phuThu: +d.phuThu||0, phuThuLyDo: d.phuThu ? d.ptLyDo||'' : '', tongTien: thuoc.reduce((a,l)=>a+(+l.tien||0),0) + (+d.phuThu||0), bacSi: S.bacSi || v.bacSi || ''})); };
   $('#khSave').onclick = () => saveExam(false);
   $('#khSend').onclick = () => saveExam(true);
 }
@@ -1321,7 +1322,7 @@ function rSoan(){
       </tbody>${+v.phuThu?`<tfoot><tr><td class="muted">Cộng thêm${v.phuThuLyDo?' ('+esc(v.phuThuLyDo)+')':''}</td><td></td><td class="r num">${fmt(v.phuThu)}</td><td colspan="5"></td></tr></tfoot>`:''}</table></div>
       <div class="actions" style="margin-top:14px">
         <button class="btn left" id="soBack">Trả về bác sĩ</button>
-        <button class="btn" id="soPrint" title="In toa thuốc theo mẫu (mở hộp thoại in)">🖨 In toa</button>${S.dl?'<button class="btn sm" id="soDl" title="Tải file đơn thuốc nếu máy không in thẳng được">⬇ Tải file</button>':''}
+        ${dxBox(v)}<button class="btn" id="soPrint" title="In toa thuốc theo mẫu (mở hộp thoại in)">🖨 In toa</button>${S.dl?'<button class="btn sm" id="soDl" title="Tải file đơn thuốc nếu máy không in thẳng được">⬇ Tải file</button>':''}
         ${v.trangThai==='xong' ? `<button class="btn" id="soUndo">Đánh dấu chưa xong</button>` : `<button class="btn primary big" id="soDone" title="Đã soạn thuốc xong và thu tiền">Đã xong</button>`}
       </div></div>`;
   }
@@ -1379,7 +1380,7 @@ h1{text-align:center;font-size:1.6em;margin:.35em 0 .3em;letter-spacing:.06em}
 <tr><td><div class="hd"><div class="pk">${esc(st.tenPK||'')}</div>${st.diaChi?`<div class="sub">${esc(st.diaChi)}</div>`:''}${st.dienThoai?`<div class="sub">ĐT: ${esc(st.dienThoai)}</div>`:''}</div>
 <h1>TOA THUỐC</h1>
 <div class="info"><div><span class="r">Sinh năm: <b>${esc(v.namSinh||'')}</b>${age!==''?` (${age} tuổi)`:''}</span>Họ tên: <b>${esc(String(v.ten||'').toLocaleUpperCase('vi'))}</b></div>
-${v.diaChi?`<div>Địa chỉ: ${esc(v.diaChi)}</div>`:''}<div>Chẩn đoán: <b>${esc(v.chanDoan||'')}</b></div></div></td></tr>
+${v.diaChi?`<div>Địa chỉ: ${esc(v.diaChi)}</div>`:''}${v.hienChanDoan?`<div>Chẩn đoán: <b>${esc(v.chanDoan||'')}</b></div>`:''}</div></td></tr>
 ${rows || rx('<tr><td class="no"></td><td>(Chưa có thuốc)</td></tr>')}${tot}
 <tr><td><div class="dd"><div><b>Dặn dò:</b> ${nlHTML(st.loiDan||'')}</div>${st.lichKham?`<div><b>Lịch khám lần tới:</b> ${nlHTML(st.lichKham)}</div>`:''}${lh.length?`<div><b>Liên hệ, đặt hẹn:</b> ${lh.map(esc).join(' · ')}</div>`:''}</div></td></tr>
 <tr><td><div class="sig">${ngayChu(v.ngay)}<div>Bác sĩ khám</div><div class="bs">${esc(v.bacSi||'')}</div></div></td></tr>
@@ -1397,10 +1398,21 @@ function printHTML(html){
   const w = fr.contentWindow; w.document.open(); w.document.write(html); w.document.close();
   setTimeout(() => { try { w.focus(); w.print(); } catch(e){ console.error(e); toast('Máy này không in thẳng được. Hãy dùng nút “Tải file”.'); } }, 350);
 }
-function printRx(v){ printHTML(rxDocHTML(v, false)); }
+// Ô "Hiện chẩn đoán" cạnh nút In toa: mặc định bỏ tích (toa in không có dòng Chẩn đoán); lựa chọn lưu theo từng lượt khám
+const dxKey = v => `${v.ngay}/${v.id}`;
+const dxBox = v => `<label class="check rx-dx" title="Tích để in cả dòng Chẩn đoán trên toa"><input type="checkbox" data-dx="${esc(dxKey(v))}"${v.hienChanDoan?' checked':''}> Hiện chẩn đoán</label>`;
+const withDx = v => { const c = v && v.id ? $$('input[data-dx]').find(x => x.dataset.dx === dxKey(v)) : null; return c ? Object.assign({}, v, {hienChanDoan: c.checked}) : v; };
+document.addEventListener('change', async e => {
+  const c = e.target; if (!c || !c.matches || !c.matches('input[data-dx]')) return;
+  const key = c.dataset.dx, i = key.indexOf('/'), ngay = key.slice(0, i), id = key.slice(i + 1), on = c.checked;
+  $$('input[data-dx]').forEach(x => { if (x.dataset.dx === key) x.checked = on; });
+  [S.visits.find(x => x.id === id), S.histCache.get(key)].forEach(x => { if (x) x.hienChanDoan = on; });
+  try { await withRetry(()=> S.db.collection(visitPath(ngay)).doc(id).update({hienChanDoan: on})); } catch(err){ console.error(err); toast(errMsg(err)); }
+});
+function printRx(v){ printHTML(rxDocHTML(withDx(v), false)); }
 async function downloadRx(v){
   if (!S.dl) return;
-  try { await S.dl.save({filename:`Toa-thuoc-${pad(v.stt,3)}-${norm(v.ten).replace(/\s+/g,'-')}-${v.ngay}.html`, data:rxDocHTML(v, true)}); toast('Đã tải toa thuốc. Mở file để in.'); }
+  try { await S.dl.save({filename:`Toa-thuoc-${pad(v.stt,3)}-${norm(v.ten).replace(/\s+/g,'-')}-${v.ngay}.html`, data:rxDocHTML(withDx(v), true)}); toast('Đã tải toa thuốc. Mở file để in.'); }
   catch(e){ if (!(e && e.code==='declined')) toast('Không tải được file (' + (e && e.code || 'lỗi') + ').'); }
 }
 // Tờ thông báo lịch khám (như các ô "LỊCH KHÁM BỆNH TUẦN TIẾP THEO" trong Google Sheets cũ)
@@ -1455,7 +1467,7 @@ function visitDetailHTML(v){
     <div class="scroll"><table style="margin-top:6px"><thead><tr><th>Tên</th><th class="r">SL</th><th class="r">Tiền</th><th>Cách dùng</th><th>Buổi</th><th>Mỗi lần</th><th>Ngày</th><th>Lưu ý</th></tr></thead><tbody>
     ${(v.thuoc||[]).map(l => `<tr><td>${esc(l.ten)}</td><td class="r num">${fmtQ(l.sl)}</td><td class="r num">${fmt(l.tien)}</td><td>${esc(l.cachDung)}</td><td>${esc(l.buoi)}</td><td>${esc(l.moiLan)}</td><td>${esc(l.soNgay)}</td><td>${esc(l.luuY)}</td></tr>`).join('')}${+v.phuThu?`<tr><td class="muted">Cộng thêm${v.phuThuLyDo?' ('+esc(v.phuThuLyDo)+')':''}</td><td></td><td class="r num">${fmt(v.phuThu)}</td><td colspan="5"></td></tr>`:''}</tbody></table></div>`;
 }
-function showVisitModal(v){ if (!v) return; const m = openModal(`<h3>${pad(v.stt,3)} — ${esc(v.ten)} <span class="sm">${esc(v.maBN||'')}</span></h3>${visitDetailHTML(v)}<div class="actions"><button class="btn" data-a="p">🖨 In toa</button><button class="btn" data-a="c">Đóng</button></div>`, true); m.querySelector('[data-a=c]').onclick = closeModal; m.querySelector('[data-a=p]').onclick = () => printRx(v); }
+function showVisitModal(v){ if (!v) return; const m = openModal(`<h3>${pad(v.stt,3)} — ${esc(v.ten)} <span class="sm">${esc(v.maBN||'')}</span></h3>${visitDetailHTML(v)}<div class="actions">${dxBox(v)}<button class="btn" data-a="p">🖨 In toa</button><button class="btn" data-a="c">Đóng</button></div>`, true); m.querySelector('[data-a=c]').onclick = closeModal; m.querySelector('[data-a=p]').onclick = () => printRx(v); }
 function needX(){ if (!window.XLSX){ toast('Thư viện Excel đang tải, thử lại sau giây lát.'); return false; } return true; }
 function numFmt(ws, cols){ const rg = XLSX.utils.decode_range(ws['!ref']); for (let r=rg.s.r; r<=rg.e.r; r++) for (const c of cols){ const cell = ws[XLSX.utils.encode_cell({r,c})]; if (cell && cell.t==='n') cell.z = '#,##0.##'; } }
 async function saveWb(name, wb){ const buf = XLSX.write(wb, {bookType:'xlsx', type:'array'}); try { await S.dl.save({filename:name, data:buf}); toast('Đã tải file.'); } catch(e){ if (!(e && e.code==='declined')) toast('Không tải được file (' + (e && e.code || 'lỗi') + ').'); } }
@@ -1492,23 +1504,37 @@ function rBenhNhan(){
   const pv = $('#bnPrev'), nx = $('#bnNext'); if (pv) pv.onclick = () => { S.bnPage--; rBenhNhan(); }; if (nx) nx.onclick = () => { S.bnPage++; rBenhNhan(); };
   $('#bnEx').onclick = () => { if (!S.dl || !needX()) return; const a = [['Mã BN','Tên','Năm sinh','Địa chỉ','Điện thoại','Lưu ý','Tiền sử','Dị ứng','Số lần khám','Khám gần nhất']]; [...S.patients.values()].sort((x,y)=>String(x.ma).localeCompare(String(y.ma))).forEach(p => a.push([p.ma,p.ten,p.namSinh,p.diaChi,p.dienThoai,p.luuY,p.tienSu,p.diUng,(p.lk||[]).length,p.lanCuoi?viDate(p.lanCuoi):''])); const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(a), 'Benh nhan'); saveWb('Thong-tin-benh-nhan.xlsx', wb); };
 }
+// Hồ sơ chưa có lần khám nào (không có đơn thuốc, không có số trong ngày đang xem)
+const noVisitYet = ma => { const p = S.patients.get(ma); return !!p && !(Array.isArray(p.lk) && p.lk.length) && !S.visits.some(v => v.maBN === ma); };
+async function deletePatientAsk(ma){
+  const p = S.patients.get(ma); if (!p) return;
+  if (!(await confirmBox('Xóa hồ sơ?', `Hồ sơ ${ma} – ${p.ten}${p.namSinh?' ('+p.namSinh+')':''} chưa có lần khám nào sẽ bị xóa hẳn.`, 'Xóa hồ sơ'))) return;
+  if (!noVisitYet(ma)){ toast(`Hồ sơ ${ma} đã có lần khám, không xóa được.`); return; }
+  try {
+    await withRetry(()=> patRef(ma).delete()); S.patients.delete(ma); S._dupFor = null;
+    if (S.pickPat && S.pickPat.ma === ma) S.pickPat = null;
+    await releaseMaBN(ma);
+    toast(`Đã xóa hồ sơ ${ma}.`); scheduleRender();
+  } catch(e){ console.error(e); toast(errMsg(e)); }
+}
 async function patientModal(ma){
   const p = S.patients.get(ma); if (!p) return;
   const refs = (p.lk||[]).slice().sort().reverse();
   const m = openModal(`<h3>${esc(p.ten)} <span class="sm">${esc(p.ma)} · ${esc(p.namSinh)}</span></h3>
     <div class="flags" style="margin-top:0"><div class="flag"><b>Địa chỉ:</b>${esc(p.diaChi||'—')}</div><div class="flag"><b>ĐT:</b>${esc(p.dienThoai||'—')}</div><div class="flag"><b>Tiền sử:</b>${esc(p.tienSu||'—')}</div><div class="flag"><b>Dị ứng:</b>${esc(p.diUng||'—')}</div>${p.luuY?`<div class="flag"><b>Lưu ý:</b>${esc(p.luuY)}</div>`:''}</div>
     ${Array.isArray(p.daGop) && p.daGop.length ? `<div class="sm" style="margin-top:6px">Đã gộp từ: ${p.daGop.map(g => esc(g.ma + ' ' + (g.ten||''))).join(', ')}</div>` : ''}
-    <div class="actions" style="justify-content:flex-start"><button class="btn sm" data-a="edit">Sửa hồ sơ</button><button class="btn sm" data-a="reg">Phát số hôm nay</button>${isAdmin()?'<button class="btn sm" data-a="merge" title="Hồ sơ này bị trùng với một hồ sơ khác">Gộp vào hồ sơ khác…</button>':''}</div>
+    <div class="actions" style="justify-content:flex-start"><button class="btn sm" data-a="edit">Sửa hồ sơ</button><button class="btn sm" data-a="reg">Phát số hôm nay</button>${isAdmin()?'<button class="btn sm" data-a="merge" title="Hồ sơ này bị trùng với một hồ sơ khác">Gộp vào hồ sơ khác…</button>':''}${isAdmin() && noVisitYet(ma) ? '<button class="btn sm danger" data-a="del" title="Hồ sơ chưa có lần khám nào">Xóa hồ sơ</button>' : ''}</div>
     <h3 style="margin-top:16px;font-size:15px">Tất cả đơn thuốc đã khám (${refs.length})</h3><div id="pmList"><div class="sm">Đang tải…</div></div>
     <div class="actions"><button class="btn" data-a="c">Đóng</button></div>`, true);
   m.querySelector('[data-a=c]').onclick = closeModal;
   m.querySelector('[data-a=edit]').onclick = () => editPatientModal(ma);
   const mg = m.querySelector('[data-a=merge]'); if (mg) mg.onclick = () => mergeIntoModal(ma);
+  const dp = m.querySelector('[data-a=del]'); if (dp) dp.onclick = () => deletePatientAsk(ma);
   m.querySelector('[data-a=reg]').onclick = () => { S.tdEdit = null; tdSetPick(p); closeModal(); if (S.day !== todayStr()){ S.day = todayStr(); $('#selDay').value = S.day; subscribeDay(); } location.hash = 'tiep-don'; applyRoute(); };
   try {
     const vs = []; for (let i=0;i<refs.length;i+=10){ vs.push(...(await Promise.all(refs.slice(i,i+10).map(getVisitByRef)))); if (!$('#pmList')) return; }
     const ok = vs.filter(Boolean);
-    $('#pmList').innerHTML = ok.map((v,i) => `<div class="hc" style="margin-bottom:10px">${visitDetailHTML(v)}<div class="actions" style="margin-top:6px"><button class="btn sm" data-pi="${i}">🖨 In toa</button></div></div>`).join('') || '<div class="sm">Chưa có lần khám nào.</div>';
+    $('#pmList').innerHTML = ok.map((v,i) => `<div class="hc" style="margin-bottom:10px">${visitDetailHTML(v)}<div class="actions" style="margin-top:6px">${dxBox(v)}<button class="btn sm" data-pi="${i}">🖨 In toa</button></div></div>`).join('') || '<div class="sm">Chưa có lần khám nào.</div>';
     $$('#pmList [data-pi]').forEach(b => b.onclick = () => printRx(ok[+b.dataset.pi]));
   } catch(e){ const b = $('#pmList'); if (b) b.innerHTML = '<div class="sm bad">Không tải được lịch sử.</div>'; }
 }
