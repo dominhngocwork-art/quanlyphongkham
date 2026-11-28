@@ -1455,7 +1455,10 @@ function impHTML(){
 }
 function bindImp(){ const g = $('#impGo'); if (g) g.onclick = runImport; }
 function cell(v){ return v == null ? '' : (typeof v === 'string' ? v.trim() : v); }
+// Năm sinh hợp lệ: chưa có bệnh nhân nào sinh trước 1910 (năm 1905 là do ô số bị định dạng thành ngày tháng)
+const okYear = y => /^\d{4}$/.test(String(y||'')) && +y >= 1910 && +y <= new Date().getFullYear();
 function parseNS(v){
+  if (v instanceof Date && !isNaN(v)){ const serial = Math.round((Date.UTC(v.getFullYear(), v.getMonth(), v.getDate()) - Date.UTC(1899,11,30)) / 86400000); return v.getFullYear() < 1910 && serial > 1900 && serial < 2100 ? String(serial) : String(v.getFullYear()); }
   if (typeof v === 'number'){ if (v > 1900 && v < 2100) return String(v); if (v > 3000 && v < 80000 && window.XLSX){ const d = XLSX.SSF.parse_date_code(v); return String(d.y); } return String(v); }
   const s = String(v||'').trim(); const m = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
   if (m && +m[3] >= 1899 && +m[3] <= 1910){ const serial = Math.round((Date.UTC(+m[3], +m[2]-1, +m[1]) - Date.UTC(1899,11,30))/86400000); if (serial > 1900 && serial < 2100) return String(serial); }
@@ -1501,10 +1504,14 @@ async function readImport(f){
       for (const v of visits){
         v.id = 'im' + fnv((v.maBN||v.ten) + '|' + v.ngay + '|' + v.stt);
         const lineSum = v.thuoc.reduce((x,l)=>x+(+l.tien||0),0);
-        if (!v.tongTien) v.tongTien = lineSum; else if (v.tongTien > lineSum) v.phuThu = v.tongTien - lineSum;
+        if (!v.tongTien) v.tongTien = lineSum; else if (v.thuoc.length && v.tongTien > lineSum) v.phuThu = v.tongTien - lineSum; // lượt khám không còn chi tiết toa: giữ nguyên tổng tiền, không ghi thành "Cộng thêm"
         v.trangThai = 'xong'; v.gioDen = ''; if (v.bacSi) doctors.add(v.bacSi);
         if (v.maBN && !pats.has(v.maBN) && !S.patients.has(v.maBN)) pats.set(v.maBN, {ma:v.maBN, ten:v.ten||'', namSinh:v.namSinh||'', diaChi:v.diaChi||'', dienThoai:v.dienThoai||'', luuY:v.luuY||'', tienSu:v.tienSu||'', diUng:v.diUng||'', lk:[]});
       }
+      // Năm sinh trống hoặc sai: hồ sơ lấy từ các toa cũ (nếu chỉ có một năm), toa lấy từ hồ sơ bệnh nhân
+      const yrs = new Map(); visits.forEach(v => { if (v.maBN && okYear(v.namSinh)){ if (!yrs.has(v.maBN)) yrs.set(v.maBN, new Set()); yrs.get(v.maBN).add(v.namSinh); } });
+      pats.forEach(p => { const s = yrs.get(p.ma); if (!okYear(p.namSinh) && s && s.size === 1) p.namSinh = [...s][0]; });
+      visits.forEach(v => { const p = v.maBN && (pats.get(v.maBN) || S.patients.get(v.maBN)); if (!okYear(v.namSinh) && p && okYear(p.namSinh)) v.namSinh = p.namSinh; });
     }
     const bs = rows('Thông tin Bác sĩ');
     if (bs){ const hi = bs.findIndex(r => norm(r[0]) === 'ma bs'); bs.slice(hi+1).forEach(r => { const n = String(cell(r[1])); if (n && !/nghi/.test(norm(r[4]))) doctors.add(n); }); }
