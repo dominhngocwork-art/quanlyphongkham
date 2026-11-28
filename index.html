@@ -257,7 +257,8 @@ details > summary.qh > span:first-child::before{content:'▸';display:inline-blo
 .rx-ten{display:flex;align-items:center;gap:6px}.rx-ten .tag{margin:0;flex:none;font-weight:600}
 .rx .edited{outline:1.5px dashed var(--warn-line)}
 /* dòng Khám bệnh luôn có trong toa; giá để trống hoặc thấp hơn phí khám mặc định thì tô đỏ nhạt */
-.rx input.kb-low{background:color-mix(in srgb,var(--danger) 13%,var(--surface));border-color:color-mix(in srgb,var(--danger) 45%,var(--surface))}
+#rxTotal{min-width:7em;text-align:right} /* tổng tiền giữ bề rộng để ô Miễn phí không nhảy chỗ khi tích */
+.rx input.kb-low,.total input.kb-low{background:color-mix(in srgb,var(--danger) 13%,var(--surface));border-color:color-mix(in srgb,var(--danger) 45%,var(--surface))}
 .rx tr.kb-row input[data-f=ten]{font-weight:600;cursor:default}
 .rx-top{display:flex;align-items:flex-end;gap:10px 16px;flex-wrap:wrap;margin-bottom:10px}
 .rx-top > .field{flex:0 1 560px;min-width:240px;margin-bottom:0}
@@ -802,7 +803,7 @@ function tdListHTML(){
   if (!all && !list.length) return `<div class="empty"><h3>Chưa có bệnh nhân</h3><p>Phát số cho bệnh nhân đầu tiên ở khung bên trái.</p></div>`;
   const bs0 = (S.settings.bacSi || [])[0] || ''; // số đang chờ chưa có ai khám: ghi bác sĩ đầu tiên trong danh sách ở Cài đặt
   const row = v => { const bs = v.bacSi || (v.trangThai === 'cho-kham' ? bs0 : '');
-    return `<tr data-v="${esc(v.id)}" class="${v.trangThai==='cho-kham'?'click':''}${v.id===S.tdEdit?' on':''}"><td class="num"><b>${pad(v.stt,3)}</b></td><td>${chip(v.trangThai)}</td><td><b>${esc(v.ten)}</b><div class="sm">${esc(v.maBN||'')}</div></td><td class="num">${esc(v.namSinh)}</td><td class="hide-s sm">${esc(v.diaChi)}</td><td class="r num">${v.tongTien?fmt(v.tongTien):''}</td><td class="sm" style="white-space:nowrap" title="${esc(bs)}">${bs?esc(bsTen(bs)):''}</td>
+    return `<tr data-v="${esc(v.id)}" class="${v.trangThai==='cho-kham'?'click':''}${v.id===S.tdEdit?' on':''}"><td class="num"><b>${pad(v.stt,3)}</b></td><td>${chip(v.trangThai)}</td><td><b>${esc(v.ten)}</b><div class="sm">${esc(v.maBN||'')}</div></td><td class="num">${esc(v.namSinh)}</td><td class="hide-s sm">${esc(v.diaChi)}</td><td class="r num">${v.mienPhi ? '<span class="sm">Miễn phí</span>' : v.tongTien ? fmt(v.tongTien) : ''}</td><td class="sm" style="white-space:nowrap" title="${esc(bs)}">${bs?esc(bsTen(bs)):''}</td>
     <td class="r">${v.trangThai==='cho-kham'?`<div class="td-btns"><button class="btn sm" data-edit="${esc(v.id)}">Sửa</button><button class="btn sm danger" data-del="${esc(v.id)}">Hủy số</button></div>`:''}</td></tr>`; };
   let body;
   if (all){ // mọi số từ 001 đến 999 (và số lớn hơn nếu có), số chưa phát để trống
@@ -1040,7 +1041,7 @@ function khMainHTML(){
   const d = S.draft;
   if (!d) return `<div class="card empty"><h3>Chọn bệnh nhân trong danh sách Chờ khám</h3><p>Bấm vào bệnh nhân đã khám để sửa lại toa.</p></div>`;
   const v = S.visits.find(x => x.id === d.id) || d;
-  const total = d.thuoc.reduce((a,l) => a + (+l.tien||0), 0) + (+d.phuThu||0);
+  const total = rxTotalOf(d);
   return `<div class="card" id="khHead" style="margin-bottom:14px">${khHeadHTML()}</div>
   <div class="card" style="margin-bottom:14px"><h2>Các lần khám trước <span class="sp"></span><a href="#benh-nhan" id="khAllHist" class="sm">Xem tất cả</a></h2><div id="khHist"><div class="sm">Đang tải…</div></div></div>
   <div class="card">
@@ -1051,7 +1052,9 @@ function khMainHTML(){
     <div class="scroll"><table class="rx"><thead><tr><th></th><th>Tên thuốc / dịch vụ</th><th>Số lượng</th><th>Đơn giá</th><th class="r">Tiền</th><th>Cách dùng</th><th>Buổi</th><th>Mỗi lần</th><th>Số ngày</th><th>Lưu ý</th></tr></thead>
     <tbody id="rxBody">${rxRowsHTML()}</tbody></table></div>
     <div class="total" style="flex-wrap:wrap;padding-top:10px"><label class="check"><input type="checkbox" id="ptOn" ${d.ptOn?'checked':''}> Cộng thêm</label><input type="text" id="ptTien" class="num" inputmode="numeric" value="${fmt(d.ptTien)}" style="width:110px;text-align:right" ${d.ptOn?'':'disabled'}><input type="text" id="ptLyDo" placeholder="Lý do (không bắt buộc)" value="${esc(d.ptLyDo)}" style="width:200px" ${d.ptOn?'':'disabled'}></div>
-    <div class="total" style="padding-top:4px"><span class="muted">Tổng tiền</span><b class="num" id="rxTotal">${money(total)}</b></div>
+    <div class="total" style="flex-wrap:wrap;padding-top:6px"><label class="check"><input type="checkbox" id="gtOn" ${d.gtOn?'checked':''}> Giảm tiền</label><input type="text" id="gtTien" class="num" inputmode="numeric" placeholder="0" value="${d.gtTien ? fmt(d.gtTien) : ''}" style="width:110px;text-align:right" ${d.gtOn?'':'disabled'}><input type="text" id="gtLyDo" placeholder="Lý do giảm" value="${esc(d.gtLyDo)}" style="width:200px" ${d.gtOn?'':'disabled'}></div>
+    <div class="total" style="padding-top:4px"><label class="check" style="margin-right:8px"><input type="checkbox" id="mpOn" ${d.mienPhi?'checked':''}> Miễn phí</label><span class="muted">Tổng tiền</span><b class="num" id="rxTotal">${money(total)}</b></div>
+    <div class="sm muted" id="rxFree" style="text-align:right;min-height:1.2em">${d.mienPhi ? esc(freeNote(d)) : ''}</div>
     <div class="sm bad" id="khErr" style="text-align:right"></div>
     <div class="actions"><button class="btn left danger" id="khCancel">${v.trangThai==='dang-kham'?'Trả về hàng chờ':'Đóng'}</button>${dxBox(Object.assign({}, v, {id: d.id, ngay: d.ngay}))}<button class="btn" id="khPrint" title="In toa thuốc đang kê (theo mẫu Toa thuốc)">🖨 In toa</button><button class="btn" id="khSave">Lưu tạm</button><button class="btn primary big" id="khSend">${v.gioGui || v.trangThai==='cho-soan' || v.trangThai==='xong' ? 'Gửi lại toa đã sửa' : 'Gửi soạn thuốc'}</button></div>
   </div>`;
@@ -1184,6 +1187,12 @@ function bindKhMain(){
   $('#ptTien').oninput = e => { d.ptTien = parseAmount(e.target.value); syncPT(); };
   $('#ptTien').onblur = e => { e.target.value = fmt(d.ptTien); };
   $('#ptLyDo').oninput = e => { d.ptLyDo = e.target.value; };
+  const syncGT = () => { d.giamTien = d.gtOn ? (+d.gtTien||0) : 0; $('#gtTien').disabled = $('#gtLyDo').disabled = !d.gtOn; updTotal(); };
+  $('#gtOn').onchange = e => { d.gtOn = e.target.checked; syncGT(); if (d.gtOn) $('#gtTien').focus(); };
+  $('#gtTien').oninput = e => { d.gtTien = parseAmount(e.target.value); syncGT(); };
+  $('#gtTien').onblur = e => { e.target.value = d.gtTien ? fmt(d.gtTien) : ''; };
+  $('#gtLyDo').oninput = e => { d.gtLyDo = e.target.value; };
+  $('#mpOn').onchange = e => { d.mienPhi = e.target.checked; updTotal(); };
   $('#kh2w').onchange = e => {
     d.haiTuan = e.target.checked; e.target.closest('label').classList.toggle('on', d.haiTuan);
     if (d.haiTuan){ const r = w2Apply(d.thuoc); redrawRx();
@@ -1205,12 +1214,17 @@ function bindKhMain(){
   bindRx();
   $('#khCancel').onclick = cancelExam;
   $('#khPrint').onclick = () => { const v = S.visits.find(x => x.id === d.id) || {}; const thuoc = d.thuoc.filter(l => String(l.ten).trim()); const p = S.patients.get(d.maBN) || v;
-    printRx(Object.assign({}, v, PINFO(v.ten ? v : p), {id: d.id, ngay: d.ngay, maBN: d.maBN, chanDoan: d.chanDoan, ghiChu: d.ghiChu, thuoc, phuThu: +d.phuThu||0, phuThuLyDo: d.phuThu ? d.ptLyDo||'' : '', tongTien: thuoc.reduce((a,l)=>a+(+l.tien||0),0) + (+d.phuThu||0), bacSi: S.bacSi || v.bacSi || ''})); };
+    printRx(Object.assign({}, v, PINFO(v.ten ? v : p), {id: d.id, ngay: d.ngay, maBN: d.maBN, chanDoan: d.chanDoan, ghiChu: d.ghiChu, thuoc, phuThu: +d.phuThu||0, phuThuLyDo: d.phuThu ? d.ptLyDo||'' : '', giamTien: +d.giamTien||0, giamTienLyDo: d.giamTien ? d.gtLyDo||'' : '', mienPhi: !!d.mienPhi, tongTien: rxTotalOf({thuoc, phuThu: d.phuThu, giamTien: d.giamTien, mienPhi: d.mienPhi}), bacSi: S.bacSi || v.bacSi || ''})); };
   $('#khSave').onclick = () => saveExam(false);
   $('#khSend').onclick = () => saveExam(true);
 }
 function redrawRx(){ bpClose(); $('#rxBody').innerHTML = rxRowsHTML(); bindRx(); updTotal(); khDmMark(); }
-function updTotal(){ const t = S.draft.thuoc.reduce((a,l)=>a+(+l.tien||0),0); const sm = $('#rxSum'); if (sm) sm.textContent = money(t); $('#rxTotal').textContent = money(t + (+S.draft.phuThu||0)); }
+function updTotal(){
+  const d = S.draft, t = rxLinesSum(d.thuoc); const sm = $('#rxSum'); if (sm) sm.textContent = money(t); $('#rxTotal').textContent = money(rxTotalOf(d));
+  const g = $('#gtTien'), over = !d.mienPhi && +d.giamTien > t + (+d.phuThu||0); // giảm nhiều hơn tổng tiền: tô đỏ nhạt, tổng tiền về 0
+  if (g){ g.classList.toggle('kb-low', over); g.title = over ? 'Số tiền giảm lớn hơn tổng tiền của toa' : ''; }
+  const f = $('#rxFree'); if (f) f.textContent = d.mienPhi ? freeNote(d) : '';
+}
 // Sau khi sửa một ô: tính lại số lượng (buổi × mỗi lần × số ngày), tiền và tổng
 function rxAfter(tr, l, f){
   recalcLine(l, f);
@@ -1322,6 +1336,7 @@ async function openExam(id){
   if (v.thuoc && v.thuoc.length){ S.draft.ptOn = +v.phuThu > 0; S.draft.ptTien = +v.phuThu || +S.settings.phuThu || 0; S.draft.ptLyDo = v.phuThuLyDo || ''; }
   else { const last = lsGet('pk-phuthu-on'); S.draft.ptOn = last == null ? !!S.settings.phuThuMacDinh : last === '1'; S.draft.ptTien = +S.settings.phuThu || 0; S.draft.ptLyDo = ''; }
   S.draft.phuThu = S.draft.ptOn ? S.draft.ptTien : 0;
+  S.draft.gtOn = +v.giamTien > 0; S.draft.gtTien = +v.giamTien || 0; S.draft.gtLyDo = v.giamTienLyDo || ''; S.draft.giamTien = S.draft.gtOn ? S.draft.gtTien : 0; S.draft.mienPhi = !!v.mienPhi;
   if (v.trangThai === 'cho-kham'){ try { await patchVisit(v, {trangThai:'dang-kham', bacSi:S.bacSi, gioKham:new Date().toISOString()}); } catch(e){ toast(errMsg(e)); } }
   rKham(); window.scrollTo({top:0, behavior:'smooth'});
   if (feeAdded) toast('Toa này chưa có dòng Khám bệnh nên đã thêm sẵn ' + money(phiKham()) + ' ở đầu toa.', true);
@@ -1331,7 +1346,7 @@ async function cancelExam(){
   if (v && v.trangThai === 'dang-kham'){ try { await patchVisit(v, {trangThai:'cho-kham'}); } catch(e){} }
   S.draft = null; S.selKham = null; khEndEdit(); rKham();
 }
-const rxSig = x => JSON.stringify([(x.thuoc||[]).map(l => [String(l.ten||'').trim(), +l.sl||0, +l.tien||0, l.cachDung||'', l.buoi||'', l.moiLan||'', String(l.soNgay??''), l.luuY||'']), +x.phuThu||0, String(x.chanDoan||'').trim(), String(x.ghiChu||'').trim()]);
+const rxSig = x => JSON.stringify([(x.thuoc||[]).map(l => [String(l.ten||'').trim(), +l.sl||0, +l.tien||0, l.cachDung||'', l.buoi||'', l.moiLan||'', String(l.soNgay??''), l.luuY||'']), +x.phuThu||0, +x.giamTien||0, !!x.mienPhi, String(x.chanDoan||'').trim(), String(x.ghiChu||'').trim()]);
 // Tên mẫu kê để so trùng: bỏ dấu, nhãn [Chích] / [Thủ thuật]… ở đầu hay cuối đều như nhau
 const drugKey = s => { const tags = []; const rest = String(s||'').replace(/\[([^\]]*)\]/g, (_, t) => { tags.push(norm(t)); return ' '; }); return [...tags.sort(), norm(rest)].join(' ').replace(/\s+/g, ' ').trim(); };
 // Thuốc / thủ thuật bác sĩ gõ thêm khi kê (chưa có trong danh mục): thêm vào Danh mục thuốc với số lượng, giá và cách dùng của dòng đó
@@ -1352,8 +1367,8 @@ async function saveExam(send){
   const d = S.draft; const v = S.visits.find(x => x.id === d.id); if (!v) return;
   d.thuoc = d.thuoc.filter(l => String(l.ten).trim());
   if (send && !d.thuoc.length){ $('#khErr').textContent = 'Toa chưa có dòng nào.'; return; }
-  const tongTien = d.thuoc.reduce((a,l)=>a+(+l.tien||0),0) + (+d.phuThu||0);
-  const patch = { phuThu: +d.phuThu||0, phuThuLyDo: d.phuThu ? String(d.ptLyDo||'').trim() : '', chanDoan:d.chanDoan.trim(), ghiChu:d.ghiChu.trim(), thuoc:d.thuoc, tongTien, haiTuan: !!d.haiTuan, bacSi:S.bacSi || v.bacSi || '', gioKham: v.gioKham || new Date().toISOString() };
+  const tongTien = rxTotalOf(d);
+  const patch = { phuThu: +d.phuThu||0, phuThuLyDo: d.phuThu ? String(d.ptLyDo||'').trim() : '', giamTien: +d.giamTien||0, giamTienLyDo: d.giamTien ? String(d.gtLyDo||'').trim() : '', mienPhi: !!d.mienPhi, chanDoan:d.chanDoan.trim(), ghiChu:d.ghiChu.trim(), thuoc:d.thuoc, tongTien, haiTuan: !!d.haiTuan, bacSi:S.bacSi || v.bacSi || '', gioKham: v.gioKham || new Date().toISOString() };
   if (send){
     // Toa đã gửi rồi mà bác sĩ sửa và gửi lại -> báo quầy thuốc "đã sửa lần 2, 3…" (như trạng thái "Soạn thuốc, đã sửa lần 2" của Sheets cũ)
     const now = new Date().toISOString(); const resend = !!(v.gioGui || v.trangThai === 'cho-soan' || v.trangThai === 'xong');
@@ -1394,14 +1409,14 @@ function rSoan(){
       <div class="so-hd">
         <div class="kh-stt"><span>STT</span><b class="num">${pad(v.stt,3)}</b><span class="so-st">${chip(v.trangThai)}</span></div>
         <div class="kh-ma"><span class="flag">${esc(v.maBN||'')}</span></div>
-        <div class="so-tot"><div class="sm">Tổng tiền${big ? ' · từ 1 triệu, kiểm tra lại' : ''}</div><div class="big num ${big?'big-bill':''}">${money(v.tongTien)}</div></div>
+        <div class="so-tot"><div class="sm">Tổng tiền${v.mienPhi ? ' · <b>miễn phí</b>' : +v.giamTien ? ' · đã giảm ' + fmt(v.giamTien) : ''}${big ? ' · từ 1 triệu, kiểm tra lại' : ''}</div><div class="big num ${big?'big-bill':''}">${money(v.tongTien)}</div></div>
         <div class="kh-col">${KH_LEFT.map(F).join('')}</div>
         <div class="kh-col">${KH_RIGHT.map(F).join('')}<div class="so-f"><b>Ngày giờ đến khám:</b><span>${esc(den)}</span></div></div>
       </div>
       <div class="flags"><div class="flag"><b>Chẩn đoán:</b>${esc(v.chanDoan||'—')}</div>${v.ghiChu?`<div class="flag"><b>Ghi chú:</b>${esc(v.ghiChu)}</div>`:''}<div class="flag"><b>Bác sĩ:</b>${esc(v.bacSi||'—')}</div></div>
       <div class="scroll" style="margin-top:12px"><table class="rx-view"><thead><tr><th>Tên thuốc / dịch vụ</th><th class="r">SL</th><th class="r">Tiền</th><th>Cách dùng</th><th>Buổi</th><th>Mỗi lần</th><th>Ngày</th><th>Lưu ý</th></tr></thead><tbody>
       ${(v.thuoc||[]).map(l => `<tr>${tenTd(l.ten, true)}<td class="r num nw"><b>${fmtQ(l.sl)}</b></td><td class="r num nw">${fmt(l.tien)}</td><td>${esc(l.cachDung)}</td><td class="c-buoi">${buoiTd(l.buoi)}</td><td class="nw">${esc(l.moiLan)}</td><td class="num nw">${esc(l.soNgay)}</td>${lyTd(l.luuY, true)}</tr>`).join('')}
-      </tbody>${+v.phuThu?`<tfoot><tr><td class="muted">Cộng thêm${v.phuThuLyDo?' ('+esc(v.phuThuLyDo)+')':''}</td><td></td><td class="r num">${fmt(v.phuThu)}</td><td colspan="5"></td></tr></tfoot>`:''}</table></div>
+      </tbody>${extraRows(v).length ? `<tfoot>${extraRowsHTML(v)}</tfoot>` : ''}</table></div>
       <div class="actions" style="margin-top:14px">
         <button class="btn left" id="soBack">Trả về bác sĩ</button>
         ${dxBox(v)}<button class="btn" id="soPrint" title="In toa thuốc theo mẫu (mở hộp thoại in)">🖨 In toa</button>${S.dl?'<button class="btn sm" id="soDl" title="Tải file đơn thuốc nếu máy không in thẳng được">⬇ Tải file</button>':''}
@@ -1424,6 +1439,16 @@ const isFeeLine = l => /^kham benh$/.test(norm(l.ten));
 const isClinicLine = l => { const t = String(l.ten||'').trim(); return /^\[[^\]]*\]|\[[^\]]*\]$/.test(t) || /(^|[^a-z])(chich|tiem|truyen)([^a-z]|$)/.test(norm(t)); };
 // Dòng "Khám bệnh": toa nào cũng có sẵn ở đầu toa (không xóa được, sửa được giá). Giá mặc định theo Cài đặt, chưa đặt thì 50.000
 const PHI_KHAM = 50000;
+// Tổng tiền toa = các dòng + cộng thêm − giảm tiền (không âm); tích "Miễn phí" thì 0
+const rxLinesSum = thuoc => (thuoc||[]).reduce((a,l) => a + (+l.tien||0), 0);
+const rxTotalOf = x => x.mienPhi ? 0 : Math.max(0, rxLinesSum(x.thuoc) + (+x.phuThu||0) - (+x.giamTien||0));
+const freeNote = d => 'Miễn phí: không thu ' + money(rxTotalOf(Object.assign({}, d, {mienPhi: false})));
+// Dòng Cộng thêm / Giảm tiền / Miễn phí dưới bảng toa (Soạn thuốc, xem lượt khám, toa in có giá)
+const extraRows = v => [
+  +v.phuThu ? ['Cộng thêm' + (v.phuThuLyDo ? ' (' + v.phuThuLyDo + ')' : ''), fmt(v.phuThu)] : null,
+  +v.giamTien ? ['Giảm tiền' + (v.giamTienLyDo ? ' (' + v.giamTienLyDo + ')' : ''), '−' + fmt(v.giamTien)] : null,
+  v.mienPhi ? ['Miễn phí (không thu tiền)', '0'] : null].filter(Boolean);
+const extraRowsHTML = v => extraRows(v).map(([t, n]) => `<tr><td class="muted">${esc(t)}</td><td></td><td class="r num">${n}</td><td colspan="5"></td></tr>`).join('');
 const phiKham = () => +S.settings.phiKham > 0 ? Math.round(+S.settings.phiKham) : PHI_KHAM;
 const KB_PIN_TIP = 'Toa nào cũng có dòng Khám bệnh (không xóa được). Không lấy tiền khám thì sửa giá thành 0.';
 const feeLowTip = () => 'Tiền khám đang để trống hoặc thấp hơn ' + fmt(phiKham());
@@ -1503,7 +1528,7 @@ function rxDocHTML(v, autoPrint){
   const rows = lines.map((l,i) => { const u = donVi(l), cu = cachUong(l);
     return rx(`<tr class="ln"><td class="no">${i+1}.</td><td class="nm">${esc(l.ten)}</td><td class="sl">${fmtQ(l.sl)}${u ? ' ' + esc(u) : ''}</td>${inGia ? `<td class="tien">${fmt(l.tien)}</td>` : ''}</tr>` +
       (cu || l.luuY ? `<tr class="cu"><td></td><td colspan="${inGia?3:2}">${esc(cu)}${l.luuY ? `${cu?' — ':''}<b>${esc(l.luuY)}</b>` : ''}</td></tr>` : '')); }).join('');
-  const tot = !inGia ? '' : rx(`${+v.phuThu ? `<tr class="tt"><td class="no"></td><td colspan="2">Cộng thêm${v.phuThuLyDo?' ('+esc(v.phuThuLyDo)+')':''}</td><td class="tien">${fmt(v.phuThu)}</td></tr>` : ''}<tr class="tt"><td class="no"></td><td colspan="2"><b>Tổng cộng</b></td><td class="tien"><b>${fmt(v.tongTien)} đ</b></td></tr>`);
+  const tot = !inGia ? '' : rx(`${extraRows(v).map(([t, n]) => `<tr class="tt"><td class="no"></td><td colspan="2">${esc(t)}</td><td class="tien">${n}</td></tr>`).join('')}<tr class="tt"><td class="no"></td><td colspan="2"><b>Tổng cộng</b></td><td class="tien"><b>${fmt(v.tongTien)} đ</b></td></tr>`);
   const mg = a5 ? {tb:'9mm', lr:'10mm'} : {tb:'14mm', lr:'16mm'};
   const age = tuoi(v.namSinh); const lh = String(st.lienHe||'').split('\n').map(s => s.trim()).filter(Boolean);
   return `<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8"><title>Toa thuốc ${esc(v.ten)} ${viDate(v.ngay)}</title><style>
@@ -1595,7 +1620,7 @@ function rTrongNgay(){
   <div class="cols c-day">
     <div class="card"><h2>Danh sách lượt khám <span class="sp"></span><button class="btn sm" id="tnEx" ${S.dl?'':'disabled'}>⬇ Xuất Excel</button></h2>
       ${vs.length ? `<div class="scroll tall"><table><thead><tr><th>STT</th><th>Mã BN</th><th>Họ tên</th><th>NS</th><th class="r">Tổng tiền</th><th>Bác sĩ</th><th>Chẩn đoán</th><th>Trạng thái</th></tr></thead><tbody>
-      ${vs.map(v => `<tr class="click" data-v="${esc(v.id)}"><td class="num">${pad(v.stt,3)}</td><td class="sm">${esc(v.maBN)}</td><td><b>${esc(v.ten)}</b> ${lanTag(v)}${+v.suaLan>1?' <span class="tag red">sửa</span>':''}</td><td class="num">${esc(v.namSinh)}</td><td class="r num">${v.tongTien?fmt(v.tongTien):''}</td><td class="sm">${esc(v.bacSi)}</td><td>${esc(v.chanDoan)}</td><td>${chip(v.trangThai)}</td></tr>`).join('')}
+      ${vs.map(v => `<tr class="click" data-v="${esc(v.id)}"><td class="num">${pad(v.stt,3)}</td><td class="sm">${esc(v.maBN)}</td><td><b>${esc(v.ten)}</b> ${lanTag(v)}${+v.suaLan>1?' <span class="tag red">sửa</span>':''}</td><td class="num">${esc(v.namSinh)}</td><td class="r num">${v.mienPhi ? '<span class="sm">Miễn phí</span>' : v.tongTien ? fmt(v.tongTien) : ''}</td><td class="sm">${esc(v.bacSi)}</td><td>${esc(v.chanDoan)}</td><td>${chip(v.trangThai)}</td></tr>`).join('')}
       </tbody><tfoot><tr><td colspan="4"><b>Tổng</b></td><td class="r num"><b>${fmt(total)}</b></td><td colspan="3"></td></tr></tfoot></table></div>` : '<div class="empty">Chưa có lượt khám trong ngày này.</div>'}
     </div>
     <div class="card"><h2>Thuốc đã dùng trong ngày <span class="hint">tổng số lượng</span></h2>
@@ -1608,7 +1633,7 @@ function visitDetailHTML(v){
   return `<div class="row" style="margin-bottom:6px"><b>${viDate(v.ngay)}</b> ${chip(v.trangThai||'xong')}<span class="sm grow">${esc(v.bacSi||'')}</span><b class="num">${money(v.tongTien)}</b></div>
     <div><b>Chẩn đoán:</b> ${esc(v.chanDoan||'—')}</div>${v.ghiChu?`<div class="sm">${esc(v.ghiChu)}</div>`:''}
     <div class="scroll"><table class="rx-view" style="margin-top:6px"><thead><tr><th>Tên</th><th class="r">SL</th><th class="r">Tiền</th><th>Cách dùng</th><th>Buổi</th><th>Mỗi lần</th><th>Ngày</th><th>Lưu ý</th></tr></thead><tbody>
-    ${(v.thuoc||[]).map(l => `<tr>${tenTd(l.ten)}<td class="r num nw">${fmtQ(l.sl)}</td><td class="r num nw">${fmt(l.tien)}</td><td>${esc(l.cachDung)}</td><td class="c-buoi">${buoiTd(l.buoi)}</td><td class="nw">${esc(l.moiLan)}</td><td class="nw">${esc(l.soNgay)}</td>${lyTd(l.luuY)}</tr>`).join('')}${+v.phuThu?`<tr><td class="muted">Cộng thêm${v.phuThuLyDo?' ('+esc(v.phuThuLyDo)+')':''}</td><td></td><td class="r num">${fmt(v.phuThu)}</td><td colspan="5"></td></tr>`:''}</tbody></table></div>`;
+    ${(v.thuoc||[]).map(l => `<tr>${tenTd(l.ten)}<td class="r num nw">${fmtQ(l.sl)}</td><td class="r num nw">${fmt(l.tien)}</td><td>${esc(l.cachDung)}</td><td class="c-buoi">${buoiTd(l.buoi)}</td><td class="nw">${esc(l.moiLan)}</td><td class="nw">${esc(l.soNgay)}</td>${lyTd(l.luuY)}</tr>`).join('')}${extraRowsHTML(v)}</tbody></table></div>`;
 }
 function showVisitModal(v){ if (!v) return; const m = openModal(`<h3>${pad(v.stt,3)} — ${esc(v.ten)} <span class="sm">${esc(v.maBN||'')}</span></h3>${visitDetailHTML(v)}<div class="actions">${dxBox(v)}<button class="btn" data-a="p">🖨 In toa</button><button class="btn" data-a="c">Đóng</button></div>`, true); m.querySelector('[data-a=c]').onclick = closeModal; m.querySelector('[data-a=p]').onclick = () => printRx(v); }
 function needX(){ if (!window.XLSX){ toast('Thư viện Excel đang tải, thử lại sau giây lát.'); return false; } return true; }
@@ -1976,9 +2001,9 @@ async function exportAll(){
     });
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(ta), 'Toa thuốc cũ');
     // Bảng phẳng để xem/tính toán
-    const la = [['Ngày','STT','Mã BN','Tên','Năm sinh','Bác sĩ','Chẩn đoán','Ghi chú','Cộng thêm','Tổng tiền','Trạng thái','Lần khám thứ','Tái khám tuần trước']];
-    visits.forEach(v => { const pv = prevVisits(v.maBN, v.ngay); la.push([viDate(v.ngay), pad(v.stt||0,3), v.maBN, v.ten, v.namSinh, v.bacSi, v.chanDoan, v.ghiChu, +v.phuThu||0, +v.tongTien||0, STATUS[v.trangThai]||'', pv.n+1, taiKham7(pv)?'Có':'Không']); });
-    const wl = XLSX.utils.aoa_to_sheet(la); numFmt(wl,[8,9]); XLSX.utils.book_append_sheet(wb, wl, 'Lượt khám');
+    const la = [['Ngày','STT','Mã BN','Tên','Năm sinh','Bác sĩ','Chẩn đoán','Ghi chú','Cộng thêm','Giảm tiền','Lý do giảm','Miễn phí','Tổng tiền','Trạng thái','Lần khám thứ','Tái khám tuần trước']];
+    visits.forEach(v => { const pv = prevVisits(v.maBN, v.ngay); la.push([viDate(v.ngay), pad(v.stt||0,3), v.maBN, v.ten, v.namSinh, v.bacSi, v.chanDoan, v.ghiChu, +v.phuThu||0, +v.giamTien||0, v.giamTienLyDo||'', v.mienPhi?'Có':'', +v.tongTien||0, STATUS[v.trangThai]||'', pv.n+1, taiKham7(pv)?'Có':'Không']); });
+    const wl = XLSX.utils.aoa_to_sheet(la); numFmt(wl,[8,9,12]); XLSX.utils.book_append_sheet(wb, wl, 'Lượt khám');
     const ca = [['Ngày','STT','Mã BN','Tên','Tên thuốc','Số lượng','Đơn giá','Tiền','Cách dùng','Buổi','Mỗi lần uống','Số ngày','Lưu ý']];
     visits.forEach(v => (v.thuoc||[]).forEach(l => ca.push([viDate(v.ngay), pad(v.stt||0,3), v.maBN, v.ten, l.ten, +l.sl||0, +l.donGia||0, +l.tien||0, l.cachDung, l.buoi, l.moiLan, l.soNgay, l.luuY])));
     const wc = XLSX.utils.aoa_to_sheet(ca); numFmt(wc,[5,6,7]); XLSX.utils.book_append_sheet(wb, wc, 'Chi tiết toa');
