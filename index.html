@@ -178,6 +178,7 @@ tr.click:hover{background:var(--surface-2)}
 .kh-dml .it:hover{background:var(--surface-2)}
 .kh-dml .it.on{background:var(--info-bg);color:var(--info-ink)}
 .kh-dml .it .m{margin-left:auto;font-size:11.5px;color:var(--muted);white-space:nowrap}
+.kh-dml .it .p{min-width:72px;text-align:right;font-size:12px;color:var(--text-2);white-space:nowrap}
 @media (max-width:980px){.kh-side{position:static;max-height:none}.kh-q{max-height:none}.kh-dml{max-height:40vh}}
 /* khung thông tin bệnh nhân */
 .kh-hd{display:grid;grid-template-columns:1fr 1fr auto;gap:10px 14px;align-items:start}
@@ -202,7 +203,10 @@ tr.click:hover{background:var(--surface-2)}
 .so-f.so-ten span{font-size:26px;font-weight:700;line-height:1.25;letter-spacing:-.01em}
 td.ly-on{background:color-mix(in srgb,var(--danger) 14%,transparent);color:var(--danger);font-weight:600}
 @media (max-width:700px){.so-hd{grid-template-columns:1fr}.so-tot{grid-row:auto;text-align:left}}
-.qh{font-size:12.5px;color:var(--text-2);font-weight:600;margin:10px 0 2px;display:flex;justify-content:space-between}
+.qh{font-size:12.5px;color:var(--text-2);font-weight:600;margin:10px 0 2px;display:flex;justify-content:space-between;align-items:center}
+.qh .qn{min-width:44px;padding:1px 10px;border:2px solid #d93025;border-radius:8px;color:#d93025;background:color-mix(in srgb,#d93025 8%,var(--surface));font-size:20px;font-weight:800;line-height:1.3;text-align:center}
+details > summary.qh{cursor:pointer;list-style:none}details > summary.qh::-webkit-details-marker{display:none}
+details > summary.qh > span:first-child::before{content:'▸';display:inline-block;width:14px;color:var(--muted)}details[open] > summary.qh > span:first-child::before{content:'▾'}
 
 /* patient header */
 .ph{display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap}
@@ -930,16 +934,16 @@ function khQueueHTML(){
   const done = S.visits.filter(v => v.trangThai === 'cho-soan' || v.trangThai === 'xong');
   const meta = v => { const a = []; if (v.trangThai !== 'cho-kham' && v.bacSi) a.push(esc(bsTen(v.bacSi))); if (v.trangThai === 'cho-soan' || v.trangThai === 'xong') a.push(fmt(v.tongTien)); return a.length ? `<div class="meta">${a.join(' · ')}</div>` : ''; };
   const it = v => `<div class="qi ${S.selKham===v.id?'on':''}" data-v="${esc(v.id)}"><div class="stt num">${pad(v.stt,3)}</div><div class="grow"><div class="nm">${esc(v.ten)} <span class="yr">${esc(v.namSinh)}</span></div>${meta(v)}</div></div>`;
-  return `<div class="qh"><span>Chờ khám</span><span>${wait.length}</span></div><div class="q">${wait.map(it).join('')}</div>
+  return `<div class="qh"><span>Chờ khám</span><span class="qn num" title="Số bệnh nhân đang chờ khám">${wait.length}</span></div><div class="q">${wait.map(it).join('')}</div>
     ${doing.length?`<div class="qh"><span>Đang khám</span><span>${doing.length}</span></div><div class="q">${doing.map(it).join('')}</div>`:''}
-    <details ${S.selKham && done.some(v=>v.id===S.selKham)?'open':''}><summary class="qh" style="cursor:pointer">Đã khám — sửa lại (${done.length})</summary><div class="q">${done.map(it).join('')}</div></details>`;
+    <details ${S.selKham && done.some(v=>v.id===S.selKham)?'open':''}><summary class="qh"><span>Đã khám — sửa lại</span><span>${done.length}</span></summary><div class="q">${done.map(it).join('')}</div></details>`;
 }
 // Danh mục thuốc ở cột bên: bấm để thêm nhanh vào toa đang kê
 function khDmHTML(){
   if (!S.drugs.length) return '<div class="sm">Danh mục thuốc đang trống.</div>';
   const inRx = new Set((S.draft ? S.draft.thuoc : []).map(l => l.thuocId).filter(Boolean));
   const groups = new Map(); S.drugs.forEach(t => { const g = drugGroup(t); if (!groups.has(g)) groups.set(g, []); groups.get(g).push(t); });
-  return [...groups.entries()].map(([g, arr]) => `<div class="g">${esc(g)}</div>` + arr.map(t => `<div class="it${inRx.has(t.id)?' on':''}" data-dm="${esc(t.id)}" title="${esc([t.cachDung, t.buoi, t.moiLan, t.soNgay ? t.soNgay + ' ngày' : ''].filter(Boolean).join(' · '))}"><span>${esc(t.ten)}</span>${t.het?'<span class="tag red">hết</span>':''}<span class="m num">${fmtQ(t.sl)}</span></div>`).join('')).join('');
+  return [...groups.entries()].map(([g, arr]) => `<div class="g">${esc(g)}</div>` + arr.map(t => `<div class="it${inRx.has(t.id)?' on':''}" data-dm="${esc(t.id)}" title="${esc([t.cachDung, t.buoi, t.moiLan, t.soNgay ? t.soNgay + ' ngày' : ''].filter(Boolean).join(' · '))}"><span>${esc(t.ten)}</span>${t.het?'<span class="tag red">hết</span>':''}<span class="m num">${fmtQ(t.sl)}</span><span class="p num">${fmt(+t.tien || (+t.sl||0)*(+t.donGia||0))}đ</span></div>`).join('')).join('');
 }
 function bindKhDm(){
   const box = $('#khDm'); if (!box) return;
@@ -1292,7 +1296,7 @@ function rSoan(){
       </div></div>`;
   }
   el.innerHTML = `<div class="cols c-disp"><div class="card"><div class="qh" style="margin-top:0"><span>Chờ soạn thuốc</span><span>${wait.length}</span></div><div class="q">${wait.map(it).join('') || '<div class="sm">Trống.</div>'}</div>
-    <details><summary class="qh" style="cursor:pointer">Đã xong (${done.length})</summary><div class="q">${done.slice().reverse().map(it).join('')}</div></details></div><div>${main}</div></div>`;
+    <div class="qh"><span>Đã xong</span><span>${done.length}</span></div><div class="q">${done.slice().reverse().map(it).join('') || '<div class="sm">Chưa có.</div>'}</div></div><div>${main}</div></div>`;
   $$('#v-soan-thuoc [data-v]').forEach(q => q.onclick = () => { S.selSoan = q.dataset.v; rSoan(); });
   if (!v) return;
   const dn = $('#soDone'); if (dn) dn.onclick = async () => { try { await patchVisit(v, {trangThai:'xong', gioXong:new Date().toISOString()}); toast(`Xong: ${pad(v.stt,3)} ${v.ten}`); S.selSoan = null; } catch(e){ toast(errMsg(e)); } };
