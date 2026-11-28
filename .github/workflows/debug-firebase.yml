@@ -1,0 +1,44 @@
+name: Chẩn đoán quyền Firebase (tạm)
+on:
+  push:
+    branches: [debug-deploy]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Kiểm tra khóa và quyền (không in khóa hay token)
+        env:
+          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          set +e
+          printf '%s' "$SA" > "$RUNNER_TEMP/sa.json"
+          python3 - "$RUNNER_TEMP/sa.json" <<'PY'
+          import json, sys
+          try:
+              d = json.load(open(sys.argv[1]))
+              em = d.get('client_email', '')
+              print('JSON hợp lệ. type =', d.get('type'), '| project_id =', d.get('project_id'), '| email bắt đầu bằng =', em.split('@')[0][:22], '@', em.split('@')[-1])
+              print('có private_key:', bool(d.get('private_key')))
+          except Exception as e:
+              print('KHÓA KHÔNG PHẢI JSON HỢP LỆ:', type(e).__name__, str(e)[:120])
+          PY
+          gcloud auth activate-service-account --key-file="$RUNNER_TEMP/sa.json" >/dev/null 2>"$RUNNER_TEMP/err.txt" || { echo "gcloud không kích hoạt được khóa:"; sed 's/[A-Za-z0-9_-]\{40,\}/<ẩn>/g' "$RUNNER_TEMP/err.txt" | head -5; }
+          TOKEN=$(gcloud auth print-access-token 2>/dev/null)
+          echo "::add-mask::$TOKEN"
+          for URL in \
+            "https://firebase.googleapis.com/v1beta1/projects/quanlyphongkham-c65c3" \
+            "https://firebasehosting.googleapis.com/v1beta1/projects/quanlyphongkham-c65c3/sites" \
+            "https://cloudresourcemanager.googleapis.com/v1/projects/quanlyphongkham-c65c3" ; do
+            echo "=== GET $URL"
+            curl -s -o "$RUNNER_TEMP/out.json" -w "HTTP %{http_code}\n" -H "Authorization: Bearer $TOKEN" "$URL"
+            python3 -c "
+          import json,sys
+          d=json.load(open(sys.argv[1]))
+          if 'error' in d: print('LỖI:', d['error'].get('status'), '-', d['error'].get('message','')[:400])
+          elif 'sites' in d: print('sites:', [s.get('name','').split('/')[-1] for s in d['sites']])
+          else: print('OK:', {k:d[k] for k in ('projectId','displayName','state','lifecycleState') if k in d})
+          " "$RUNNER_TEMP/out.json"
+          done
+          rm -f "$RUNNER_TEMP/sa.json"
