@@ -1,7 +1,7 @@
 name: Đăng lên Firebase Hosting
 
 # Mỗi lần nhánh main thay đổi (merge pull request), web tại
-# https://vungbuoc.web.app được cập nhật tự động.
+# https://vungbuoc2911.web.app được cập nhật tự động.
 on:
   push:
     branches: [main]
