@@ -1303,6 +1303,8 @@ function rSoan(){
 }
 /* ---- In toa thuốc theo mẫu "Toa thuốc.docx" của phòng khám (không in giá, trừ khi bật trong Cài đặt) ---- */
 const isFeeLine = l => /^kham benh$/.test(norm(l.ten));
+// Mục làm tại phòng khám: tên có nhãn [Chích] / [Truyền] / [Thủ thuật]… ở đầu hoặc cuối, hoặc có chữ chích, tiêm, truyền
+const isClinicLine = l => { const t = String(l.ten||'').trim(); return /^\[[^\]]*\]|\[[^\]]*\]$/.test(t) || /(^|[^a-z])(chich|tiem|truyen)([^a-z]|$)/.test(norm(t)); };
 function donVi(l){ const m = String(l.moiLan||'').trim().replace(/^nửa\s+/i, '1 ').replace(/\s+rưỡi$/i, '').match(/^[\d.,\/\s]+([^\d\s.,\/].*)$/); return m ? m[1].trim() : ''; }
 function cachUong(l){
   const bs = String(l.buoi||'').split(/[,;+\/]| và /).map(s => s.trim()).filter(Boolean); const ml = String(l.moiLan||'').trim();
@@ -1314,35 +1316,40 @@ const ngayChu = s => s ? `Ngày ${s.slice(8,10)} tháng ${s.slice(5,7)} năm ${s
 const nlHTML = s => esc(s).replace(/\n/g, '<br>');
 function rxDocHTML(v, autoPrint){
   const st = S.settings; const inGia = !!st.inGia; const a5 = st.khoGiay !== 'A4';
-  const lines = (v.thuoc||[]).filter(l => String(l.ten||'').trim() && (inGia || !isFeeLine(l)));
+  // Toa mang về chỉ ghi thuốc uống/bôi; khi bật in giá thì in đủ mọi dòng để khớp tổng tiền
+  const lines = (v.thuoc||[]).filter(l => String(l.ten||'').trim() && (inGia || (!isFeeLine(l) && !isClinicLine(l))));
+  // Mỗi thuốc là một hàng riêng của bảng trang để khi sang trang không cắt đôi thuốc với cách uống
+  const rx = inner => `<tr><td><table class="rx">${inner}</table></td></tr>`;
   const rows = lines.map((l,i) => { const u = donVi(l), cu = cachUong(l);
-    return `<tr class="ln"><td class="no">${i+1}.</td><td class="nm">${esc(l.ten)}</td><td class="sl">${fmtQ(l.sl)}${u ? ' ' + esc(u) : ''}</td>${inGia ? `<td class="tien">${fmt(l.tien)}</td>` : ''}</tr>` +
-      (cu || l.luuY ? `<tr class="cu"><td></td><td colspan="${inGia?3:2}">${esc(cu)}${l.luuY ? `${cu?' — ':''}<b>${esc(l.luuY)}</b>` : ''}</td></tr>` : ''); }).join('');
-  const tot = !inGia ? '' : `${+v.phuThu ? `<tr class="tt"><td></td><td colspan="2">Cộng thêm${v.phuThuLyDo?' ('+esc(v.phuThuLyDo)+')':''}</td><td class="tien">${fmt(v.phuThu)}</td></tr>` : ''}<tr class="tt"><td></td><td colspan="2"><b>Tổng cộng</b></td><td class="tien"><b>${fmt(v.tongTien)} đ</b></td></tr>`;
+    return rx(`<tr class="ln"><td class="no">${i+1}.</td><td class="nm">${esc(l.ten)}</td><td class="sl">${fmtQ(l.sl)}${u ? ' ' + esc(u) : ''}</td>${inGia ? `<td class="tien">${fmt(l.tien)}</td>` : ''}</tr>` +
+      (cu || l.luuY ? `<tr class="cu"><td></td><td colspan="${inGia?3:2}">${esc(cu)}${l.luuY ? `${cu?' — ':''}<b>${esc(l.luuY)}</b>` : ''}</td></tr>` : '')); }).join('');
+  const tot = !inGia ? '' : rx(`${+v.phuThu ? `<tr class="tt"><td class="no"></td><td colspan="2">Cộng thêm${v.phuThuLyDo?' ('+esc(v.phuThuLyDo)+')':''}</td><td class="tien">${fmt(v.phuThu)}</td></tr>` : ''}<tr class="tt"><td class="no"></td><td colspan="2"><b>Tổng cộng</b></td><td class="tien"><b>${fmt(v.tongTien)} đ</b></td></tr>`);
+  const mg = a5 ? {tb:'9mm', lr:'10mm'} : {tb:'14mm', lr:'16mm'};
   const age = tuoi(v.namSinh); const lh = String(st.lienHe||'').split('\n').map(s => s.trim()).filter(Boolean);
   return `<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8"><title>Toa thuốc ${esc(v.ten)} ${viDate(v.ngay)}</title><style>
-@page{size:${a5?'A5':'A4'} portrait;margin:${a5?'9mm 10mm':'14mm 16mm'}}
+@page{size:${a5?'A5':'A4'} portrait;margin:0}
 *{box-sizing:border-box}html,body{margin:0;padding:0}
-body{font-family:"Times New Roman",Times,serif;color:#000;font-size:${a5?'12.5pt':'14pt'};line-height:1.35}
+body{font-family:"Times New Roman",Times,serif;color:#000;font-size:${a5?'12.5pt':'14pt'};line-height:1.35;padding:0 ${mg.lr}}
+.pg{width:100%;border-collapse:collapse}.pg>thead>tr>td,.pg>tfoot>tr>td{height:${mg.tb};padding:0}.pg>tbody>tr>td{padding:0}.pg>tbody>tr{break-inside:avoid;page-break-inside:avoid}
 .hd{text-align:center}.hd .pk{font-weight:bold;font-size:1.12em}.hd .sub{font-size:.85em}
 h1{text-align:center;font-size:1.6em;margin:.35em 0 .3em;letter-spacing:.06em}
 .info div{margin:.12em 0}.info .r{float:right;margin-left:1em}
-table{width:100%;border-collapse:collapse;margin-top:.2em}td{padding:.1em .2em;vertical-align:top}
+.rx{width:100%;border-collapse:collapse}.rx td{padding:.1em .2em;vertical-align:top}
 .ln td{padding-top:.4em}.no{width:1.9em;font-weight:bold}.nm{font-weight:bold}.sl{text-align:right;white-space:nowrap;font-weight:bold}.tien{text-align:right;white-space:nowrap;width:6.5em}
 .cu td{font-style:italic}.cu b{font-style:normal;font-weight:normal;text-decoration:underline}
 .tt td{border-top:1px solid #888}
 .dd{margin-top:.7em}.dd div{margin:.15em 0}
 .sig{margin:.7em 0 0 auto;width:60%;text-align:center}.sig .bs{margin-top:2.8em;font-weight:bold}
-.ma{margin-top:.6em;font-size:.78em;color:#333}
 </style></head><body>
-<div class="hd"><div class="pk">${esc(st.tenPK||'')}</div>${st.diaChi||st.dienThoai?`<div class="sub">${esc(st.diaChi||'')}${st.diaChi&&st.dienThoai?' — ':''}${st.dienThoai?'ĐT: '+esc(st.dienThoai):''}</div>`:''}</div>
+<table class="pg"><thead><tr><td></td></tr></thead><tfoot><tr><td></td></tr></tfoot><tbody>
+<tr><td><div class="hd"><div class="pk">${esc(st.tenPK||'')}</div>${st.diaChi?`<div class="sub">${esc(st.diaChi)}</div>`:''}${st.dienThoai?`<div class="sub">ĐT: ${esc(st.dienThoai)}</div>`:''}</div>
 <h1>TOA THUỐC</h1>
 <div class="info"><div><span class="r">Sinh năm: <b>${esc(v.namSinh||'')}</b>${age!==''?` (${age} tuổi)`:''}</span>Họ tên: <b>${esc(String(v.ten||'').toLocaleUpperCase('vi'))}</b></div>
-${v.diaChi?`<div>Địa chỉ: ${esc(v.diaChi)}</div>`:''}<div>Chẩn đoán: <b>${esc(v.chanDoan||'')}</b></div></div>
-<table>${rows || '<tr><td></td><td>(Chưa có thuốc)</td></tr>'}${tot}</table>
-<div class="dd"><div><b>Dặn dò:</b> ${nlHTML(st.loiDan||'')}</div>${st.lichKham?`<div><b>Lịch khám lần tới:</b> ${nlHTML(st.lichKham)}</div>`:''}${lh.length?`<div><b>Liên hệ, đặt hẹn:</b> ${lh.map(esc).join(' · ')}</div>`:''}</div>
-<div class="sig">${ngayChu(v.ngay)}<div>Bác sĩ khám</div><div class="bs">${esc(v.bacSi||'')}</div></div>
-<div class="ma">Mã BN: ${esc(v.maBN||'')} · Số thứ tự ${pad(v.stt||0,3)}</div>
+${v.diaChi?`<div>Địa chỉ: ${esc(v.diaChi)}</div>`:''}<div>Chẩn đoán: <b>${esc(v.chanDoan||'')}</b></div></div></td></tr>
+${rows || rx('<tr><td class="no"></td><td>(Chưa có thuốc)</td></tr>')}${tot}
+<tr><td><div class="dd"><div><b>Dặn dò:</b> ${nlHTML(st.loiDan||'')}</div>${st.lichKham?`<div><b>Lịch khám lần tới:</b> ${nlHTML(st.lichKham)}</div>`:''}${lh.length?`<div><b>Liên hệ, đặt hẹn:</b> ${lh.map(esc).join(' · ')}</div>`:''}</div></td></tr>
+<tr><td><div class="sig">${ngayChu(v.ngay)}<div>Bác sĩ khám</div><div class="bs">${esc(v.bacSi||'')}</div></div></td></tr>
+</tbody></table>
 ${autoPrint ? '<script>window.onload=function(){setTimeout(function(){window.print()},300)}<\/script>' : ''}</body></html>`;
 }
 // In thẳng (không cần tải file): dựng trang in trong khung ẩn rồi mở hộp thoại in của trình duyệt
