@@ -660,18 +660,31 @@ function findByCode(raw){
   const m = s.match(/^([A-Z]*)\.?(\d+)$/); if (!m) return [];
   return all.filter(p => { const x = String(p.ma).toUpperCase().match(/^([A-Z]*)\.?(\d+)$/); return x && +x[2] === +m[2] && (!m[1] || x[1] === m[1]); });
 }
+// Độ khớp với tên: chữ gõ trùng trọn một chữ của tên (hoặc đúng năm sinh) 3 điểm, là đầu một chữ của tên 2, nằm trong tên 1,
+// chỉ khớp địa chỉ / SĐT 0. Gõ đủ cả họ tên thì người trùng đúng họ tên lên trước; sau đó tới người gõ đúng cả dấu (gõ "hoa" thì Hoa trước Hòa)
+const lowVi = s => String(s ?? '').normalize('NFC').toLowerCase().replace(/\s+/g, ' ').trim();
+function nameScore(p, toks, raw){
+  const nw = norm(p.ten).split(' '), nn = nw.join(' '), rw = lowVi(p.ten).split(' '), ns = String(p.namSinh || '').trim();
+  let sc = 0, acc = 0;
+  toks.forEach((t, i) => {
+    sc += nw.includes(t) || t === ns ? 3 : nw.some(w => w.startsWith(t)) ? 2 : nn.includes(t) ? 1 : 0;
+    if (raw[i] && rw.includes(raw[i])) acc++;
+  });
+  return [sc, nn === toks.join(' ') ? 1 : 0, acc];
+}
 function searchPatients(q, limit=8){
   const n = norm(q); if (!n) return [];
-  const toks = n.split(' ');
+  const toks = n.split(' '), raw = lowVi(q).split(' ');
   const code = findByCode(q), seen = new Set(code.map(p => p.ma)); // gõ đúng mã BN thì hồ sơ đó lên đầu
   const out = [];
   for (const p of S.patients.values()){
     if (seen.has(p.ma)) continue;
     const hay = p._k || (p._k = norm([p.ten, p.namSinh, p.diaChi, p.dienThoai, phoneDigits(p.dienThoai), p.ma].join(' ')));
-    if (toks.every(t => hay.includes(t))) { out.push(p); }
+    if (toks.every(t => hay.includes(t))) out.push({p, sc: nameScore(p, toks, raw)});
   }
-  out.sort((a,b) => String(b.lanCuoi||'').localeCompare(String(a.lanCuoi||'')) || String(a.ten).localeCompare(String(b.ten),'vi'));
-  return code.concat(out).slice(0, limit);
+  // tên khớp nhiều nhất lên trước (người chỉ trùng địa chỉ như "Phú Hòa" xuống sau), rồi mới tới người khám gần nhất
+  out.sort((x,y) => y.sc[0]-x.sc[0] || y.sc[1]-x.sc[1] || y.sc[2]-x.sc[2] || String(y.p.lanCuoi||'').localeCompare(String(x.p.lanCuoi||'')) || String(x.p.ten).localeCompare(String(y.p.ten),'vi'));
+  return code.concat(out.map(x => x.p)).slice(0, limit);
 }
 const PFIELDS = [['ten','Họ tên *'],['namSinh','Năm sinh'],['diaChi','Địa chỉ'],['dienThoai','Điện thoại'],['luuY','Lưu ý'],['tienSu','Tiền sử'],['diUng','Dị ứng']];
 function rTiepDon(){
@@ -719,7 +732,7 @@ function rTiepDon(){
   const q = $('#tdQ'), ac = $('#tdAc'); let idx = 0, res = [];
   const tagDay = p => { const sd = tdSameDay(p.ma, S.tdEdit); return sd.length ? ` <span class="tag red">đã có số ${sd.map(v => pad(v.stt,3)).join(', ')}</span>` : ''; };
   const draw = () => { ac.innerHTML = res.map((p,i) => `<div class="ac-it ${i===idx?'on':''}" data-i="${i}"><div><b>${esc(p.ten)}</b> <span class="m">${esc(patientLine(p))}</span>${tagDay(p)}</div><div class="m">${esc(p.ma)}${p.lanCuoi?' · '+viDate(p.lanCuoi):''}</div></div>`).join('') || (q.value.trim()?'<div class="ac-it"><span class="m">Không tìm thấy — điền thông tin để tạo bệnh nhân mới</span></div>':''); ac.classList.toggle('show', !!q.value.trim()); };
-  q.oninput = () => { res = searchPatients(q.value); idx = 0; draw(); };
+  q.oninput = () => { res = searchPatients(q.value, 21); const own = ev && ev.maBN, i = own ? res.findIndex(p => p.ma === own) : -1; if (i >= 0) res.push(res.splice(i, 1)[0]); res = res.slice(0, 20); idx = 0; draw(); }; // đang sửa: hồ sơ của chính số này xuống cuối
   q.onkeydown = e => { if (e.key==='ArrowDown'){ idx=Math.min(idx+1,res.length-1); draw(); e.preventDefault(); } else if (e.key==='ArrowUp'){ idx=Math.max(idx-1,0); draw(); e.preventDefault(); } else if (e.key==='Enter' && res[idx]){ tdPick(res[idx]); e.preventDefault(); } };
   q.onblur = () => setTimeout(()=> ac.classList.remove('show'), 150);
   ac.onmousedown = e => { const it = e.target.closest('[data-i]'); if (it) tdPick(res[+it.dataset.i]); };
@@ -895,7 +908,7 @@ function editPatientModal(ma, visit){
 function bindPatientPicker(q, ac, onPick, exclude){
   let idx = 0, res = [];
   const draw = () => { ac.innerHTML = res.map((p,i) => `<div class="ac-it ${i===idx?'on':''}" data-i="${i}"><div><b>${esc(p.ten)}</b> <span class="m">${esc(patientLine(p))}</span></div><div class="m">${esc(p.ma)}${p.lanCuoi?' · '+viDate(p.lanCuoi):''}</div></div>`).join('') || (q.value.trim()?'<div class="ac-it"><span class="m">Không tìm thấy</span></div>':''); ac.classList.toggle('show', !!q.value.trim()); };
-  q.oninput = () => { res = searchPatients(q.value, 12).filter(p => !(exclude||[]).includes(p.ma)).slice(0,8); idx = 0; draw(); };
+  q.oninput = () => { res = searchPatients(q.value, 24).filter(p => !(exclude||[]).includes(p.ma)).slice(0,20); idx = 0; draw(); };
   q.onkeydown = e => { if (e.key==='ArrowDown'){ idx=Math.min(idx+1,res.length-1); draw(); e.preventDefault(); } else if (e.key==='ArrowUp'){ idx=Math.max(idx-1,0); draw(); e.preventDefault(); } else if (e.key==='Enter' && res[idx]){ e.preventDefault(); ac.classList.remove('show'); onPick(res[idx]); } };
   q.onblur = () => setTimeout(()=> ac.classList.remove('show'), 150);
   ac.onmousedown = e => { const it = e.target.closest('[data-i]'); if (it){ e.preventDefault(); ac.classList.remove('show'); onPick(res[+it.dataset.i]); } };
@@ -1062,7 +1075,7 @@ function bindKhHead(){
   if (!S.khEdit) return;
   $$('#khHead [data-kv]').forEach(i => i.oninput = () => { S.khVals[i.dataset.kv] = i.value; });
   $('#khE-upd').onchange = e => { S.khVals.upd = e.target.checked; };
-  bindPatientPicker($('#khE-q'), $('#khE-ac'), p => { const stt = S.khVals.stt; S.khPick = p.ma === S.draft.maBN ? null : Object.assign({}, p); S.khVals = stt != null ? {stt} : {}; khRenderHead(); $('#khE-save').focus(); }, []);
+  bindPatientPicker($('#khE-q'), $('#khE-ac'), p => { const stt = S.khVals.stt; S.khPick = p.ma === S.draft.maBN ? null : Object.assign({}, p); S.khVals = stt != null ? {stt} : {}; khRenderHead(); $('#khE-save').focus(); }, [S.draft.maBN]);
   const un = $('#khE-undo'); if (un) un.onclick = e => { e.preventDefault(); const stt = S.khVals.stt; S.khPick = null; S.khVals = stt != null ? {stt} : {}; khRenderHead(); };
   $('#khE-skip').onclick = () => { khEndEdit(); khRenderHead(); };
   $('#khE-save').onclick = khSaveHead;
