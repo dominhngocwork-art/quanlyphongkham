@@ -9,7 +9,11 @@
       "**/node_modules/**",
       "README.md",
       "firestore.rules",
-      ".github/**"
+      ".github/**",
+      ".git/**",
+      "**/.git/**",
+      ".nojekyll",
+      "robots.txt"
     ],
     "headers": [
       {
