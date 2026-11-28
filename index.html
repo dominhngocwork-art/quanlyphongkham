@@ -140,6 +140,7 @@ tr.click:hover{background:var(--surface-2)}
 .td-top .td-ma{flex:1;min-width:140px;max-width:220px}
 #tdF-ma{min-height:46px;font-size:17px;font-weight:600}
 .td-chg{margin:2px 0 8px}
+.flag.bad{background:color-mix(in srgb,var(--danger) 12%,transparent);color:var(--danger);border:1px solid color-mix(in srgb,var(--danger) 40%,transparent);font-weight:600;font-size:13.5px}
 .dp{position:relative}
 .dp-btn{display:inline-flex;align-items:center;gap:10px;background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:6px 10px;min-height:36px;cursor:pointer;font-weight:500;font-variant-numeric:tabular-nums;white-space:nowrap}
 .dp-btn:hover{background:var(--surface-2)}
@@ -631,7 +632,9 @@ function rTiepDon(){
   const flag = ev
     ? (moveTo ? `<div class="flag" style="margin-bottom:10px">Chuyển số ${pad(ev.stt,3)} sang hồ sơ <b>${esc(p.ma)}</b> ${p.lanCuoi?`· khám gần nhất ${viDate(p.lanCuoi)}`:''} <button class="btn sm" id="tdUndo" style="margin-left:6px">Bỏ chọn</button></div>`
               : `<div class="flag" style="margin-bottom:10px">Đang sửa hồ sơ <b>${esc(ev.maBN||'')}</b></div>`)
-    : (p && p.ma ? `<div class="flag" style="margin-bottom:10px">Đang chọn: <b>${esc(p.ma)}</b> ${p.lanCuoi?`· khám gần nhất ${viDate(p.lanCuoi)}`:''} <button class="btn sm" id="tdClear" style="margin-left:6px">Bệnh nhân mới</button></div>` : `<div class="sm" style="margin:-4px 0 10px">Bệnh nhân mới: điền thông tin bên dưới.</div>`);
+    : (p && p.ma ? `<div class="flag" style="margin-bottom:10px">Đang chọn: <b>${esc(p.ma)}</b> ${p.lanCuoi?`· khám gần nhất ${viDate(p.lanCuoi)}`:''}</div>` : `<div class="sm" style="margin:-4px 0 10px">Bệnh nhân mới: điền thông tin bên dưới.</div>`);
+  const same = p && p.ma ? tdSameDay(p.ma, ev && ev.id) : []; // cùng hồ sơ đã có số khác trong ngày
+  const dupWarn = same.length ? `<div class="flag bad td-dup" role="alert" style="margin-bottom:10px">⚠ Bệnh nhân này đã được phát ${esc(tdSameText(same))} trong ngày.</div>` : '';
   el.innerHTML = `<div class="cols c-reception">
     <div class="card${ev?' td-edit':''}">
       <h2>${ev ? `Sửa thông tin số ${pad(ev.stt,3)}` : 'Phát số thứ tự'}</h2>
@@ -641,7 +644,7 @@ function rTiepDon(){
       </div>
       <div class="field ac"><label for="tdQ">Bệnh nhân cũ</label>
         <input type="search" id="tdQ" autocomplete="off"><div class="ac-list" id="tdAc"></div></div>
-      ${flag}
+      ${flag}${dupWarn}
       <div class="f3"><div class="field"><label for="tdF-ten">${PFIELDS[0][1]}</label><input type="text" id="tdF-ten" value="${val('ten')}"></div>
       <div class="field"><label for="tdF-namSinh">Năm sinh *</label><input type="text" id="tdF-namSinh" inputmode="numeric" value="${val('namSinh')}"></div></div>
       <div class="field"><label for="tdF-diaChi">Địa chỉ</label><input type="text" id="tdF-diaChi" value="${val('diaChi')}"></div>
@@ -659,12 +662,12 @@ function rTiepDon(){
       <div id="tdList">${tdListHTML()}</div>
     </div></div>`;
   const q = $('#tdQ'), ac = $('#tdAc'); let idx = 0, res = [];
-  const draw = () => { ac.innerHTML = res.map((p,i) => `<div class="ac-it ${i===idx?'on':''}" data-i="${i}"><div><b>${esc(p.ten)}</b> <span class="m">${esc(patientLine(p))}</span></div><div class="m">${esc(p.ma)}${p.lanCuoi?' · '+viDate(p.lanCuoi):''}</div></div>`).join('') || (q.value.trim()?'<div class="ac-it"><span class="m">Không tìm thấy — điền thông tin để tạo bệnh nhân mới</span></div>':''); ac.classList.toggle('show', !!q.value.trim()); };
+  const tagDay = p => { const sd = tdSameDay(p.ma, S.tdEdit); return sd.length ? ` <span class="tag red">đã có số ${sd.map(v => pad(v.stt,3)).join(', ')}</span>` : ''; };
+  const draw = () => { ac.innerHTML = res.map((p,i) => `<div class="ac-it ${i===idx?'on':''}" data-i="${i}"><div><b>${esc(p.ten)}</b> <span class="m">${esc(patientLine(p))}</span>${tagDay(p)}</div><div class="m">${esc(p.ma)}${p.lanCuoi?' · '+viDate(p.lanCuoi):''}</div></div>`).join('') || (q.value.trim()?'<div class="ac-it"><span class="m">Không tìm thấy — điền thông tin để tạo bệnh nhân mới</span></div>':''); ac.classList.toggle('show', !!q.value.trim()); };
   q.oninput = () => { res = searchPatients(q.value); idx = 0; draw(); };
   q.onkeydown = e => { if (e.key==='ArrowDown'){ idx=Math.min(idx+1,res.length-1); draw(); e.preventDefault(); } else if (e.key==='ArrowUp'){ idx=Math.max(idx-1,0); draw(); e.preventDefault(); } else if (e.key==='Enter' && res[idx]){ tdPick(res[idx]); e.preventDefault(); } };
   q.onblur = () => setTimeout(()=> ac.classList.remove('show'), 150);
   ac.onmousedown = e => { const it = e.target.closest('[data-i]'); if (it) tdPick(res[+it.dataset.i]); };
-  const cl = $('#tdClear'); if (cl) cl.onclick = () => { tdSetPick(null); rTiepDon(); $('#tdF-ten').focus(); };
   const un = $('#tdUndo'); if (un) un.onclick = () => tdStartEdit(ev.id);
   const reset = () => { tdResetForm(); rTiepDon(); $('#tdF-stt').focus(); };
   const cc = $('#tdCancel'); if (cc) cc.onclick = reset; // Thôi (đang sửa)
@@ -681,6 +684,9 @@ function rTiepDon(){
   const cb = $('#tdChg'); if (cb) cb.onchange = () => { S.tdChg = cb.checked; S.tdChgM = true; };
   bindTdList();
 }
+// Các số khác của cùng hồ sơ trong ngày đang làm việc (trừ số đang sửa)
+function tdSameDay(ma, exceptId){ return ma ? S.visits.filter(v => v.maBN === ma && v.id !== exceptId).sort((a,b) => (a.stt||0)-(b.stt||0)) : []; }
+const tdSameText = vs => vs.map(v => `số ${pad(v.stt,3)} (${STATUS[v.trangThai] || v.trangThai || ''})`).join(', ');
 // Chọn bệnh nhân cho khung bên trái (null = bệnh nhân mới); bỏ chữ đang gõ và dấu tích cũ
 function tdSetPick(p){ S.pickPat = p ? Object.assign({}, p) : null; S.tdForm = null; S.tdChg = false; S.tdChgM = false; }
 function tdPick(p){ tdSetPick(p); rTiepDon(); (String(S.tdStt||'').trim() ? $('#tdGo') : $('#tdF-stt')).focus(); }
@@ -778,7 +784,8 @@ async function phatSo(){
   const btn = $('#tdGo'); btn.disabled = true; err('');
   try {
     let ma = S.pickPat && S.pickPat.ma;
-    if (ma && S.visits.some(v => v.maBN === ma) && !(await confirmBox('Bệnh nhân đã có số hôm nay', `${info.ten} đã được phát số trong ngày. Vẫn phát thêm số mới?`, 'Phát thêm'))) return;
+    const same = tdSameDay(ma);
+    if (same.length && !(await confirmBox('Bệnh nhân đã có số trong ngày', `${info.ten} đã được phát ${tdSameText(same)} trong ngày. Vẫn phát thêm số mới?`, 'Phát thêm'))) return;
     const isNew = !ma; if (isNew) ma = await nextMaBN();
     const old = S.patients.get(ma);
     if (isNew || !old || S.tdChg){ // bệnh nhân mới, hoặc có tích "Thông tin có thay đổi với lần trước": lưu vào hồ sơ, vẫn giữ mã cũ
