@@ -12,8 +12,7 @@
       ".github/**",
       ".git/**",
       "**/.git/**",
-      ".nojekyll",
-      "robots.txt"
+      ".nojekyll"
     ],
     "headers": [
       {
