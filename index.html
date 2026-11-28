@@ -1582,16 +1582,15 @@ function rTrongNgay(){
   const el = $('#v-trong-ngay'); const vs = S.visits;
   const billed = vs.filter(v => v.trangThai==='cho-soan' || v.trangThai==='xong');
   const total = billed.reduce((a,v)=>a+(+v.tongTien||0),0);
-  const fee = billed.reduce((a,v)=>a+(+v.phuThu||0)+(v.thuoc||[]).filter(l=>/^kham benh$/.test(norm(l.ten))).reduce((x,l)=>x+(+l.tien||0),0),0);
   const usage = drugUsage(billed);
   const cnt = s => vs.filter(v => v.trangThai===s).length;
-  const pvs = vs.map(v => prevVisits(v.maBN, v.ngay)); const nMoi = pvs.filter(p => !p.n).length, n7 = pvs.filter(taiKham7).length;
+  const nMoi = vs.filter(v => !prevVisits(v.maBN, v.ngay).n).length;
   el.innerHTML = `<div class="tiles">
     <div class="card tile"><div class="lab">Số bệnh nhân</div><div class="val num">${fmt(vs.length)}</div><div class="note">${esc(dayName(S.day))} ${viDate(S.day)}</div></div>
-    <div class="card tile"><div class="lab">Tổng tiền (đã kê đơn)</div><div class="val num">${fmt(total)} <small>₫</small></div><div class="note">${fmt(billed.length)} toa · TB ${billed.length?fmt(total/billed.length):0} ₫/toa</div></div>
-    <div class="card tile"><div class="lab">Tiền khám + cộng thêm / thuốc & dịch vụ</div><div class="val num" style="font-size:18px">${fmt(fee)} / ${fmt(total-fee)}</div><div class="note">₫</div></div>
+    <div class="card tile"><div class="lab">Tổng tiền</div><div class="val num">${fmt(total)} <small>₫</small></div></div>
     <div class="card tile"><div class="lab">Tiến độ</div><div class="val num" style="font-size:18px">${cnt('cho-kham')+cnt('dang-kham')} · ${cnt('cho-soan')} · ${cnt('xong')}</div><div class="note">chờ/đang khám · chờ soạn · đã xong</div></div>
-    <div class="card tile"><div class="lab">Bệnh nhân mới · tái khám</div><div class="val num" style="font-size:18px">${fmt(nMoi)} · ${fmt(vs.length-nMoi)}</div><div class="note">${fmt(n7)} tái khám trong 7 ngày</div></div>
+    <div class="card tile"><div class="lab">Bệnh nhân mới</div><div class="val num">${fmt(nMoi)}</div></div>
+    <div class="card tile"><div class="lab">Tái khám</div><div class="val num">${fmt(vs.length-nMoi)}</div></div>
   </div>
   <div class="cols c-day">
     <div class="card"><h2>Danh sách lượt khám <span class="sp"></span><button class="btn sm" id="tnEx" ${S.dl?'':'disabled'}>⬇ Xuất Excel</button></h2>
@@ -1601,8 +1600,7 @@ function rTrongNgay(){
     </div>
     <div class="card"><h2>Thuốc đã dùng trong ngày <span class="hint">tổng số lượng</span></h2>
       ${usage.length ? `<div class="scroll tall"><table><thead><tr><th>Tên thuốc</th><th class="r">SL</th><th class="r">Tiền</th></tr></thead><tbody>${usage.map(u => `<tr><td>${esc(u.ten)}</td><td class="r num"><b>${fmtQ(u.sl)}</b></td><td class="r num sm">${fmt(u.tien)}</td></tr>`).join('')}</tbody></table></div>` : '<div class="sm">Chưa có toa nào.</div>'}
-    </div></div>
-  <p class="sm" style="margin-top:12px">Dữ liệu được lưu ngay khi bác sĩ gửi toa — không cần bước “Lưu trữ thông tin cuối ngày” như trên Google Sheets. Đổi “Ngày làm việc” ở góc trên để xem lại các ngày trước.</p>`;
+    </div></div>`;
   $$('#v-trong-ngay tr[data-v]').forEach(tr => tr.onclick = () => showVisitModal(S.visits.find(v => v.id === tr.dataset.v)));
   $('#tnEx').onclick = () => exportDay(vs, usage);
 }
