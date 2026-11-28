@@ -139,6 +139,10 @@ tr.click:hover{background:var(--surface-2)}
 .td-top{display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap}
 .td-top .td-ma{flex:1;min-width:140px;max-width:220px}
 #tdF-ma{min-height:46px;font-size:17px;font-weight:600}
+/* Mã bệnh nhân chỉ để xem: tự hiện khi chọn hồ sơ, mã mới cấp lúc phát số */
+#tdF-ma[readonly]{background:var(--surface-2);cursor:default;caret-color:transparent;letter-spacing:.02em}
+#tdF-ma[readonly]:focus{outline:none;border-color:var(--border)}
+#tdF-ma[readonly]::placeholder{font-size:13.5px;font-weight:400;letter-spacing:0;color:var(--muted)}
 .td-chg{margin:2px 0 8px}
 .flag.bad{background:color-mix(in srgb,var(--danger) 12%,transparent);color:var(--danger);border:1px solid color-mix(in srgb,var(--danger) 40%,transparent);font-weight:600;font-size:13.5px}
 .dp{position:relative}
@@ -182,16 +186,26 @@ tr.click:hover{background:var(--surface-2)}
 @media (max-width:980px){.kh-side{position:static;max-height:none}.kh-q{max-height:none}.kh-dml{max-height:40vh}}
 /* khung thông tin bệnh nhân */
 .kh-hd{display:grid;grid-template-columns:1fr 1fr auto;gap:10px 14px;align-items:start}
-.kh-stt{display:flex;align-items:center;gap:10px;font-weight:700;font-size:18px}
-.kh-stt b{background:#d93025;color:#fff;font-size:30px;line-height:1.2;padding:2px 26px;border-radius:8px;min-width:130px;text-align:center}
-.kh-stt input{width:130px;font-size:26px;font-weight:800;text-align:center;color:#d93025;min-height:44px}
+.kh-stt{display:flex;align-items:center;gap:10px;font-weight:700;font-size:18px;flex-wrap:wrap}
+.kh-stt > b{background:#d93025;color:#fff;font-size:30px;line-height:1.2;padding:2px 26px;border-radius:8px;min-width:130px;text-align:center}
+.kh-stt > input{width:130px;font-size:26px;font-weight:800;text-align:center;color:#d93025;min-height:44px}
 .kh-ma > .flag{display:inline-block;font-size:15px;font-weight:600;padding:7px 18px}
+.kh-ma > .flag.chg{background:var(--info-bg);color:var(--info-ink)}
+/* ô chọn nhanh hồ sơ khi sửa thông tin ở Khám bệnh (Mã BN chỉ để xem) */
+.kh-pick{flex:1 1 220px;min-width:0;margin-left:6px;font-size:14px;font-weight:400}
+.kh-pick input{min-height:44px;font-size:15px;font-weight:400}
+.kh-pick .ac-list{right:auto;min-width:100%;width:max-content;max-width:min(520px,90vw)}
+/* Soạn thuốc: trạng thái của toa đang mở, cạnh STT */
+.so-st{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-left:6px}
+.so-st .chip{font-size:16px;font-weight:700;padding:6px 16px;gap:8px}
+.so-st .chip::before{width:10px;height:10px}
+.kh-btns{grid-row:span 2;display:flex;flex-direction:column;align-items:stretch;gap:6px}
 .kh-col{display:flex;flex-direction:column;gap:6px}
 .kh-col .flag{display:flex;gap:6px;align-items:center;font-size:14.5px;padding:6px 10px;min-height:36px}
 .kh-col .flag b{font-weight:600;white-space:nowrap}
 .kh-col .flag input{min-height:30px;padding:4px 8px}
 .kh-act{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px}
-@media (max-width:700px){.kh-hd{grid-template-columns:1fr}}
+@media (max-width:700px){.kh-hd{grid-template-columns:1fr}.kh-btns{grid-row:auto;flex-direction:row}}
 /* Soạn thuốc: khung thông tin bệnh nhân chỉ để xem */
 .so-hd{display:grid;grid-template-columns:1fr 1fr auto;gap:8px 14px;align-items:start;margin-bottom:10px}
 .so-tot{grid-row:span 2;text-align:right}
@@ -210,6 +224,10 @@ td.ly-on{background:color-mix(in srgb,var(--danger) 14%,transparent);color:var(-
 @media (max-width:700px){.so-hd{grid-template-columns:1fr}.so-tot{grid-row:auto;text-align:left}}
 .qh{font-size:12.5px;color:var(--text-2);font-weight:600;margin:10px 0 2px;display:flex;justify-content:space-between;align-items:center}
 .qh .qn{min-width:44px;padding:1px 10px;border:2px solid #d93025;border-radius:8px;color:#d93025;background:color-mix(in srgb,#d93025 8%,var(--surface));font-size:20px;font-weight:800;line-height:1.3;text-align:center}
+/* Soạn thuốc: tiêu đề nhóm Chờ soạn thuốc / Đã xong to, có màu theo trạng thái */
+.qhl{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:18px 0 8px;padding:7px 8px 7px 12px;border-radius:10px;border-left:5px solid currentColor;font-size:17px;font-weight:700;line-height:1.3}
+.qhl:first-child{margin-top:0}
+.qhl .qc{min-width:40px;padding:0 10px;border-radius:8px;background:var(--surface);border:1.5px solid currentColor;font-size:18px;font-weight:800;line-height:1.4;text-align:center}
 details > summary.qh{cursor:pointer;list-style:none}details > summary.qh::-webkit-details-marker{display:none}
 details > summary.qh > span:first-child::before{content:'▸';display:inline-block;width:14px;color:var(--muted)}details[open] > summary.qh > span:first-child::before{content:'▾'}
 
@@ -635,16 +653,25 @@ function softUpdate(){ // refresh only list parts while the user is typing
 
 /* ================= TIẾP ĐÓN ================= */
 function patientLine(p){ return [p.namSinh, p.diaChi, p.dienThoai].filter(Boolean).join(' · '); }
+// Tìm hồ sơ theo mã: gõ đủ "DN.01240" hoặc chỉ phần số "1240"
+function findByCode(raw){
+  const s = String(raw||'').toUpperCase().replace(/\s+/g, ''); if (!s) return [];
+  const all = [...S.patients.values()], ex = all.filter(p => String(p.ma).toUpperCase() === s); if (ex.length) return ex;
+  const m = s.match(/^([A-Z]*)\.?(\d+)$/); if (!m) return [];
+  return all.filter(p => { const x = String(p.ma).toUpperCase().match(/^([A-Z]*)\.?(\d+)$/); return x && +x[2] === +m[2] && (!m[1] || x[1] === m[1]); });
+}
 function searchPatients(q, limit=8){
   const n = norm(q); if (!n) return [];
   const toks = n.split(' ');
+  const code = findByCode(q), seen = new Set(code.map(p => p.ma)); // gõ đúng mã BN thì hồ sơ đó lên đầu
   const out = [];
   for (const p of S.patients.values()){
+    if (seen.has(p.ma)) continue;
     const hay = p._k || (p._k = norm([p.ten, p.namSinh, p.diaChi, p.dienThoai, phoneDigits(p.dienThoai), p.ma].join(' ')));
     if (toks.every(t => hay.includes(t))) { out.push(p); }
   }
   out.sort((a,b) => String(b.lanCuoi||'').localeCompare(String(a.lanCuoi||'')) || String(a.ten).localeCompare(String(b.ten),'vi'));
-  return out.slice(0, limit);
+  return code.concat(out).slice(0, limit);
 }
 const PFIELDS = [['ten','Họ tên *'],['namSinh','Năm sinh'],['diaChi','Địa chỉ'],['dienThoai','Điện thoại'],['luuY','Lưu ý'],['tienSu','Tiền sử'],['diUng','Dị ứng']];
 function rTiepDon(){
@@ -660,7 +687,7 @@ function rTiepDon(){
   const flag = ev
     ? (moveTo ? `<div class="flag" style="margin-bottom:10px">Chuyển số ${pad(ev.stt,3)} sang hồ sơ <b>${esc(p.ma)}</b> ${p.lanCuoi?`· khám gần nhất ${viDate(p.lanCuoi)}`:''} <button class="btn sm" id="tdUndo" style="margin-left:6px">Bỏ chọn</button></div>`
               : `<div class="flag" style="margin-bottom:10px">Đang sửa hồ sơ <b>${esc(ev.maBN||'')}</b></div>`)
-    : (p && p.ma ? `<div class="flag" style="margin-bottom:10px">Đang chọn: <b>${esc(p.ma)}</b> ${p.lanCuoi?`· khám gần nhất ${viDate(p.lanCuoi)}`:''}</div>` : `<div class="sm" style="margin:-4px 0 10px">Bệnh nhân mới: điền thông tin bên dưới.</div>`);
+    : (p && p.ma ? `<div class="flag" style="margin-bottom:10px">Đang chọn: <b>${esc(p.ma)}</b> ${p.lanCuoi?`· khám gần nhất ${viDate(p.lanCuoi)}`:''} <button class="btn sm" id="tdUnpick" style="margin-left:6px" title="Bỏ hồ sơ đang chọn để nhập bệnh nhân mới">Bỏ chọn</button></div>` : `<div class="sm" style="margin:-4px 0 10px">Bệnh nhân mới: điền thông tin bên dưới.</div>`);
   const same = p && p.ma ? tdSameDay(p.ma, ev && ev.id) : []; // cùng hồ sơ đã có số khác trong ngày
   const dupWarn = same.length ? `<div class="flag bad td-dup" role="alert" style="margin-bottom:10px">⚠ Bệnh nhân này đã được phát ${esc(tdSameText(same))} trong ngày.</div>` : '';
   el.innerHTML = `<div class="cols c-reception">
@@ -668,7 +695,7 @@ function rTiepDon(){
       <h2>${ev ? `Sửa thông tin số ${pad(ev.stt,3)}` : 'Phát số thứ tự'}</h2>
       <div class="td-top">
         <div class="field" style="width:120px"><label for="tdF-stt">Số thứ tự *</label><input type="text" id="tdF-stt" inputmode="numeric" autocomplete="off" value="${esc(S.tdStt||'')}" style="font-size:22px;font-weight:700;text-align:center;min-height:46px"></div>
-        <div class="field td-ma"><label for="tdF-ma">Mã bệnh nhân</label><input type="text" id="tdF-ma" autocomplete="off" spellcheck="false" value="${esc(p?.ma)}"></div>
+        <div class="field td-ma"><label for="tdF-ma">Mã bệnh nhân</label><input type="text" id="tdF-ma" readonly tabindex="-1" placeholder="Tự cấp khi phát số" title="Mã bệnh nhân tự hiện khi chọn hồ sơ cũ; bệnh nhân mới được cấp mã lúc phát số" value="${esc(p?.ma)}"></div>
       </div>
       <div class="field ac"><label for="tdQ">Bệnh nhân cũ</label>
         <input type="search" id="tdQ" autocomplete="off"><div class="ac-list" id="tdAc"></div></div>
@@ -697,6 +724,7 @@ function rTiepDon(){
   q.onblur = () => setTimeout(()=> ac.classList.remove('show'), 150);
   ac.onmousedown = e => { const it = e.target.closest('[data-i]'); if (it) tdPick(res[+it.dataset.i]); };
   const un = $('#tdUndo'); if (un) un.onclick = () => tdStartEdit(ev.id);
+  const up = $('#tdUnpick'); if (up) up.onclick = () => { tdSetPick(null); rTiepDon(); $('#tdQ').focus(); };
   const reset = () => { tdResetForm(); rTiepDon(); $('#tdF-stt').focus(); };
   const cc = $('#tdCancel'); if (cc) cc.onclick = reset; // Thôi (đang sửa)
   const nw = $('#tdNew'); if (nw) nw.onclick = reset;    // Làm mới: xóa hết để nhập bệnh nhân khác
@@ -705,9 +733,6 @@ function rTiepDon(){
   const st = $('#tdF-stt');
   st.oninput = () => { S.tdStt = st.value; };
   st.onkeydown = e => { if (e.key !== 'Enter') return; e.preventDefault(); if ($('#tdF-ten').value.trim()) $('#tdGo').click(); else $('#tdQ').focus(); };
-  const mi = $('#tdF-ma');
-  mi.onkeydown = e => { if (e.key === 'Enter'){ e.preventDefault(); tdPickByCode(); } };
-  mi.onchange = () => tdPickByCode();
   PFIELDS.forEach(([k]) => { const i = $('#tdF-'+k); if (i) i.oninput = () => { S.tdForm = tdReadForm(); tdAutoTick(); }; });
   const cb = $('#tdChg'); if (cb) cb.onchange = () => { S.tdChg = cb.checked; S.tdChgM = true; };
   bindTdList();
@@ -730,32 +755,6 @@ function tdAutoTick(){
   S.tdChg = PFIELDS.some(([k]) => !same(k));
   const cb = $('#tdChg'); if (cb) cb.checked = S.tdChg;
 }
-// Tìm hồ sơ theo mã: gõ đủ "DN.01240" hoặc chỉ phần số "1240"
-function tdFindCode(raw){
-  const s = String(raw||'').toUpperCase().replace(/\s+/g, ''); if (!s) return [];
-  const all = [...S.patients.values()], ex = all.filter(p => String(p.ma).toUpperCase() === s); if (ex.length) return ex;
-  const m = s.match(/^([A-Z]*)\.?(\d+)$/); if (!m) return [];
-  return all.filter(p => { const x = String(p.ma).toUpperCase().match(/^([A-Z]*)\.?(\d+)$/); return x && +x[2] === +m[2] && (!m[1] || x[1] === m[1]); });
-}
-function tdPickByCode(){
-  const el = $('#tdF-ma'), er = $('#tdErr'); if (!el) return;
-  const raw = el.value.trim(), cur = (S.pickPat && S.pickPat.ma) || '';
-  const ev = S.tdEdit ? S.visits.find(v => v.id === S.tdEdit) : null;
-  const msg = t => { er.textContent = t; er.dataset.ma = t ? '1' : ''; };
-  if (raw.toUpperCase() === cur.toUpperCase()){ el.value = cur; if (er.dataset.ma) msg(''); return; }
-  if (!raw){ // xóa mã: thành bệnh nhân mới; đang sửa thì quay về hồ sơ của số đang sửa
-    if (ev){ if (cur !== (ev.maBN||'')) tdStartEdit(ev.id); else el.value = cur; return; }
-    tdSetPick(null); rTiepDon(); $('#tdF-ten').focus(); return;
-  }
-  const hits = tdFindCode(raw);
-  if (hits.length !== 1){ msg(hits.length ? `Có ${hits.length} hồ sơ cùng số ${raw}, hãy gõ đủ mã.` : `Không có hồ sơ mã ${raw}.`); el.focus(); el.select(); return; }
-  msg('');
-  if (hits[0].ma === cur){ el.value = cur; return; }
-  if (ev && hits[0].ma === ev.maBN){ tdStartEdit(ev.id); return; }
-  tdPick(hits[0]);
-}
-// Mã gõ trong ô phải khớp hồ sơ đang chọn rồi mới phát số / cập nhật
-function tdCodeOk(){ const el = $('#tdF-ma'); if (!el || el.value.trim().toUpperCase() === String((S.pickPat && S.pickPat.ma) || '').toUpperCase()) return true; tdPickByCode(); return false; }
 // Bấm vào một số còn "Chờ khám": đưa thông tin sang khung bên trái để sửa
 function tdStartEdit(id){
   const v = S.visits.find(x => x.id === id); if (!v) return;
@@ -815,7 +814,6 @@ function bindTdList(){
   });
 }
 async function phatSo(){
-  if (!tdCodeOk()) return;
   const info = tdInfo(), err = t => { $('#tdErr').textContent = t; };
   const stt = parseInt(String($('#tdF-stt')?.value || '').replace(/\D/g,''), 10);
   if (!stt || stt < 1){ err('Vui lòng nhập số thứ tự.'); $('#tdF-stt').focus(); return; }
@@ -845,7 +843,6 @@ async function phatSo(){
 async function capNhatSo(){
   const v = S.visits.find(x => x.id === S.tdEdit);
   if (!v || v.trangThai !== 'cho-kham'){ toast(v ? `Số ${pad(v.stt,3)} đã chuyển sang ${STATUS[v.trangThai]}, không sửa được nữa.` : 'Số đang sửa đã bị hủy.'); tdResetForm(); rTiepDon(); return; }
-  if (!tdCodeOk()) return;
   const info = tdInfo(), err = t => { $('#tdErr').textContent = t; };
   const stt = parseInt(String($('#tdF-stt')?.value || '').replace(/\D/g,''), 10);
   if (!stt || stt < 1){ err('Vui lòng nhập số thứ tự.'); $('#tdF-stt').focus(); return; }
@@ -1035,7 +1032,7 @@ function khMainHTML(){
     <div class="actions"><button class="btn left danger" id="khCancel">${v.trangThai==='dang-kham'?'Trả về hàng chờ':'Đóng'}</button>${dxBox(Object.assign({}, v, {id: d.id, ngay: d.ngay}))}<button class="btn" id="khPrint" title="In toa thuốc đang kê (theo mẫu Toa thuốc)">🖨 In toa</button><button class="btn" id="khSave">Lưu tạm</button><button class="btn primary big" id="khSend">${v.gioGui || v.trangThai==='cho-soan' || v.trangThai==='xong' ? 'Gửi lại toa đã sửa' : 'Gửi soạn thuốc'}</button></div>
   </div>`;
 }
-// Khung thông tin bệnh nhân: xem, hoặc sửa ngay trong khung (kể cả STT, chọn lại hồ sơ theo mã)
+// Khung thông tin bệnh nhân: xem, hoặc sửa ngay trong khung (kể cả STT; chọn lại hồ sơ ở ô chọn nhanh, Mã BN chỉ để xem)
 const KH_LEFT = [['ten','Tên'],['namSinh','Năm sinh'],['diaChi','Địa chỉ'],['dienThoai','Số điện thoại']];
 const KH_RIGHT = [['luuY','Lưu ý'],['tienSu','Tiền sử'],['diUng','Dị ứng']];
 function khHeadHTML(){
@@ -1049,9 +1046,9 @@ function khHeadHTML(){
   const den = [hhmm(v.gioDen), viDate(v.ngay)].filter(Boolean).join(' ');
   const ma = d.maBN || v.maBN || '';
   return `<div class="kh-hd">
-    <div class="kh-stt"><span>STT</span>${e ? `<input type="text" id="khE-stt" data-kv="stt" inputmode="numeric" value="${esc(vals.stt != null ? vals.stt : pad(v.stt,3))}">` : `<b class="num">${pad(v.stt,3)}</b>`}</div>
-    <div class="kh-ma">${e ? `<div class="ac"><input type="search" id="khE-ma" value="${esc(pk ? pk.ma : ma)}" autocomplete="off" title="Tìm lại hồ sơ theo mã BN, tên, năm sinh hoặc SĐT"><div class="ac-list" id="khE-ac"></div></div>${pk ? `<div class="sm" style="margin-top:4px">Chuyển số ${pad(v.stt,3)} sang hồ sơ <b>${esc(pk.ma)}</b> · <a href="#" id="khE-undo">bỏ chọn</a></div>` : ''}` : `<span class="flag">${esc(ma)}</span>`}</div>
-    <div>${e ? '' : '<button class="btn sm" id="khEditP">Sửa hồ sơ</button>'}</div>
+    <div class="kh-stt"><span>STT</span>${e ? `<input type="text" id="khE-stt" data-kv="stt" inputmode="numeric" value="${esc(vals.stt != null ? vals.stt : pad(v.stt,3))}"><div class="ac kh-pick"><input type="search" id="khE-q" autocomplete="off" placeholder="Chọn nhanh: tên, SĐT, mã BN" aria-label="Chọn nhanh hồ sơ bệnh nhân" title="Tìm hồ sơ đúng theo tên, năm sinh, SĐT hoặc mã BN để chuyển số này sang"><div class="ac-list" id="khE-ac"></div></div>` : `<b class="num">${pad(v.stt,3)}</b>`}</div>
+    <div class="kh-ma">${e ? `<span class="flag${pk ? ' chg' : ''}" title="Mã bệnh nhân (chỉ để xem)">${esc(pk ? pk.ma : ma)}</span>${pk ? `<div class="sm" style="margin-top:4px">Chuyển số ${pad(v.stt,3)} sang hồ sơ <b>${esc(pk.ma)}</b> (đang là ${esc(ma)}) · <a href="#" id="khE-undo">bỏ chọn</a></div>` : ''}` : `<span class="flag">${esc(ma)}</span>`}</div>
+    <div class="kh-btns">${e ? '' : `<button class="btn sm" id="khEditP">Sửa hồ sơ</button>${v.trangThai === 'dang-kham' ? '<button class="btn sm danger" id="khBack" title="Đưa bệnh nhân này về danh sách Chờ khám">Trả về hàng chờ</button>' : ''}`}</div>
     <div class="kh-col">${KH_LEFT.map(F).join('')}</div>
     <div class="kh-col">${KH_RIGHT.map(F).join('')}<div class="flag"><b>Ngày giờ đến khám:</b><span>${esc(den)}</span></div></div>
   </div>
@@ -1061,11 +1058,11 @@ function khRenderHead(){ const h = $('#khHead'); if (!h || !S.draft) return; h.i
 function khEndEdit(){ S.khEdit = false; S.khPick = null; S.khVals = {}; }
 function bindKhHead(){
   const ed = $('#khEditP'); if (ed) ed.onclick = () => { S.khEdit = true; S.khPick = null; S.khVals = {}; khRenderHead(); const t = $('#khE-ten'); if (t){ t.focus(); t.select(); } };
+  const bk = $('#khBack'); if (bk) bk.onclick = cancelExam;
   if (!S.khEdit) return;
   $$('#khHead [data-kv]').forEach(i => i.oninput = () => { S.khVals[i.dataset.kv] = i.value; });
   $('#khE-upd').onchange = e => { S.khVals.upd = e.target.checked; };
-  const q = $('#khE-ma'); q.onfocus = () => q.select();
-  bindPatientPicker(q, $('#khE-ac'), p => { const stt = S.khVals.stt; S.khPick = p.ma === S.draft.maBN ? null : Object.assign({}, p); S.khVals = stt != null ? {stt} : {}; khRenderHead(); $('#khE-save').focus(); }, []);
+  bindPatientPicker($('#khE-q'), $('#khE-ac'), p => { const stt = S.khVals.stt; S.khPick = p.ma === S.draft.maBN ? null : Object.assign({}, p); S.khVals = stt != null ? {stt} : {}; khRenderHead(); $('#khE-save').focus(); }, []);
   const un = $('#khE-undo'); if (un) un.onclick = e => { e.preventDefault(); const stt = S.khVals.stt; S.khPick = null; S.khVals = stt != null ? {stt} : {}; khRenderHead(); };
   $('#khE-skip').onclick = () => { khEndEdit(); khRenderHead(); };
   $('#khE-save').onclick = khSaveHead;
@@ -1346,7 +1343,7 @@ function rSoan(){
     main = `<div class="card">
       ${+v.suaLan > 1 ? `<div class="banner warn" style="margin:0 0 12px">Bác sĩ đã sửa toa này (lần ${+v.suaLan}${v.gioSua?' lúc '+hhmm(v.gioSua):''}). Kiểm tra lại từng dòng trước khi soạn${v.tongTienTruoc != null && +v.tongTienTruoc !== +v.tongTien ? `; tổng tiền trước khi sửa: <b>${money(v.tongTienTruoc)}</b>` : ''}.</div>` : ''}
       <div class="so-hd">
-        <div class="kh-stt"><span>STT</span><b class="num">${pad(v.stt,3)}</b></div>
+        <div class="kh-stt"><span>STT</span><b class="num">${pad(v.stt,3)}</b><span class="so-st">${chip(v.trangThai)}</span></div>
         <div class="kh-ma"><span class="flag">${esc(v.maBN||'')}</span></div>
         <div class="so-tot"><div class="sm">Tổng tiền${big ? ' · từ 1 triệu, kiểm tra lại' : ''}</div><div class="big num ${big?'big-bill':''}">${money(v.tongTien)}</div></div>
         <div class="kh-col">${KH_LEFT.map(F).join('')}</div>
@@ -1362,8 +1359,8 @@ function rSoan(){
         ${v.trangThai==='xong' ? `<button class="btn" id="soUndo">Đánh dấu chưa xong</button>` : `<button class="btn primary big" id="soDone" title="Đã soạn thuốc xong và thu tiền">Đã xong</button>`}
       </div></div>`;
   }
-  el.innerHTML = `<div class="cols c-disp"><div class="card"><div class="qh" style="margin-top:0"><span>Chờ soạn thuốc</span><span>${wait.length}</span></div><div class="q">${wait.map(it).join('') || '<div class="sm">Trống.</div>'}</div>
-    <div class="qh"><span>Đã xong</span><span>${done.length}</span></div><div class="q">${done.slice().reverse().map(it).join('') || '<div class="sm">Chưa có.</div>'}</div></div><div>${main}</div></div>`;
+  el.innerHTML = `<div class="cols c-disp"><div class="card"><div class="qhl st-cho-soan"><span>Chờ soạn thuốc</span><span class="qc num">${wait.length}</span></div><div class="q">${wait.map(it).join('') || '<div class="sm">Trống.</div>'}</div>
+    <div class="qhl st-xong"><span>Đã xong</span><span class="qc num">${done.length}</span></div><div class="q">${done.slice().reverse().map(it).join('') || '<div class="sm">Chưa có.</div>'}</div></div><div>${main}</div></div>`;
   $$('#v-soan-thuoc [data-v]').forEach(q => q.onclick = () => { S.selSoan = q.dataset.v; rSoan(); });
   if (!v) return;
   const dn = $('#soDone'); if (dn) dn.onclick = async () => { try { await patchVisit(v, {trangThai:'xong', gioXong:new Date().toISOString()}); toast(`Xong: ${pad(v.stt,3)} ${v.ten}`); S.selSoan = null; } catch(e){ toast(errMsg(e)); } };
