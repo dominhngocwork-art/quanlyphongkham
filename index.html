@@ -542,6 +542,18 @@ async function nextMaBN(){
     return 'DN.' + pad(next, 5);
   });
 }
+// Hồ sơ vừa tạo bị xóa (hủy số, chuyển nhầm): nếu đó là mã cấp sau cùng thì lùi bộ đếm, bệnh nhân mới kế tiếp dùng lại mã này
+async function releaseMaBN(ma){
+  const m = String(ma||'').match(/^DN\.(\d+)$/); if (!m) return false;
+  const n = +m[1];
+  try {
+    return await withLease('meta/dem', async ref => {
+      const s = await ref.get(); const last = s.exists ? (+s.data().lastBN||0) : 0;
+      if (last !== n || maxPatientNo() >= n) return false;
+      await ref.set({lastBN: n - 1}); return true;
+    });
+  } catch(e){ console.warn(e); return false; }
+}
 async function nextSTT(day){
   return withLease(`ngay/${day}`, async ref => {
     const s = await ref.get(); let last = s.exists ? (+s.data().lastSTT||0) : 0;
@@ -766,7 +778,17 @@ function tdListHTML(){
   </tbody></table></div>`;
 }
 function bindTdList(){
-  $$('#tdList [data-del]').forEach(b => b.onclick = async () => { const v = S.visits.find(x => x.id === b.dataset.del); if (!v) return; if (!(await confirmBox('Hủy số thứ tự?', `Số ${pad(v.stt,3)} - ${v.ten} sẽ bị xóa khỏi danh sách hôm nay.`, 'Hủy số'))) return; try { await withRetry(()=> S.db.collection(visitPath(v.ngay)).doc(v.id).delete()); if (S.tdEdit === v.id){ tdResetForm(); rTiepDon(); } toast('Đã hủy số.'); } catch(e){ toast(errMsg(e)); } });
+  $$('#tdList [data-del]').forEach(b => b.onclick = async () => {
+    const v = S.visits.find(x => x.id === b.dataset.del); if (!v) return;
+    const o = v.maBN && S.patients.get(v.maBN), drop = !!(o && willDropPatient(o, v));
+    if (!(await confirmBox('Hủy số thứ tự?', `Số ${pad(v.stt,3)} - ${v.ten} sẽ bị xóa khỏi danh sách hôm nay.` + (drop ? ` Bệnh nhân khám lần đầu nên hồ sơ ${o.ma} vừa tạo cũng bị xóa.` : ''), 'Hủy số'))) return;
+    try {
+      await withRetry(()=> S.db.collection(visitPath(v.ngay)).doc(v.id).delete());
+      const gone = drop ? await dropNewPatient(v) : false;
+      if (S.tdEdit === v.id){ tdResetForm(); rTiepDon(); }
+      toast(gone ? `Đã hủy số và xóa hồ sơ ${v.maBN}.` : 'Đã hủy số.');
+    } catch(e){ toast(errMsg(e)); }
+  });
   $$('#tdList [data-edit]').forEach(b => b.onclick = () => tdStartEdit(b.dataset.edit));
   $$('#tdList tr[data-v]').forEach(r => r.onclick = e => { if (!e.target.closest('button')) tdStartEdit(r.dataset.v); });
   $$('#tdList [data-stt]').forEach(r => r.onclick = () => {
@@ -793,7 +815,7 @@ async function phatSo(){
     const isNew = !ma; if (isNew) ma = await nextMaBN();
     const old = S.patients.get(ma);
     if (isNew || !old || S.tdChg){ // bệnh nhân mới, hoặc có tích "Thông tin có thay đổi với lần trước": lưu vào hồ sơ, vẫn giữ mã cũ
-      const p = Object.assign({}, old || {}, info, {ma}); delete p._k; if (!p.taoLuc) p.taoLuc = new Date().toISOString();
+      const p = Object.assign({}, old || {}, info, {ma}); delete p._k; if (!old) p.taoLuc = new Date().toISOString();
       await savePatient(p);
     }
     try { const mx = Math.max(stt, ...S.visits.map(v => +v.stt||0)); await withRetry(()=> S.db.doc(`ngay/${S.day}`).set({ngay: S.day, lastSTT: mx})); } catch(e){ console.warn(e); }
@@ -868,7 +890,15 @@ function bindPatientPicker(q, ac, onPick, exclude){
 const PINFO = p => ({ten:p.ten||'', namSinh:p.namSinh||'', diaChi:p.diaChi||'', dienThoai:p.dienThoai||'', luuY:p.luuY||'', tienSu:p.tienSu||'', diUng:p.diUng||''});
 const patRef = ma => S.db.collection(`bn/${shardOf(ma)}/ds`).doc(ma);
 // Hồ sơ tạo nhầm trong ngày (chưa có lần khám nào khác) thì xóa luôn khi chuyển lượt khám sang hồ sơ cũ
-function willDropPatient(o, v){ const ref = `${v.ngay}/${v.id}`; const lk = (Array.isArray(o.lk)?o.lk:[]).filter(r => r !== ref); return !lk.length && !S.visits.some(x => x.id !== v.id && x.maBN === o.ma) && isoDay(o.taoLuc) === v.ngay; }
+function willDropPatient(o, v){ const ref = `${v.ngay}/${v.id}`; const lk = (Array.isArray(o.lk)?o.lk:[]).filter(r => r !== ref); const made = isoDay(o.taoLuc); return !lk.length && !S.visits.some(x => x.id !== v.id && x.maBN === o.ma) && !!made && (made === v.ngay || made === isoDay(v.gioDen)); }
+// Xóa hồ sơ tạo trong ngày của lượt khám `v` (khi hủy số) nếu vẫn chưa có lần khám nào khác; trả lại mã BN
+async function dropNewPatient(v){
+  const o = v.maBN && S.patients.get(v.maBN); if (!o || !willDropPatient(o, v)) return false;
+  await withRetry(()=> patRef(v.maBN).delete()); S.patients.delete(v.maBN);
+  if (S.pickPat && S.pickPat.ma === v.maBN) S.pickPat = null;
+  await releaseMaBN(v.maBN); S._dupFor = null;
+  return true;
+}
 function relinkText(v, t){
   const o = v.maBN && S.patients.get(v.maBN);
   return `Lượt khám này sẽ gắn vào hồ sơ ${t.ma} – ${t.ten}${t.namSinh?' ('+t.namSinh+')':''}, dùng tiền sử, dị ứng và các lần khám cũ của hồ sơ đó. ` + (o ? (willDropPatient(o, v) ? `Hồ sơ ${o.ma} tạo nhầm hôm nay sẽ bị xóa vì chưa có lần khám nào khác.` : `Hồ sơ ${o.ma} vẫn được giữ nguyên.`) : '');
@@ -891,7 +921,7 @@ async function relinkVisit(v, toMa){
   const o = fromMa && S.patients.get(fromMa); let removed = false;
   if (o){
     const lk = (Array.isArray(o.lk) ? o.lk : []).filter(r => r !== ref);
-    if (willDropPatient(o, v)){ await withRetry(()=> patRef(fromMa).delete()); S.patients.delete(fromMa); removed = true; }
+    if (willDropPatient(o, v)){ await withRetry(()=> patRef(fromMa).delete()); S.patients.delete(fromMa); removed = true; await releaseMaBN(fromMa); }
     else if (lk.length !== (o.lk||[]).length){ await withRetry(()=> patRef(fromMa).update({lk, lanCuoi: lk.length ? lk[lk.length-1].slice(0,10) : ''})); o.lk = lk; }
   }
   if (S.pickPat && S.pickPat.ma === fromMa && removed) S.pickPat = null;
