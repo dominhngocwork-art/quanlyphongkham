@@ -315,6 +315,7 @@ details > summary.qh > span:first-child::before{content:'▸';display:inline-blo
 .check{display:flex;align-items:center;gap:8px;font-size:14px}
 .check input{width:18px;height:18px}
 .rx-dx{white-space:nowrap;margin-right:4px}
+.tem-wh{display:flex;align-items:center;gap:8px;max-width:280px}.tem-wh input{flex:1;min-width:0}
 .bars .b{display:grid;grid-template-columns:minmax(120px,190px) 1fr auto;gap:10px;align-items:center;font-size:13.5px;padding:3px 0}
 .bars .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--text-2)}
 .bars .tr{height:9px;background:var(--surface-2);border-radius:5px;overflow:hidden}
@@ -506,7 +507,7 @@ function LocalDB(){
 }
 
 /* ================= state ================= */
-const DEFAULT_SETTINGS = { tenPK:'Phòng khám', diaChi:'', dienThoai:'', phiKham:50000, phuThu:50000, phuThuMacDinh:false, bacSi:[], loiDan:'Uống thuốc đúng hướng dẫn. Tái khám khi hết thuốc hoặc khi có bất thường.', lichKham:'', lienHe:'', inGia:false, khoGiay:'A5' };
+const DEFAULT_SETTINGS = { tenPK:'Phòng khám', diaChi:'', dienThoai:'', phiKham:50000, phuThu:50000, phuThuMacDinh:false, bacSi:[], loiDan:'Uống thuốc đúng hướng dẫn. Tái khám khi hết thuốc hoặc khi có bất thường.', lichKham:'', lienHe:'', inGia:false, khoGiay:'A5', temRong:40, temCao:30 };
 const BIG_BILL = 1000000; // toa từ 1 triệu được tô nổi bật ở quầy thuốc (như định dạng có điều kiện của Dashboard cũ)
 const S = {
   db:null, dl:null, mode:'loading',
@@ -1076,7 +1077,7 @@ function khMainHTML(){
     <div class="total" style="padding-top:4px"><label class="check" style="margin-right:8px"><input type="checkbox" id="mpOn" ${d.mienPhi?'checked':''}> Miễn phí</label><span class="muted">Tổng tiền</span><b class="num" id="rxTotal">${money(total)}</b></div>
     <div class="sm muted" id="rxFree" style="text-align:right;min-height:1.2em">${d.mienPhi ? esc(freeNote(d)) : ''}</div>
     <div class="sm bad" id="khErr" style="text-align:right"></div>
-    <div class="actions"><button class="btn left danger" id="khCancel">${v.trangThai==='dang-kham'?'Trả về hàng chờ':'Đóng'}</button>${dxBox(Object.assign({}, v, {id: d.id, ngay: d.ngay}))}<button class="btn" id="khPrint" title="In toa thuốc đang kê (theo mẫu Toa thuốc)">🖨 In toa</button><button class="btn" id="khSave">Lưu tạm</button><button class="btn primary big" id="khSend">${v.gioGui || v.trangThai==='cho-soan' || v.trangThai==='xong' ? 'Gửi lại toa đã sửa' : 'Gửi soạn thuốc'}</button></div>
+    <div class="actions"><button class="btn left danger" id="khCancel">${v.trangThai==='dang-kham'?'Trả về hàng chờ':'Đóng'}</button>${dxBox(Object.assign({}, v, {id: d.id, ngay: d.ngay}))}<button class="btn" id="khPrint" title="In toa thuốc đang kê (theo mẫu Toa thuốc)">🖨 In toa</button><button class="btn" id="khTem" title="${TEM_TIP}">🏷 In tem</button><button class="btn" id="khSave">Lưu tạm</button><button class="btn primary big" id="khSend">${v.gioGui || v.trangThai==='cho-soan' || v.trangThai==='xong' ? 'Gửi lại toa đã sửa' : 'Gửi soạn thuốc'}</button></div>
   </div>`;
 }
 // Khung thông tin bệnh nhân: xem, hoặc sửa ngay trong khung (kể cả STT; chọn lại hồ sơ ở ô chọn nhanh, Mã BN chỉ để xem)
@@ -1233,8 +1234,11 @@ function bindKhMain(){
   function pickFree(name){ d.thuoc.push({ten:name, sl:1, donGia:0, tien:0, tienSua:false, cachDung:'', buoi:'', moiLan:'', soNgay:'', luuY:''}); redrawRx(); add.value=''; ac.classList.remove('show'); }
   bindRx();
   $('#khCancel').onclick = cancelExam;
-  $('#khPrint').onclick = () => { const v = S.visits.find(x => x.id === d.id) || {}; const thuoc = d.thuoc.filter(l => String(l.ten).trim()); const p = S.patients.get(d.maBN) || v;
-    printRx(Object.assign({}, v, PINFO(v.ten ? v : p), {id: d.id, ngay: d.ngay, maBN: d.maBN, chanDoan: d.chanDoan, ghiChu: d.ghiChu, thuoc, phuThu: +d.phuThu||0, phuThuLyDo: d.phuThu ? d.ptLyDo||'' : '', giamTien: +d.giamTien||0, giamTienLyDo: d.giamTien ? d.gtLyDo||'' : '', mienPhi: !!d.mienPhi, tongTien: rxTotalOf({thuoc, phuThu: d.phuThu, giamTien: d.giamTien, mienPhi: d.mienPhi}), bacSi: S.bacSi || v.bacSi || ''})); };
+  // Toa đang kê (chưa cần lưu) để in toa hoặc in tem
+  const khRx = () => { const v = S.visits.find(x => x.id === d.id) || {}; const thuoc = d.thuoc.filter(l => String(l.ten).trim()); const p = S.patients.get(d.maBN) || v;
+    return Object.assign({}, v, PINFO(v.ten ? v : p), {id: d.id, ngay: d.ngay, maBN: d.maBN, chanDoan: d.chanDoan, ghiChu: d.ghiChu, thuoc, phuThu: +d.phuThu||0, phuThuLyDo: d.phuThu ? d.ptLyDo||'' : '', giamTien: +d.giamTien||0, giamTienLyDo: d.giamTien ? d.gtLyDo||'' : '', mienPhi: !!d.mienPhi, tongTien: rxTotalOf({thuoc, phuThu: d.phuThu, giamTien: d.giamTien, mienPhi: d.mienPhi}), bacSi: S.bacSi || v.bacSi || ''}); };
+  $('#khPrint').onclick = () => printRx(khRx());
+  $('#khTem').onclick = () => printTem(khRx());
   $('#khSave').onclick = () => saveExam(false);
   $('#khSend').onclick = () => saveExam(true);
 }
@@ -1439,7 +1443,7 @@ function rSoan(){
       </tbody>${extraRows(v).length ? `<tfoot>${extraRowsHTML(v)}</tfoot>` : ''}</table></div>
       <div class="actions" style="margin-top:14px">
         <button class="btn left" id="soBack">Trả về bác sĩ</button>
-        ${dxBox(v)}<button class="btn" id="soPrint" title="In toa thuốc theo mẫu (mở hộp thoại in)">🖨 In toa</button>${S.dl?'<button class="btn sm" id="soDl" title="Tải file đơn thuốc nếu máy không in thẳng được">⬇ Tải file</button>':''}
+        ${dxBox(v)}<button class="btn" id="soPrint" title="In toa thuốc theo mẫu (mở hộp thoại in)">🖨 In toa</button>${S.dl?'<button class="btn sm" id="soDl" title="Tải file đơn thuốc nếu máy không in thẳng được">⬇ Tải file</button>':''}<button class="btn" id="soTem" title="${TEM_TIP}">🏷 In tem</button>
         ${v.trangThai==='xong' ? `<button class="btn" id="soUndo">Đánh dấu chưa xong</button>` : `<button class="btn primary big" id="soDone" title="Đã soạn thuốc xong và thu tiền">Đã xong</button>`}
       </div></div>`;
   }
@@ -1451,6 +1455,7 @@ function rSoan(){
   const un = $('#soUndo'); if (un) un.onclick = async () => { try { await patchVisit(v, {trangThai:'cho-soan'}); } catch(e){ toast(errMsg(e)); } };
   $('#soBack').onclick = async () => { if (!(await confirmBox('Trả toa về bác sĩ?', 'Toa sẽ chuyển về trạng thái "Đang khám" để bác sĩ sửa lại.', 'Trả về'))) return; try { await patchVisit(v, {trangThai:'dang-kham'}); S.selSoan = null; } catch(e){ toast(errMsg(e)); } };
   $('#soPrint').onclick = () => printRx(v);
+  $('#soTem').onclick = () => printTem(v);
   const dl = $('#soDl'); if (dl) dl.onclick = () => downloadRx(v);
 }
 /* ---- In toa thuốc theo mẫu "Toa thuốc.docx" của phòng khám (không in giá, trừ khi bật trong Cài đặt) ---- */
@@ -1605,6 +1610,40 @@ async function downloadRx(v){
   try { await S.dl.save({filename:`Toa-thuoc-${pad(v.stt,3)}-${norm(v.ten).replace(/\s+/g,'-')}-${v.ngay}.html`, data:rxDocHTML(withDx(v), true)}); toast('Đã tải toa thuốc. Mở file để in.'); }
   catch(e){ if (!(e && e.code==='declined')) toast('Không tải được file (' + (e && e.code || 'lỗi') + ').'); }
 }
+/* ---- Tem dán túi thuốc: tên, tuổi, giá tiền. In ra máy in tem nhiệt (VD CLabel CT221B) qua driver máy in như in toa ---- */
+const TEM_W = 40, TEM_H = 30, TEM_FONT = 'Arial, Helvetica, sans-serif';
+const temNum = x => parseFloat(String(x ?? '').replace(',', '.'));
+// Khổ tem (mm) đặt trong Cài đặt; chưa đặt hoặc sai thì dùng 40 × 30
+const temSize = st => { const w = temNum(st.temRong), h = temNum(st.temCao); return { w: w >= 20 && w <= 80 ? w : TEM_W, h: h >= 10 && h <= 100 ? h : TEM_H }; };
+let temCtx = null;
+// Bề rộng (mm) của dòng chữ ở cỡ chữ 1 mm, đo bằng canvas với đúng phông của tem
+const temRatio = (t, bold) => { temCtx = temCtx || document.createElement('canvas').getContext('2d'); temCtx.font = `${bold ? 'bold ' : ''}100px ${TEM_FONT}`; return temCtx.measureText(t).width / 100; };
+function temHTML(v){
+  const {w, h} = temSize(S.settings), px = Math.min(2, w * .05), py = Math.min(1.5, h * .06), room = (w - 2 * px) * .96, k = Math.min(h / 30, 1.5);
+  // Cỡ chữ (mm) lớn nhất mà dòng chữ vẫn vừa bề ngang tem
+  const fit = (t, max, bold) => t ? Math.min(max, room / temRatio(t, bold)) : max;
+  // Tên viết hoa chữ đầu mỗi tiếng (Nguyễn Văn A): máy in tem 203 dpi in dấu trên chữ thường rõ hơn chữ in hoa
+  const ten = String(v.ten || '').trim().replace(/\s+/g, ' ').toLocaleLowerCase('vi').replace(/(^|\s)(\S)/g, (m, a, b) => a + b.toLocaleUpperCase('vi')), age = tuoi(v.namSinh);
+  const tuoiTxt = age === '' ? '' : age ? age + ' tuổi' : 'Dưới 1 tuổi', gia = v.mienPhi ? 'Miễn phí' : fmt(v.tongTien) + ' đ';
+  // Tên dài: chia 2 dòng ở chỗ ngắt cân nhất nếu nhờ vậy chữ to hơn hẳn
+  let lines = [ten], fTen = fit(ten, 4.6 * k, true); const wd = ten.split(' ');
+  if (wd.length > 1 && fTen < 3.6 * k){ let best = 0, two = null;
+    for (let i = 1; i < wd.length; i++){ const a = wd.slice(0, i).join(' '), b = wd.slice(i).join(' '), f = Math.min(fit(a, 4.2 * k, true), fit(b, 4.2 * k, true)); if (f > best){ best = f; two = [a, b]; } }
+    if (best > fTen * 1.2){ lines = two; fTen = best; } }
+  const fTuoi = fit(tuoiTxt, 3.6 * k, false), fGia = fit(gia, 6.2 * k, true), LH = 1.22, gap = .8 * k;
+  // Không đủ chiều cao thì thu nhỏ đều mọi dòng
+  const need = (lines.length * fTen + (tuoiTxt ? fTuoi : 0) + fGia) * LH + gap * (tuoiTxt ? 2 : 1), z = Math.min(1, (h - 2 * py - .4) / need);
+  const mm = x => (x * z).toFixed(2) + 'mm';
+  return `<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8"><title>Tem ${esc(v.ten)}</title><style>
+@page{size:${w}mm ${h}mm;margin:0}
+*{box-sizing:border-box}html,body{margin:0;padding:0}
+body{font-family:${TEM_FONT};color:#000}
+.tem{width:${w}mm;height:${(h - .4).toFixed(2)}mm;padding:${py.toFixed(2)}mm ${px.toFixed(2)}mm;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:${mm(gap)};overflow:hidden;text-align:center}
+.tem div{max-width:100%;white-space:nowrap;overflow:hidden;line-height:${LH}}.ten,.gia{font-weight:bold}
+</style></head><body><div class="tem"><div class="ten" style="font-size:${mm(fTen)}">${lines.map(esc).join('<br>')}</div>${tuoiTxt ? `<div class="tuoi" style="font-size:${mm(fTuoi)}">${tuoiTxt}</div>` : ''}<div class="gia" style="font-size:${mm(fGia)}">${esc(gia)}</div></div></body></html>`;
+}
+function printTem(v){ printHTML(temHTML(v)); }
+const TEM_TIP = 'In tem dán túi thuốc: tên, tuổi, giá tiền (khổ tem đặt trong Cài đặt)';
 // Tờ thông báo lịch khám (như các ô "LỊCH KHÁM BỆNH TUẦN TIẾP THEO" trong Google Sheets cũ)
 function noticeHTML(){
   const st = S.settings;
@@ -1655,7 +1694,7 @@ function visitDetailHTML(v){
     <div class="scroll"><table class="rx-view" style="margin-top:6px"><thead><tr><th>Tên</th><th class="r">SL</th><th class="r">Tiền</th><th>Cách dùng</th><th>Buổi</th><th>Mỗi lần</th><th>Ngày</th><th>Lưu ý</th></tr></thead><tbody>
     ${(v.thuoc||[]).map(l => `<tr>${tenTd(l.ten)}<td class="r num nw">${fmtQ(l.sl)}</td><td class="r num nw">${fmt(l.tien)}</td><td>${esc(l.cachDung)}</td><td class="c-buoi">${buoiTd(l.buoi)}</td><td class="nw">${esc(l.moiLan)}</td><td class="nw">${esc(l.soNgay)}</td>${lyTd(l.luuY)}</tr>`).join('')}${extraRowsHTML(v)}</tbody></table></div>`;
 }
-function showVisitModal(v){ if (!v) return; const m = openModal(`<h3>${pad(v.stt,3)} — ${esc(v.ten)} <span class="sm">${esc(v.maBN||'')}</span></h3>${visitDetailHTML(v)}<div class="actions">${dxBox(v)}<button class="btn" data-a="p">🖨 In toa</button><button class="btn" data-a="c">Đóng</button></div>`, true); m.querySelector('[data-a=c]').onclick = closeModal; m.querySelector('[data-a=p]').onclick = () => printRx(v); }
+function showVisitModal(v){ if (!v) return; const m = openModal(`<h3>${pad(v.stt,3)} — ${esc(v.ten)} <span class="sm">${esc(v.maBN||'')}</span></h3>${visitDetailHTML(v)}<div class="actions">${dxBox(v)}<button class="btn" data-a="p">🖨 In toa</button><button class="btn" data-a="t" title="${TEM_TIP}">🏷 In tem</button><button class="btn" data-a="c">Đóng</button></div>`, true); m.querySelector('[data-a=c]').onclick = closeModal; m.querySelector('[data-a=p]').onclick = () => printRx(v); m.querySelector('[data-a=t]').onclick = () => printTem(v); }
 function needX(){ if (!window.XLSX){ toast('Thư viện Excel đang tải, thử lại sau giây lát.'); return false; } return true; }
 function numFmt(ws, cols){ const rg = XLSX.utils.decode_range(ws['!ref']); for (let r=rg.s.r; r<=rg.e.r; r++) for (const c of cols){ const cell = ws[XLSX.utils.encode_cell({r,c})]; if (cell && cell.t==='n') cell.z = '#,##0.##'; } }
 async function saveWb(name, wb){ const buf = XLSX.write(wb, {bookType:'xlsx', type:'array'}); try { await S.dl.save({filename:name, data:buf}); toast('Đã tải file.'); } catch(e){ if (!(e && e.code==='declined')) toast('Không tải được file (' + (e && e.code || 'lỗi') + ').'); } }
@@ -1948,7 +1987,7 @@ function sampleRx(){
   return { ngay: todayStr(), stt: 1, maBN: 'DN.00000', ten: 'Nguyễn Văn Mẫu', namSinh: '1960', diaChi: 'Ấp 1, xã Định Quán', chanDoan: 'Thoái hóa khớp gối 2 bên', bacSi: (S.settings.bacSi||[])[0] || S.bacSi || '', thuoc, phuThu: 0, tongTien: thuoc.reduce((a,l)=>a+l.tien,0) };
 }
 function rCaiDat(){
-  const el = $('#v-cai-dat'); const st = S.settings; const I = S.imp;
+  const el = $('#v-cai-dat'); const st = S.settings; const I = S.imp; const tz = temSize(st);
   el.innerHTML = `<div class="cols" style="grid-template-columns:repeat(auto-fit,minmax(360px,1fr))">
   <div class="card"><h2>Thông tin phòng khám <span class="hint">in trên đơn thuốc</span></h2>
     <div class="field"><label>Tên phòng khám</label><input type="text" id="cTen" value="${esc(st.tenPK)}"></div>
@@ -1967,7 +2006,9 @@ function rCaiDat(){
     <div class="f2"><div class="field"><label for="cKG">Khổ giấy in toa</label><select id="cKG"><option value="A5" ${st.khoGiay!=='A4'?'selected':''}>A5 (nửa tờ A4)</option><option value="A4" ${st.khoGiay==='A4'?'selected':''}>A4</option></select></div>
     <label class="check" style="margin-top:18px"><input type="checkbox" id="cInGia" ${st.inGia?'checked':''}> In kèm giá tiền trên toa</label></div>
     <p class="sm" style="margin-top:0">Toa in giống mẫu “Toa thuốc” cũ: họ tên, năm sinh, chẩn đoán, từng thuốc kèm số lượng và cách uống (Sáng 1 viên – Chiều 1 viên), dặn dò, ngày khám. Mặc định không in giá và không in dòng “Khám bệnh”.</p>
-    <div class="actions"><button class="btn" id="cRxTest">🖨 In thử toa mẫu</button><button class="btn" id="cNotice">🖨 In thông báo lịch khám</button><button class="btn primary" id="cSave2">Lưu</button></div></div>
+    <div class="field"><label for="cTemW">Khổ tem dán túi thuốc (rộng × cao)</label><div class="tem-wh"><input type="number" id="cTemW" min="20" max="80" step="any" value="${tz.w}" aria-label="Rộng tem (mm)"><span>×</span><input type="number" id="cTemH" min="10" max="100" step="any" value="${tz.h}" aria-label="Cao tem (mm)"><span>mm</span></div></div>
+    <p class="sm" style="margin-top:0">Nút “🏷 In tem” cạnh nút In toa in tên, tuổi và giá tiền ra máy in tem (VD: CLabel CT221B). Cài driver máy in tem trên máy tính và đặt khổ giấy trong driver đúng bằng khổ tem; khi in, chọn máy in tem trong hộp thoại in.</p>
+    <div class="actions"><button class="btn" id="cRxTest">🖨 In thử toa mẫu</button><button class="btn" id="cTemTest">🏷 In thử tem</button><button class="btn" id="cNotice">🖨 In thông báo lịch khám</button><button class="btn primary" id="cSave2">Lưu</button></div></div>
   <div class="card"><h2>Nhập dữ liệu từ Google Sheets cũ</h2>
     <p class="sm" style="margin-top:-4px">Trên Google Sheets chọn <b>Tệp → Tải xuống → Microsoft Excel (.xlsx)</b>, rồi chọn file đó ở đây. App đọc các trang <b>Danh mục thuốc</b>, <b>Thông tin Bệnh nhân</b>, <b>Toa thuốc cũ</b> và <b>Gộp hồ sơ</b>. File chỉ được đọc trên trình duyệt này; nhập lại lần hai sẽ không tạo bản trùng.</p>
     <input type="file" id="impFile" accept=".xlsx,.xls"${S.imp && S.imp.run && S.imp.run.running ? ' disabled' : ''}>
@@ -1977,14 +2018,18 @@ function rCaiDat(){
     <button class="btn primary" id="bkGo" ${S.dl?'':'disabled'}>⬇ Sao lưu toàn bộ ra Excel</button> <span class="sm" id="bkMsg"></span></div></div>
   ${S.db && S.db._fire ? `<div class="card" style="margin-top:14px"><h2>Người dùng & phân quyền <span class="hint">đăng nhập bằng email</span></h2><div id="nvBox"><div class="sm">Đang tải…</div></div></div>` : ''}
   <p class="sm" style="margin-top:12px">${S.db && S.db._fire ? 'Dữ liệu lưu trên Firebase (Google Cloud) của phòng khám. Chỉ tài khoản có trong danh sách nhân viên mới đọc/ghi được.' : S.db && S.db._local ? 'Chế độ thử: dữ liệu chỉ lưu trên trình duyệt này.' : 'Dữ liệu lưu trên máy chủ Claude của trang này; mọi người được chia sẻ trang (quyền chỉnh sửa trở lên) đều thấy và cập nhật theo thời gian thực.'}</p>`;
+  // Khổ tem ngoài khoảng máy in tem làm được thì báo và không lưu
+  const temBad = () => { const x = [$('#cTemW'), $('#cTemH')].find(i => { const n = temNum(i.value); return !(n >= +i.min && n <= +i.max); }); if (x){ toast('Khổ tem: rộng từ 20 đến 80 mm, cao từ 10 đến 100 mm.'); x.focus(); } return !!x; };
   $('#cSave').onclick = async () => {
+    if (temBad()) return;
     const st2 = Object.assign({}, S.settings, { tenPK: $('#cTen').value.trim() || 'Phòng khám', diaChi: $('#cDC').value.trim(), dienThoai: $('#cDT').value.trim(), phiKham: parseAmount($('#cPhi').value), phuThu: parseAmount($('#cPhu').value), phuThuMacDinh: $('#cPhuOn').checked, bacSi: [...new Set($('#cBS').value.split('\n').map(s=>s.trim()).filter(Boolean))], loiDan: $('#cLD').value.trim() }, rxVals());
     try { await withRetry(()=> S.db.doc('cauhinh/chung').set(st2)); S.settings = st2; toast('Đã lưu cài đặt.'); renderAll(true); } catch(e){ toast(errMsg(e)); }
   };
-  const rxVals = () => ({ lichKham: $('#cLK').value.trim(), lienHe: $('#cLH').value.split('\n').map(x => x.trim()).filter(Boolean).join('\n'), khoGiay: $('#cKG').value, inGia: $('#cInGia').checked });
+  const rxVals = () => ({ lichKham: $('#cLK').value.trim(), lienHe: $('#cLH').value.split('\n').map(x => x.trim()).filter(Boolean).join('\n'), khoGiay: $('#cKG').value, inGia: $('#cInGia').checked, temRong: temNum($('#cTemW').value), temCao: temNum($('#cTemH').value) });
   const withForm = fn => { const keep = S.settings; S.settings = Object.assign({}, keep, rxVals()); try { fn(); } finally { S.settings = keep; } };
   $('#cSave2').onclick = () => $('#cSave').click(); // hai nút Lưu cùng lưu mọi ô trong hai thẻ, không bỏ sót phần đã sửa ở thẻ kia
   $('#cRxTest').onclick = () => withForm(() => printRx(sampleRx()));
+  $('#cTemTest').onclick = () => { if (!temBad()) withForm(() => printTem(sampleRx())); };
   $('#cNotice').onclick = () => withForm(() => { if (!S.settings.lichKham){ toast('Nhập lịch khám lần tới trước.'); $('#cLK').focus(); return; } printHTML(noticeHTML()); });
   $('#impFile').onchange = e => { const f = e.target.files[0]; if (f) readImport(f); };
   $('#bkGo').onclick = exportAll;
