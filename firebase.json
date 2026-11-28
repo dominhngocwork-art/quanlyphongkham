@@ -1,5 +1,6 @@
 {
   "hosting": {
+    "site": "vungbuoc",
     "public": ".",
     "ignore": [
       "firebase.json",
@@ -13,7 +14,12 @@
     "headers": [
       {
         "source": "**/*.@(html|js)",
-        "headers": [{ "key": "Cache-Control", "value": "no-cache" }]
+        "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "no-cache"
+          }
+        ]
       }
     ]
   }
