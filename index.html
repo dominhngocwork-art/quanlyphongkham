@@ -132,6 +132,9 @@ tr.click:hover{background:var(--surface-2)}
 .scroll{overflow-x:auto}
 .tall{max-height:62vh;overflow:auto}
 .tall thead th{position:sticky;top:0;z-index:1}
+#tdList tr.on td{background:var(--surface-2)}
+#tdList tr.on td:first-child{box-shadow:inset 3px 0 0 var(--accent)}
+.card.td-edit{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
 
 /* queue list */
 .q{display:flex;flex-direction:column;gap:6px}
@@ -400,7 +403,7 @@ const S = {
   selKham: null, selSoan: null, draft: null, histCache: new Map(),
   bacSi: lsGet('pk-bacsi') || '',
   tdFilter:'all', bnSearch:'', bnPage:0, drugSearch:'', tkMode:'thang', tkYear:new Date().getFullYear(), tkMonth:new Date().getMonth()+1, tkData:null,
-  pickPat:null, tdStt:'', imp:null, dupHidden: new Set()
+  pickPat:null, tdStt:'', tdEdit:null, imp:null, dupHidden: new Set()
 };
 function lsGet(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }
 function lsSet(k,v){ try { localStorage.setItem(k,v); } catch(e){} }
@@ -432,7 +435,7 @@ function subscribeStatic(){
 function subscribeDay(){
   if (S.unsubDay) { try{S.unsubDay();}catch(e){} }
   clearTimeout(S.dayTimer);
-  S.visits = []; S.dayLoaded = false; S.tdStt = ''; S.selKham = null; S.selSoan = null; S.draft = null;
+  S.visits = []; S.dayLoaded = false; S.tdStt = ''; if (S.tdEdit){ S.tdEdit = null; S.pickPat = null; } S.selKham = null; S.selSoan = null; S.draft = null;
   if ($('#banner').classList.contains('warn')) setBanner('');
   S.dayTimer = setTimeout(()=>{ if(!S.dayLoaded) setBanner('Chưa tải được dữ liệu ngày này từ máy chủ. Kiểm tra kết nối mạng.', 'warn'); }, 15000);
   const onData = s => {
@@ -548,14 +551,25 @@ function searchPatients(q, limit=8){
 }
 const PFIELDS = [['ten','Họ tên *'],['namSinh','Năm sinh'],['diaChi','Địa chỉ'],['dienThoai','Điện thoại'],['luuY','Lưu ý'],['tienSu','Tiền sử'],['diUng','Dị ứng']];
 function rTiepDon(){
-  const el = $('#v-tiep-don'); const p = S.pickPat;
+  const el = $('#v-tiep-don');
+  let ev = S.tdEdit ? S.visits.find(v => v.id === S.tdEdit) : null;
+  if (S.tdEdit && (!ev || ev.trangThai !== 'cho-kham')){ // số đang sửa vừa bị hủy, hoặc bác sĩ đã gọi vào khám
+    toast(ev ? `Số ${pad(ev.stt,3)} đã chuyển sang ${STATUS[ev.trangThai]}, không sửa được nữa.` : 'Số đang sửa đã bị hủy.');
+    tdResetForm(); ev = null;
+  }
+  const p = S.pickPat;
+  const moveTo = ev && p && p.ma && p.ma !== ev.maBN; // đang sửa mà chọn một hồ sơ cũ khác: chuyển số sang hồ sơ đó
+  const flag = ev
+    ? (moveTo ? `<div class="flag" style="margin-bottom:10px">Chuyển số ${pad(ev.stt,3)} sang hồ sơ <b>${esc(p.ma)}</b> ${p.lanCuoi?`· khám gần nhất ${viDate(p.lanCuoi)}`:''} <button class="btn sm" id="tdUndo" style="margin-left:6px">Bỏ chọn</button></div>`
+              : `<div class="flag" style="margin-bottom:10px">Đang sửa hồ sơ <b>${esc(ev.maBN||'')}</b></div>`)
+    : (p && p.ma ? `<div class="flag" style="margin-bottom:10px">Đang chọn: <b>${esc(p.ma)}</b> ${p.lanCuoi?`· khám gần nhất ${viDate(p.lanCuoi)}`:''} <button class="btn sm" id="tdClear" style="margin-left:6px">Bệnh nhân mới</button></div>` : `<div class="sm" style="margin:-4px 0 10px">Bệnh nhân mới: điền thẳng thông tin bên dưới.</div>`);
   el.innerHTML = `<div class="cols c-reception">
-    <div class="card">
-      <h2>Phát số thứ tự</h2>
+    <div class="card${ev?' td-edit':''}">
+      <h2>${ev ? `Sửa thông tin số ${pad(ev.stt,3)}` : 'Phát số thứ tự'}</h2>
       <div class="field" style="width:120px"><label for="tdF-stt">Số thứ tự *</label><input type="text" id="tdF-stt" inputmode="numeric" autocomplete="off" value="${esc(S.tdStt||'')}" style="font-size:22px;font-weight:700;text-align:center;min-height:46px"></div>
       <div class="field ac"><label for="tdQ">Bệnh nhân cũ</label>
         <input type="search" id="tdQ" autocomplete="off"><div class="ac-list" id="tdAc"></div></div>
-      ${p && p.ma ? `<div class="flag" style="margin-bottom:10px">Đang chọn: <b>${esc(p.ma)}</b> ${p.lanCuoi?`· khám gần nhất ${viDate(p.lanCuoi)}`:''} <button class="btn sm" id="tdClear" style="margin-left:6px">Bệnh nhân mới</button></div>` : `<div class="sm" style="margin:-4px 0 10px">Bệnh nhân mới: điền thẳng thông tin bên dưới.</div>`}
+      ${flag}
       <div class="f3"><div class="field"><label>${PFIELDS[0][1]}</label><input type="text" id="tdF-ten" value="${esc(p?.ten)}"></div>
       <div class="field"><label>Năm sinh</label><input type="text" id="tdF-namSinh" inputmode="numeric" value="${esc(p?.namSinh)}"></div></div>
       <div class="field"><label>Địa chỉ</label><input type="text" id="tdF-diaChi" value="${esc(p?.diaChi)}"></div>
@@ -564,7 +578,7 @@ function rTiepDon(){
       <div class="f2"><div class="field"><label>Tiền sử</label><input type="text" id="tdF-tienSu" value="${esc(p?.tienSu)}"></div>
       <div class="field"><label>Dị ứng</label><input type="text" id="tdF-diUng" value="${esc(p?.diUng)}"></div></div>
       <div class="sm bad" id="tdErr"></div>
-      <div class="actions"><button class="btn primary big" id="tdGo" style="width:100%">Phát số</button></div>
+      <div class="actions">${ev ? `<button class="btn big" id="tdCancel">Thôi</button><button class="btn primary big" id="tdGo" style="flex:1">Cập nhật</button>` : `<button class="btn primary big" id="tdGo" style="width:100%">Phát số</button>`}</div>
     </div>
     <div class="card">
       <h2>Danh sách trong ngày <span class="sp"></span>
@@ -579,19 +593,32 @@ function rTiepDon(){
   ac.onmousedown = e => { const it = e.target.closest('[data-i]'); if (it) pick(res[+it.dataset.i]); };
   function pick(p){ S.pickPat = Object.assign({}, p); rTiepDon(); (S.tdStt.trim() ? $('#tdGo') : $('#tdF-stt')).focus(); }
   const cl = $('#tdClear'); if (cl) cl.onclick = () => { S.pickPat = null; rTiepDon(); $('#tdF-ten').focus(); };
+  const un = $('#tdUndo'); if (un) un.onclick = () => tdStartEdit(ev.id);
+  const cc = $('#tdCancel'); if (cc) cc.onclick = () => { tdResetForm(); rTiepDon(); $('#tdF-stt').focus(); };
   $$('#tdSeg button').forEach(b => { b.classList.toggle('on', b.dataset.v === S.tdFilter); b.onclick = () => { S.tdFilter = b.dataset.v; $('#tdList').innerHTML = tdListHTML(); bindTdList(); $$('#tdSeg button').forEach(x => x.classList.toggle('on', x.dataset.v===S.tdFilter)); }; });
-  $('#tdGo').onclick = phatSo;
+  $('#tdGo').onclick = () => S.tdEdit ? capNhatSo() : phatSo();
   const st = $('#tdF-stt');
   st.oninput = () => { S.tdStt = st.value; };
-  st.onkeydown = e => { if (e.key !== 'Enter') return; e.preventDefault(); if ($('#tdF-ten').value.trim()) phatSo(); else $('#tdQ').focus(); };
+  st.onkeydown = e => { if (e.key !== 'Enter') return; e.preventDefault(); if ($('#tdF-ten').value.trim()) $('#tdGo').click(); else $('#tdQ').focus(); };
   bindTdList();
 }
+function tdResetForm(){ S.tdEdit = null; S.pickPat = null; S.tdStt = ''; }
+// Bấm vào một số còn "Chờ khám": đưa thông tin sang khung bên trái để sửa
+function tdStartEdit(id){
+  const v = S.visits.find(x => x.id === id); if (!v) return;
+  if (v.trangThai !== 'cho-kham'){ toast(`Số ${pad(v.stt,3)} ${v.trangThai === 'dang-kham' ? 'đang khám' : 'đã khám xong'}, không sửa được.`); return; }
+  const rec = v.maBN && S.patients.get(v.maBN);
+  S.tdEdit = v.id; S.tdStt = pad(v.stt,3);
+  S.pickPat = Object.assign({}, rec || {}, PINFO(rec || v), {ma: v.maBN || ''});
+  rTiepDon(); const t = $('#tdF-ten'); if (t){ t.focus(); t.select(); }
+}
+const bsNgan = s => String(s||'').trim().split(/\s+/).slice(-2).join(' '); // "Đặng Nguyễn Minh Hải" -> "Minh Hải"
 function tdListHTML(){
   const all = S.tdFilter === 'all';
   const list = S.visits.filter(v => all || v.trangThai===S.tdFilter || (S.tdFilter==='cho-kham' && v.trangThai==='dang-kham'));
   if (!S.dayLoaded && S.db && !S.db._local) return '<div class="empty">Đang tải…</div>';
   if (!list.length) return `<div class="empty"><h3>Chưa có bệnh nhân</h3><p>Phát số cho bệnh nhân đầu tiên ở khung bên trái.</p></div>`;
-  const row = v => `<tr><td class="num"><b>${pad(v.stt,3)}</b></td><td>${chip(v.trangThai)}${v.bacSi&&v.trangThai!=='cho-kham'?`<div class="sm">${esc(v.bacSi)}</div>`:''}</td><td><b>${esc(v.ten)}</b><div class="sm">${esc(v.maBN||'')}</div></td><td class="num">${esc(v.namSinh)}</td><td class="hide-s sm">${esc(v.diaChi)}</td><td class="num sm">${hhmm(v.gioDen)}</td><td class="r num">${v.tongTien?fmt(v.tongTien):''}</td>
+  const row = v => `<tr data-v="${esc(v.id)}" class="${v.trangThai==='cho-kham'?'click':''}${v.id===S.tdEdit?' on':''}"><td class="num"><b>${pad(v.stt,3)}</b></td><td>${chip(v.trangThai)}</td><td><b>${esc(v.ten)}</b><div class="sm">${esc(v.maBN||'')}</div></td><td class="num">${esc(v.namSinh)}</td><td class="hide-s sm">${esc(v.diaChi)}</td><td class="r num">${v.tongTien?fmt(v.tongTien):''}</td><td class="sm" style="white-space:nowrap" title="${esc(v.bacSi)}">${v.trangThai!=='cho-kham'?esc(bsNgan(v.bacSi)):''}</td>
     <td class="r" style="white-space:nowrap">${v.trangThai==='cho-kham'?`<button class="btn sm" data-edit="${esc(v.id)}">Sửa</button> <button class="btn sm danger" data-del="${esc(v.id)}">Hủy số</button>`:''}</td></tr>`;
   let body;
   if (all){ // mọi số từ 001 đến số lớn nhất, kể cả số chưa có thông tin
@@ -601,14 +628,20 @@ function tdListHTML(){
     body = [...nums].sort((a,b) => a-b).map(n => by.has(n) ? by.get(n).map(row).join('')
       : `<tr class="click" data-stt="${n}" title="Bấm để phát số này"><td class="num"><b>${pad(n,3)}</b></td><td colspan="7" class="sm">Chưa có thông tin</td></tr>`).join('');
   } else body = list.map(row).join('');
-  return `<div class="scroll tall"><table><thead><tr><th>STT</th><th>Trạng thái</th><th>Họ tên</th><th>Năm sinh</th><th class="hide-s">Địa chỉ</th><th>Giờ đến</th><th class="r">Tổng tiền</th><th></th></tr></thead><tbody>
+  return `<div class="scroll tall"><table><thead><tr><th>STT</th><th>Trạng thái</th><th>Họ tên</th><th>Năm sinh</th><th class="hide-s">Địa chỉ</th><th class="r">Tổng tiền</th><th>Bác sĩ</th><th></th></tr></thead><tbody>
     ${body}
   </tbody></table></div>`;
 }
 function bindTdList(){
-  $$('#tdList [data-del]').forEach(b => b.onclick = async () => { const v = S.visits.find(x => x.id === b.dataset.del); if (!v) return; if (!(await confirmBox('Hủy số thứ tự?', `Số ${pad(v.stt,3)} - ${v.ten} sẽ bị xóa khỏi danh sách hôm nay.`, 'Hủy số'))) return; try { await withRetry(()=> S.db.collection(visitPath(v.ngay)).doc(v.id).delete()); toast('Đã hủy số.'); } catch(e){ toast(errMsg(e)); } });
-  $$('#tdList [data-edit]').forEach(b => b.onclick = () => { const v = S.visits.find(x => x.id === b.dataset.edit); if (v) editPatientModal(v.maBN, v); });
-  $$('#tdList [data-stt]').forEach(r => r.onclick = () => { const st = $('#tdF-stt'); if (!st) return; st.value = S.tdStt = pad(r.dataset.stt,3); $('#tdErr').textContent = ''; $('#tdQ').focus(); });
+  $$('#tdList [data-del]').forEach(b => b.onclick = async () => { const v = S.visits.find(x => x.id === b.dataset.del); if (!v) return; if (!(await confirmBox('Hủy số thứ tự?', `Số ${pad(v.stt,3)} - ${v.ten} sẽ bị xóa khỏi danh sách hôm nay.`, 'Hủy số'))) return; try { await withRetry(()=> S.db.collection(visitPath(v.ngay)).doc(v.id).delete()); if (S.tdEdit === v.id){ tdResetForm(); rTiepDon(); } toast('Đã hủy số.'); } catch(e){ toast(errMsg(e)); } });
+  $$('#tdList [data-edit]').forEach(b => b.onclick = () => tdStartEdit(b.dataset.edit));
+  $$('#tdList tr[data-v]').forEach(r => r.onclick = e => { if (!e.target.closest('button')) tdStartEdit(r.dataset.v); });
+  $$('#tdList [data-stt]').forEach(r => r.onclick = () => {
+    const n = pad(r.dataset.stt,3);
+    if (S.tdEdit){ tdResetForm(); S.tdStt = n; rTiepDon(); }
+    else { const st = $('#tdF-stt'); if (!st) return; st.value = S.tdStt = n; $('#tdErr').textContent = ''; }
+    $('#tdQ').focus();
+  });
 }
 async function phatSo(){
   const g = k => ($('#tdF-'+k)?.value || '').trim();
@@ -632,6 +665,32 @@ async function phatSo(){
     S.pickPat = null; S.tdStt = ''; rTiepDon(); $('#tdF-stt').focus();
     toast(`Số ${pad(stt,3)} — ${p.ten}`, true);
   } catch(e){ console.error(e); $('#tdErr').textContent = errMsg(e); }
+  finally { const b = $('#tdGo'); if (b) b.disabled = false; }
+}
+async function capNhatSo(){
+  const v = S.visits.find(x => x.id === S.tdEdit);
+  if (!v || v.trangThai !== 'cho-kham'){ toast(v ? `Số ${pad(v.stt,3)} đã chuyển sang ${STATUS[v.trangThai]}, không sửa được nữa.` : 'Số đang sửa đã bị hủy.'); tdResetForm(); rTiepDon(); return; }
+  const g = k => ($('#tdF-'+k)?.value || '').trim(), err = t => { $('#tdErr').textContent = t; };
+  const info = {}; PFIELDS.forEach(([k]) => info[k] = g(k)); info.dienThoai = fixPhone(info.dienThoai);
+  const stt = parseInt(String($('#tdF-stt')?.value || '').replace(/\D/g,''), 10);
+  if (!stt || stt < 1){ err('Vui lòng nhập số thứ tự.'); $('#tdF-stt').focus(); return; }
+  if (!info.ten){ err('Vui lòng nhập họ tên.'); $('#tdF-ten').focus(); return; }
+  const d = stt !== +v.stt && S.visits.find(x => x.id !== v.id && +x.stt === stt);
+  if (d){ err(`Số ${pad(stt,3)} đang là của ${d.ten}.`); $('#tdF-stt').focus(); return; }
+  let ma = (S.pickPat && S.pickPat.ma) || v.maBN || '';
+  const t = ma && ma !== v.maBN ? S.patients.get(ma) : null;
+  if (t && !(await confirmBox(`Chuyển số ${pad(v.stt,3)} sang hồ sơ ${ma}?`, relinkText(v, t), 'Chuyển'))) return;
+  const btn = $('#tdGo'); btn.disabled = true; err('');
+  try {
+    const moved = t ? await relinkVisit(v, ma) : {};
+    const isNew = !ma; if (isNew) ma = await nextMaBN();
+    const np = Object.assign({}, S.patients.get(ma) || {}, info, {ma}); delete np._k; if (isNew) np.taoLuc = new Date().toISOString();
+    await savePatient(np);
+    await patchVisit(v, Object.assign({maBN: ma}, PINFO(np), stt !== +v.stt ? {stt} : {}));
+    for (const x of S.visits.filter(x => x.id !== v.id && x.maBN === ma && x.trangThai !== 'xong')) await patchVisit(x, PINFO(np));
+    tdResetForm(); rTiepDon(); $('#tdF-stt').focus();
+    toast(`Đã cập nhật số ${pad(stt,3)} — ${np.ten}${moved.removed ? ' · đã xóa hồ sơ tạo nhầm ' + moved.fromMa : ''}`, true);
+  } catch(e){ console.error(e); err(errMsg(e)); }
   finally { const b = $('#tdGo'); if (b) b.disabled = false; }
 }
 function editPatientModal(ma, visit){
@@ -672,10 +731,13 @@ const PINFO = p => ({ten:p.ten||'', namSinh:p.namSinh||'', diaChi:p.diaChi||'', 
 const patRef = ma => S.db.collection(`bn/${shardOf(ma)}/ds`).doc(ma);
 // Hồ sơ tạo nhầm trong ngày (chưa có lần khám nào khác) thì xóa luôn khi chuyển lượt khám sang hồ sơ cũ
 function willDropPatient(o, v){ const ref = `${v.ngay}/${v.id}`; const lk = (Array.isArray(o.lk)?o.lk:[]).filter(r => r !== ref); return !lk.length && !S.visits.some(x => x.id !== v.id && x.maBN === o.ma) && isoDay(o.taoLuc) === v.ngay; }
+function relinkText(v, t){
+  const o = v.maBN && S.patients.get(v.maBN);
+  return `Lượt khám này sẽ gắn vào hồ sơ ${t.ma} – ${t.ten}${t.namSinh?' ('+t.namSinh+')':''}, dùng tiền sử, dị ứng và các lần khám cũ của hồ sơ đó. ` + (o ? (willDropPatient(o, v) ? `Hồ sơ ${o.ma} tạo nhầm hôm nay sẽ bị xóa vì chưa có lần khám nào khác.` : `Hồ sơ ${o.ma} vẫn được giữ nguyên.`) : '');
+}
 async function relinkAsk(visit, t){
-  const v = S.visits.find(x => x.id === visit.id) || visit; const o = v.maBN && S.patients.get(v.maBN);
-  const msg = `Lượt khám này sẽ gắn vào hồ sơ ${t.ma} – ${t.ten}${t.namSinh?' ('+t.namSinh+')':''}, dùng tiền sử, dị ứng và các lần khám cũ của hồ sơ đó. ` + (o ? (willDropPatient(o, v) ? `Hồ sơ ${o.ma} tạo nhầm hôm nay sẽ bị xóa vì chưa có lần khám nào khác.` : `Hồ sơ ${o.ma} vẫn được giữ nguyên.`) : '');
-  if (!(await confirmBox(`Chuyển số ${pad(v.stt,3)} sang hồ sơ ${t.ma}?`, msg, 'Chuyển'))) return;
+  const v = S.visits.find(x => x.id === visit.id) || visit;
+  if (!(await confirmBox(`Chuyển số ${pad(v.stt,3)} sang hồ sơ ${t.ma}?`, relinkText(v, t), 'Chuyển'))) return;
   try {
     const r = await relinkVisit(v, t.ma);
     if (S.draft && S.draft.id === v.id) S.draft.maBN = t.ma;
