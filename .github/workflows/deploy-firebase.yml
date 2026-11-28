@@ -1,0 +1,44 @@
+name: Đăng lên Firebase Hosting
+
+# Mỗi lần nhánh main thay đổi (merge pull request), web tại
+# https://vungbuoc.web.app được cập nhật tự động.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Kiểm tra khóa Firebase
+        id: check
+        env:
+          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          if [ -z "$SA" ]; then
+            echo "::warning::Chưa có secret FIREBASE_SERVICE_ACCOUNT — bỏ qua bước đăng lên Firebase."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/setup-node@v4
+        if: steps.check.outputs.ok == 'true'
+        with:
+          node-version: 20
+
+      - name: Đăng lên Firebase Hosting
+        if: steps.check.outputs.ok == 'true'
+        env:
+          SA: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          printf '%s' "$SA" > "$RUNNER_TEMP/sa.json"
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/sa.json"
+          npx --yes firebase-tools@13 deploy --only hosting --project quanlyphongkham-c65c3 --non-interactive
+          rm -f "$RUNNER_TEMP/sa.json"
