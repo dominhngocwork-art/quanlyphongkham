@@ -510,7 +510,7 @@ function LocalDB(){
 }
 
 /* ================= state ================= */
-const DEFAULT_SETTINGS = { tenPK:'Phòng khám', diaChi:'', dienThoai:'', phiKham:50000, phuThu:50000, phuThuMacDinh:false, bacSi:[], loiDan:'Uống thuốc đúng hướng dẫn. Tái khám khi hết thuốc hoặc khi có bất thường.', lichKham:'', lienHe:'', inGia:false, khoGiay:'A5', temRong:40, temCao:30 };
+const DEFAULT_SETTINGS = { tenPK:'Phòng khám', diaChi:'', dienThoai:'', phiKham:50000, phuThu:50000, phuThuMacDinh:false, bacSi:[], loiDan:'Uống thuốc đúng hướng dẫn. Tái khám khi hết thuốc hoặc khi có bất thường.', lichKham:'', lienHe:'', inGia:false, khoGiay:'A5', temRong:50, temCao:30 };
 const BIG_BILL = 1000000; // toa từ 1 triệu được tô nổi bật ở quầy thuốc (như định dạng có điều kiện của Dashboard cũ)
 const S = {
   db:null, dl:null, mode:'loading',
@@ -1696,15 +1696,16 @@ async function downloadRx(v){
   catch(e){ if (!(e && e.code==='declined')) toast('Không tải được file (' + (e && e.code || 'lỗi') + ').'); }
 }
 /* ---- Tem dán túi thuốc: tên, tuổi, giá tiền. In ra máy in tem nhiệt (VD CLabel CT221B) qua driver máy in như in toa ---- */
-const TEM_W = 40, TEM_H = 30, TEM_FONT = 'Arial, Helvetica, sans-serif';
+const TEM_W = 50, TEM_H = 30, TEM_FONT = 'Arial, Helvetica, sans-serif';
 const temNum = x => parseFloat(String(x ?? '').replace(',', '.'));
-// Khổ tem (mm) đặt trong Cài đặt; chưa đặt hoặc sai thì dùng 40 × 30
+// Khổ tem (mm) đặt trong Cài đặt; chưa đặt hoặc sai thì dùng 50 × 30 (tem của phòng khám)
 const temSize = st => { const w = temNum(st.temRong), h = temNum(st.temCao); return { w: w >= 20 && w <= 80 ? w : TEM_W, h: h >= 10 && h <= 100 ? h : TEM_H }; };
 let temCtx = null;
 // Bề rộng (mm) của dòng chữ ở cỡ chữ 1 mm, đo bằng canvas với đúng phông của tem
 const temRatio = (t, bold) => { temCtx = temCtx || document.createElement('canvas').getContext('2d'); temCtx.font = `${bold ? 'bold ' : ''}100px ${TEM_FONT}`; return temCtx.measureText(t).width / 100; };
+// Cỡ chữ tối đa theo cỡ tem: tem 40 × 30 dùng cỡ gốc, tem to hơn (VD 50 × 30) chữ to hơn tương ứng
 function temHTML(v){
-  const {w, h} = temSize(S.settings), px = Math.min(2, w * .05), py = Math.min(1.5, h * .06), room = (w - 2 * px) * .96, k = Math.min(h / 30, 1.5);
+  const {w, h} = temSize(S.settings), px = Math.min(2, w * .05), py = Math.min(1.5, h * .06), room = (w - 2 * px) * .96, k = Math.min(Math.sqrt(w / 40 * (h / 30)), 1.5);
   // Cỡ chữ (mm) lớn nhất mà dòng chữ vẫn vừa bề ngang tem
   const fit = (t, max, bold) => t ? Math.min(max, room / temRatio(t, bold)) : max;
   // Tên viết hoa chữ đầu mỗi tiếng (Nguyễn Văn A): máy in tem 203 dpi in dấu trên chữ thường rõ hơn chữ in hoa
@@ -1712,8 +1713,10 @@ function temHTML(v){
   const tuoiTxt = age === '' ? '' : age ? age + ' tuổi' : 'Dưới 1 tuổi', gia = v.mienPhi ? 'Miễn phí' : fmt(v.tongTien) + ' đ';
   // Tên dài: chia 2 dòng ở chỗ ngắt cân nhất nếu nhờ vậy chữ to hơn hẳn
   let lines = [ten], fTen = fit(ten, 4.6 * k, true); const wd = ten.split(' ');
-  if (wd.length > 1 && fTen < 3.6 * k){ let best = 0, two = null;
-    for (let i = 1; i < wd.length; i++){ const a = wd.slice(0, i).join(' '), b = wd.slice(i).join(' '), f = Math.min(fit(a, 4.2 * k, true), fit(b, 4.2 * k, true)); if (f > best){ best = f; two = [a, b]; } }
+  if (wd.length > 1 && fTen < 3.6 * k){ let best = 0, two = null, lech = Infinity;
+    // Cùng cỡ chữ thì chọn chỗ ngắt cho hai dòng dài gần bằng nhau (Huỳnh Thị / Thanh Hương)
+    for (let i = 1; i < wd.length; i++){ const a = wd.slice(0, i).join(' '), b = wd.slice(i).join(' '), f = Math.min(fit(a, 4.2 * k, true), fit(b, 4.2 * k, true)), d = Math.abs(temRatio(a, true) - temRatio(b, true));
+      if (f > best + 1e-6 || (f > best - 1e-6 && d < lech)){ best = Math.max(best, f); two = [a, b]; lech = d; } }
     if (best > fTen * 1.2){ lines = two; fTen = best; } }
   const fTuoi = fit(tuoiTxt, 3.6 * k, false), fGia = fit(gia, 6.2 * k, true), LH = 1.22, gap = .8 * k;
   // Không đủ chiều cao thì thu nhỏ đều mọi dòng
