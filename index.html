@@ -55,41 +55,41 @@
 }
 *{box-sizing:border-box}
 html,body{margin:0}
-body{font-family:"Be Vietnam Pro",system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--text);font-size:14.5px;line-height:1.5;-webkit-font-smoothing:antialiased}
+body{font-family:"Be Vietnam Pro",system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--text);font-size:13.5px;line-height:1.5;-webkit-font-smoothing:antialiased}
 .num{font-variant-numeric:tabular-nums}
 button,input,select,textarea{font:inherit;color:inherit}
 a{color:var(--accent)}
-.wrap{max-width:1600px;margin:0 auto;padding:0 16px}
+.wrap{max-width:1280px;margin:0 auto;padding:0 16px}
 [hidden]{display:none!important}
 
 header.top{background:var(--surface);border-bottom:1px solid var(--border);position:sticky;top:0;z-index:20}
 .brand{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0 4px;flex-wrap:wrap}
-.brand h1{font-size:17px;margin:0;font-weight:700}
-.brand .sub{font-size:12.5px;color:var(--text-2)}
+.brand h1{font-size:16px;margin:0;font-weight:700}
+.brand .sub{font-size:12px;color:var(--text-2)}
 .brand .right{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 nav.tabs{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none}
-nav.tabs a{padding:9px 11px;text-decoration:none;color:var(--text-2);font-weight:500;border-bottom:2px solid transparent;white-space:nowrap;font-size:14px}
+nav.tabs a{padding:9px 11px;text-decoration:none;color:var(--text-2);font-weight:500;border-bottom:2px solid transparent;white-space:nowrap;font-size:13px}
 nav.tabs a.on{color:var(--text);border-bottom-color:var(--accent)}
-nav.tabs a .cnt{display:inline-block;min-width:18px;padding:0 5px;border-radius:9px;background:var(--surface-3);font-size:11.5px;text-align:center;margin-left:4px;color:var(--text)}
+nav.tabs a .cnt{display:inline-block;min-width:18px;padding:0 5px;border-radius:9px;background:var(--surface-3);font-size:11px;text-align:center;margin-left:4px;color:var(--text)}
 
 select,input[type=text],input[type=date],input[type=search],input[type=number],input[type=tel],textarea{background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:7px 10px;min-height:36px;width:100%}
 textarea{resize:vertical}
 select:focus,input:focus,textarea:focus{outline:2px solid var(--accent);outline-offset:-1px;border-color:transparent}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid var(--border);background:var(--surface);border-radius:8px;padding:7px 13px;min-height:36px;cursor:pointer;font-weight:500;font-size:14px;white-space:nowrap}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid var(--border);background:var(--surface);border-radius:8px;padding:7px 13px;min-height:36px;cursor:pointer;font-weight:500;font-size:13px;white-space:nowrap}
 .btn:hover{background:var(--surface-2)}
 .btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
 .btn.primary:hover{filter:brightness(1.07)}
 .btn.danger{color:var(--danger)}
-.btn.sm{min-height:30px;padding:4px 10px;font-size:13px}
-.btn.big{min-height:44px;font-size:15px;padding:10px 18px}
+.btn.sm{min-height:30px;padding:4px 10px;font-size:12px}
+.btn.big{min-height:44px;font-size:14px;padding:10px 18px}
 .btn:disabled{opacity:.5;cursor:not-allowed}
 .seg{display:inline-flex;border:1px solid var(--border);border-radius:8px;overflow:hidden;background:var(--surface)}
-.seg button{border:0;background:transparent;padding:6px 12px;cursor:pointer;font-size:13.5px;color:var(--text-2);font-weight:500}
+.seg button{border:0;background:transparent;padding:6px 12px;cursor:pointer;font-size:12.5px;color:var(--text-2);font-weight:500}
 .seg button.on{background:var(--text);color:var(--surface)}
 
 .card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:16px;box-shadow:var(--shadow)}
-.card h2{font-size:15px;margin:0 0 12px;font-weight:600;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.card h2 .hint{font-weight:400;color:var(--muted);font-size:12.5px}
+.card h2{font-size:14px;margin:0 0 12px;font-weight:600;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.card h2 .hint{font-weight:400;color:var(--muted);font-size:12px}
 .card h2 .sp{flex:1}
 .row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
 .grow{flex:1}
@@ -102,20 +102,20 @@ select:focus,input:focus,textarea:focus{outline:2px solid var(--accent);outline-
 .c-disp{grid-template-columns:280px 1fr}
 @media (max-width:980px){.c-reception,.c-exam,.c-disp{grid-template-columns:1fr}}
 .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:14px}
-.tile .lab{font-size:12.5px;color:var(--text-2)}
+.tile .lab{font-size:12px;color:var(--text-2)}
 .tile .val{font-size:clamp(18px,3vw,24px);font-weight:700;letter-spacing:-.02em;white-space:nowrap}
 .tile .val small{font-size:.6em;font-weight:500;color:var(--text-2)}
-.tile .note{font-size:12px;color:var(--muted)}
+.tile .note{font-size:11.5px;color:var(--muted)}
 .field{display:flex;flex-direction:column;gap:3px;margin-bottom:10px}
-.field label{font-size:12.5px;color:var(--text-2);font-weight:500}
+.field label{font-size:12px;color:var(--text-2);font-weight:500}
 .f2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .f3{display:grid;grid-template-columns:2fr 1fr;gap:10px}
-.sm{font-size:12.5px;color:var(--muted)}
+.sm{font-size:12px;color:var(--muted)}
 .muted{color:var(--text-2)}
 .bad{color:var(--danger)}
 
 /* status chips */
-.chip{display:inline-flex;align-items:center;gap:5px;font-size:12px;padding:1px 9px;border-radius:999px;white-space:nowrap;font-weight:500;background:var(--surface-2);color:var(--text-2)}
+.chip{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;padding:1px 9px;border-radius:999px;white-space:nowrap;font-weight:500;background:var(--surface-2);color:var(--text-2)}
 .chip::before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor;opacity:.9}
 .st-cho-kham{background:var(--warn-bg);color:var(--warn-ink)}
 .st-dang-kham{background:var(--info-bg);color:var(--info-ink)}
@@ -124,8 +124,8 @@ select:focus,input:focus,textarea:focus{outline:2px solid var(--accent);outline-
 :root[data-theme="dark"] .st-cho-soan{background:#2c1d38;color:#d6b4ef}
 @media (prefers-color-scheme: dark){:root:where(:not([data-theme="light"])) .st-cho-soan{background:#2c1d38;color:#d6b4ef}}
 
-table{width:100%;border-collapse:collapse;font-size:13.5px}
-th{font-weight:600;color:var(--text-2);text-align:left;font-size:12.5px;padding:7px 8px;border-bottom:1px solid var(--border);white-space:nowrap;background:var(--surface)}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+th{font-weight:600;color:var(--text-2);text-align:left;font-size:12px;padding:7px 8px;border-bottom:1px solid var(--border);white-space:nowrap;background:var(--surface)}
 td{padding:8px;border-bottom:1px solid var(--grid);vertical-align:top}
 td.r,th.r{text-align:right}
 tr.click{cursor:pointer}
@@ -140,13 +140,13 @@ tr.click:hover{background:var(--surface-2)}
 .card.td-edit{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
 .td-top{display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap}
 .td-top .td-ma{flex:1;min-width:140px;max-width:220px}
-#tdF-ma{min-height:46px;font-size:17px;font-weight:600}
+#tdF-ma{min-height:46px;font-size:16px;font-weight:600}
 /* Mã bệnh nhân chỉ để xem: tự hiện khi chọn hồ sơ, mã mới cấp lúc phát số */
 #tdF-ma[readonly]{background:var(--surface-2);cursor:default;caret-color:transparent;letter-spacing:.02em}
 #tdF-ma[readonly]:focus{outline:none;border-color:var(--border)}
-#tdF-ma[readonly]::placeholder{font-size:13.5px;font-weight:400;letter-spacing:0;color:var(--muted)}
+#tdF-ma[readonly]::placeholder{font-size:12.5px;font-weight:400;letter-spacing:0;color:var(--muted)}
 .td-chg{margin:2px 0 8px}
-.flag.bad{background:color-mix(in srgb,var(--danger) 12%,transparent);color:var(--danger);border:1px solid color-mix(in srgb,var(--danger) 40%,transparent);font-weight:600;font-size:13.5px}
+.flag.bad{background:color-mix(in srgb,var(--danger) 12%,transparent);color:var(--danger);border:1px solid color-mix(in srgb,var(--danger) 40%,transparent);font-weight:600;font-size:12.5px}
 .dp{position:relative}
 .dp-btn{display:inline-flex;align-items:center;gap:10px;background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:6px 10px;min-height:36px;cursor:pointer;font-weight:500;font-variant-numeric:tabular-nums;white-space:nowrap}
 .dp-btn:hover{background:var(--surface-2)}
@@ -159,7 +159,7 @@ tr.click:hover{background:var(--surface-2)}
 .dp-nav{flex:none;width:32px;height:32px;border:1px solid var(--border);background:var(--surface);border-radius:8px;cursor:pointer;font-size:17px;line-height:1}
 .dp-nav:hover,.dp-grid button:hover{background:var(--surface-2)}
 .dp-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center}
-.dp-grid .wd{font-size:12px;font-weight:600;color:var(--muted);padding:4px 0}
+.dp-grid .wd{font-size:11.5px;font-weight:600;color:var(--muted);padding:4px 0}
 .dp-grid button{height:34px;border:0;border-radius:8px;background:transparent;cursor:pointer;font-variant-numeric:tabular-nums}
 .dp-grid button.today{box-shadow:inset 0 0 0 1px var(--accent);color:var(--accent);font-weight:600}
 .dp-grid button.on{background:var(--accent);color:var(--accent-ink);font-weight:600}
@@ -169,9 +169,9 @@ tr.click:hover{background:var(--surface-2)}
 .qi{display:flex;gap:10px;align-items:center;padding:8px 10px;border:1px solid var(--border);border-radius:10px;cursor:pointer;background:var(--surface)}
 .qi:hover{background:var(--surface-2)}
 .qi.on{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
-.qi .stt{font-weight:700;font-size:16px;min-width:34px;text-align:center}
+.qi .stt{font-weight:700;font-size:15px;min-width:34px;text-align:center}
 .qi .nm{font-weight:600;line-height:1.25}
-.qi .meta{font-size:12px;color:var(--muted)}
+.qi .meta{font-size:11.5px;color:var(--muted)}
 .qi .nm .yr{font-weight:500;color:var(--text-2)}
 /* cột bên trang Khám bệnh: hàng chờ + danh mục thuốc chọn nhanh */
 .kh-side{display:flex;flex-direction:column;gap:14px;align-self:start;position:sticky;top:110px;max-height:calc(100vh - 124px)}
@@ -179,23 +179,23 @@ tr.click:hover{background:var(--surface-2)}
 .kh-dm{flex:1 1 auto;min-height:180px;display:flex;flex-direction:column;padding-bottom:8px}
 .kh-dm h2{margin-bottom:6px}
 .kh-dml{flex:1;min-height:0;overflow:auto;margin:0 -8px;padding:0 8px}
-.kh-dml .g{font-size:12px;font-weight:600;color:var(--text-2);margin:8px 0 2px}
-.kh-dml .it{display:flex;gap:6px;align-items:baseline;padding:5px 8px;border-radius:8px;cursor:pointer;font-size:13px;line-height:1.3}
+.kh-dml .g{font-size:11.5px;font-weight:600;color:var(--text-2);margin:8px 0 2px}
+.kh-dml .it{display:flex;gap:6px;align-items:baseline;padding:5px 8px;border-radius:8px;cursor:pointer;font-size:12px;line-height:1.3}
 .kh-dml .it:hover{background:var(--surface-2)}
 .kh-dml .it.on{background:var(--info-bg);color:var(--info-ink)}
-.kh-dml .it .m{margin-left:auto;font-size:11.5px;color:var(--muted);white-space:nowrap}
-.kh-dml .it .p{min-width:72px;text-align:right;font-size:12px;color:var(--text-2);white-space:nowrap}
+.kh-dml .it .m{margin-left:auto;font-size:11px;color:var(--muted);white-space:nowrap}
+.kh-dml .it .p{min-width:72px;text-align:right;font-size:11.5px;color:var(--text-2);white-space:nowrap}
 @media (max-width:980px){.kh-side{position:static;max-height:none}.kh-q{max-height:none}.kh-dml{max-height:40vh}}
 /* khung thông tin bệnh nhân */
 .kh-hd{display:grid;grid-template-columns:1fr 1fr auto;gap:10px 14px;align-items:start}
-.kh-stt{display:flex;align-items:center;gap:10px;font-weight:700;font-size:18px;flex-wrap:wrap}
+.kh-stt{display:flex;align-items:center;gap:10px;font-weight:700;font-size:17px;flex-wrap:wrap}
 .kh-stt > b{background:#d93025;color:#fff;font-size:30px;line-height:1.2;padding:2px 26px;border-radius:8px;min-width:130px;text-align:center}
 .kh-stt > input{width:130px;font-size:26px;font-weight:800;text-align:center;color:#d93025;min-height:44px}
-.kh-ma > .flag{display:inline-block;font-size:15px;font-weight:600;padding:7px 18px}
+.kh-ma > .flag{display:inline-block;font-size:14px;font-weight:600;padding:7px 18px}
 .kh-ma > .flag.chg{background:var(--info-bg);color:var(--info-ink)}
 /* ô chọn nhanh hồ sơ khi sửa thông tin ở Khám bệnh (Mã BN chỉ để xem) */
-.kh-pick{flex:1 1 220px;min-width:0;margin-left:6px;font-size:14px;font-weight:400}
-.kh-pick input{min-height:44px;font-size:15px;font-weight:400}
+.kh-pick{flex:1 1 220px;min-width:0;margin-left:6px;font-size:13px;font-weight:400}
+.kh-pick input{min-height:44px;font-size:14px;font-weight:400}
 .kh-pick .ac-list{right:auto;min-width:100%;width:max-content;max-width:min(520px,90vw)}
 /* Soạn thuốc: trạng thái của toa đang mở, cạnh STT */
 .so-st{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-left:6px}
@@ -203,16 +203,21 @@ tr.click:hover{background:var(--surface-2)}
 .so-st .chip::before{width:10px;height:10px}
 .kh-btns{grid-row:span 2;display:flex;flex-direction:column;align-items:stretch;gap:6px}
 .kh-col{display:flex;flex-direction:column;gap:6px}
-.kh-col .flag{display:flex;gap:6px;align-items:center;font-size:14.5px;padding:6px 10px;min-height:36px}
+.kh-col .flag{display:flex;gap:6px;align-items:center;font-size:13.5px;padding:6px 10px;min-height:36px}
 .kh-col .flag b{font-weight:600;white-space:nowrap}
 .kh-col .flag input{min-height:30px;padding:4px 8px}
 .kh-act{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px}
+/* Khám & kê đơn: tiêu đề bên trái, nút thao tác bên phải cùng một hàng */
+.kh-rxh{display:flex;align-items:stretch;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.kh-rxh h2{margin:0 auto 0 0;align-self:center}
+.kh-rxh .rx-dx{margin-right:4px}
+.kh-ma .kh-new{margin-left:8px;vertical-align:middle}
 @media (max-width:700px){.kh-hd{grid-template-columns:1fr}.kh-btns{grid-row:auto;flex-direction:row}}
 /* Soạn thuốc: khung thông tin bệnh nhân chỉ để xem */
 .so-hd{display:grid;grid-template-columns:1fr 1fr auto;gap:8px 14px;align-items:start;margin-bottom:10px}
 .so-tot{grid-row:span 2;text-align:right}
 .so-tot .big{font-size:26px;font-weight:700;letter-spacing:-.01em}
-.so-f{display:flex;gap:6px;align-items:baseline;font-size:14.5px;padding:4px 10px;min-height:32px;border-radius:8px;border:1px solid transparent}
+.so-f{display:flex;gap:6px;align-items:baseline;font-size:13.5px;padding:4px 10px;min-height:32px;border-radius:8px;border:1px solid transparent}
 .so-f b{font-weight:600;white-space:nowrap}
 .so-f.warn{background:var(--warn-bg);color:var(--warn-ink);border-color:var(--warn-line)}
 .so-f.so-ten{background:var(--surface-2);align-items:center}
@@ -224,7 +229,7 @@ td.ly-on{background:color-mix(in srgb,var(--danger) 14%,transparent);color:var(-
 .rx-view .nw{white-space:nowrap}
 .rx-view .ly-t{max-width:300px;overflow-wrap:anywhere}
 @media (max-width:700px){.so-hd{grid-template-columns:1fr}.so-tot{grid-row:auto;text-align:left}}
-.qh{font-size:12.5px;color:var(--text-2);font-weight:600;margin:10px 0 2px;display:flex;justify-content:space-between;align-items:center}
+.qh{font-size:12px;color:var(--text-2);font-weight:600;margin:10px 0 2px;display:flex;justify-content:space-between;align-items:center}
 .qh .qn{min-width:44px;padding:1px 10px;border:2px solid #d93025;border-radius:8px;color:#d93025;background:color-mix(in srgb,#d93025 8%,var(--surface));font-size:20px;font-weight:800;line-height:1.3;text-align:center}
 /* Soạn thuốc: tiêu đề nhóm Chờ soạn thuốc / Đã xong to, có màu theo trạng thái */
 .qhl{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:18px 0 8px;padding:7px 8px 7px 12px;border-radius:10px;border-left:5px solid currentColor;font-size:17px;font-weight:700;line-height:1.3}
@@ -236,21 +241,21 @@ details > summary.qh > span:first-child::before{content:'▸';display:inline-blo
 /* patient header */
 .ph{display:flex;gap:14px;align-items:flex-start;flex-wrap:wrap}
 .ph .big{font-size:20px;font-weight:700;letter-spacing:-.01em}
-.ph .stt{font-size:13px;color:var(--text-2)}
+.ph .stt{font-size:12px;color:var(--text-2)}
 .flags{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
-.flag{border-radius:8px;padding:4px 10px;font-size:13px;background:var(--surface-2)}
+.flag{border-radius:8px;padding:4px 10px;font-size:12px;background:var(--surface-2)}
 .flag b{font-weight:600;margin-right:4px}
 .flag.warn{background:var(--warn-bg);color:var(--warn-ink);border:1px solid var(--warn-line)}
 
 /* history */
 .hist{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px}
-.hc{border:1px solid var(--border);border-radius:10px;padding:10px;font-size:13px;background:var(--surface-2)}
+.hc{border:1px solid var(--border);border-radius:10px;padding:10px;font-size:12px;background:var(--surface-2)}
 .hc .d{font-weight:600}
 .hc ul{margin:6px 0;padding-left:16px}
 .hc li{margin:1px 0}
 
 /* rx editor */
-.rx{width:100%;border-collapse:collapse;font-size:13.5px;min-width:980px}
+.rx{width:100%;border-collapse:collapse;font-size:12.5px;min-width:980px}
 .rx th{background:var(--surface-2);position:static}
 .rx td{padding:4px;border-bottom:1px solid var(--grid);vertical-align:middle}
 .rx input,.rx select{min-height:32px;padding:4px 7px;border-radius:6px}
@@ -269,12 +274,12 @@ details > summary.qh > span:first-child::before{content:'▸';display:inline-blo
 .xbtn{border:0;background:transparent;cursor:pointer;color:var(--muted);font-size:18px;line-height:1;padding:4px 6px;border-radius:6px}
 .xbtn:hover{background:var(--surface-3);color:var(--danger)}
 .rx td.xc{width:30px;padding-right:0}
-.bpick{display:flex;align-items:center;justify-content:space-between;gap:6px;width:100%;min-width:140px;min-height:32px;padding:4px 7px;border:1px solid var(--border);border-radius:6px;background:var(--surface);cursor:pointer;text-align:left;white-space:nowrap;font-size:13.5px}
+.bpick{display:flex;align-items:center;justify-content:space-between;gap:6px;width:100%;min-width:140px;min-height:32px;padding:4px 7px;border:1px solid var(--border);border-radius:6px;background:var(--surface);cursor:pointer;text-align:left;white-space:nowrap;font-size:12.5px}
 .bpick:hover{background:var(--surface-2)}
 .bpick i{font-style:normal;color:var(--muted);font-size:11px}
 .bpick .m{color:var(--muted)}
 .bp-pop{position:fixed;z-index:60;min-width:220px;background:var(--surface);border:1px solid var(--border);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.16);padding:6px}
-.bp-pop label{display:flex;align-items:center;gap:9px;padding:7px 10px;border-radius:8px;cursor:pointer;font-size:14px;white-space:nowrap}
+.bp-pop label{display:flex;align-items:center;gap:9px;padding:7px 10px;border-radius:8px;cursor:pointer;font-size:13px;white-space:nowrap}
 .bp-pop label:hover{background:var(--surface-2)}
 .dm-buoi{display:flex;flex-wrap:wrap;gap:6px 22px;align-items:center;min-height:42px}
 .dm-buoi .check{white-space:nowrap}
@@ -283,55 +288,55 @@ details > summary.qh > span:first-child::before{content:'▸';display:inline-blo
 #v-thuoc .c-het input{width:18px;height:18px;margin:0;cursor:pointer}
 .td-btns{display:inline-flex;flex-direction:column;align-items:stretch;gap:5px}
 .bp-pop input{width:17px;height:17px;margin:0}
-.total{display:flex;justify-content:flex-end;align-items:baseline;gap:12px;padding:12px 4px 0;font-size:15px}
+.total{display:flex;justify-content:flex-end;align-items:baseline;gap:12px;padding:12px 4px 0;font-size:14px}
 .total b{font-size:24px;letter-spacing:-.02em}
 
 /* autocomplete */
 .ac{position:relative}
 .ac-list{position:absolute;left:0;right:0;top:100%;margin-top:4px;background:var(--surface);border:1px solid var(--border);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.14);max-height:340px;overflow:auto;z-index:15;display:none}
 .ac-list.show{display:block}
-.ac-it{padding:7px 10px;cursor:pointer;display:flex;justify-content:space-between;gap:10px;font-size:13.5px;border-bottom:1px solid var(--grid)}
+.ac-it{padding:7px 10px;cursor:pointer;display:flex;justify-content:space-between;gap:10px;font-size:12.5px;border-bottom:1px solid var(--grid)}
 .ac-it:last-child{border-bottom:0}
 .ac-it:hover,.ac-it.on{background:var(--surface-2)}
-.ac-it .m{font-size:12px;color:var(--muted)}
+.ac-it .m{font-size:11.5px;color:var(--muted)}
 .ac-it.het{opacity:.55}
-.ac-n{position:sticky;top:0;z-index:1;padding:5px 10px;font-size:12px;color:var(--muted);background:var(--surface);border-bottom:1px solid var(--grid)}
-.tag{display:inline-block;font-size:11.5px;padding:0 7px;border-radius:999px;background:var(--surface-3);color:var(--text-2);margin-left:6px;white-space:nowrap}
+.ac-n{position:sticky;top:0;z-index:1;padding:5px 10px;font-size:11.5px;color:var(--muted);background:var(--surface);border-bottom:1px solid var(--grid)}
+.tag{display:inline-block;font-size:11px;padding:0 7px;border-radius:999px;background:var(--surface-3);color:var(--text-2);margin-left:6px;white-space:nowrap}
 .tag.red{background:var(--warn-bg);color:var(--warn-ink)}
 
-.banner{border-radius:10px;padding:10px 14px;font-size:13.5px;margin-top:12px;display:none}
+.banner{border-radius:10px;padding:10px 14px;font-size:12.5px;margin-top:12px;display:none}
 .banner.info{display:block;background:var(--info-bg);color:var(--info-ink)}
 .banner.warn{display:block;background:var(--warn-bg);color:var(--warn-ink)}
-.toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:var(--text);color:var(--surface);padding:11px 18px;border-radius:10px;font-size:14px;z-index:80;display:none;max-width:92vw;text-align:center}
+.toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:var(--text);color:var(--surface);padding:11px 18px;border-radius:10px;font-size:13px;z-index:80;display:none;max-width:92vw;text-align:center}
 .toast.big{font-size:18px;font-weight:600;padding:16px 26px}
 .empty{text-align:center;padding:36px 16px;color:var(--text-2)}
-.empty h3{margin:0 0 6px;color:var(--text);font-size:16px}
+.empty h3{margin:0 0 6px;color:var(--text);font-size:15px}
 
 .ov{position:fixed;inset:0;background:rgba(0,0,0,.42);display:none;align-items:flex-start;justify-content:center;z-index:50;padding:5vh 12px;overflow:auto}
 .ov.show{display:flex}
 .modal{background:var(--surface);width:100%;max-width:560px;border-radius:16px;padding:20px}
 .modal.wide{max-width:920px}
-.modal h3{margin:0 0 14px;font-size:17px}
+.modal h3{margin:0 0 14px;font-size:16px}
 .actions{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:8px}
 .actions .left{margin-right:auto}
-.check{display:flex;align-items:center;gap:8px;font-size:14px}
+.check{display:flex;align-items:center;gap:8px;font-size:13px}
 .check input{width:18px;height:18px}
 .rx-dx{white-space:nowrap;margin-right:4px}
 .tem-wh{display:flex;align-items:center;gap:8px;max-width:280px}.tem-wh input{flex:1;min-width:0}
-.bars .b{display:grid;grid-template-columns:minmax(120px,190px) 1fr auto;gap:10px;align-items:center;font-size:13.5px;padding:3px 0}
+.bars .b{display:grid;grid-template-columns:minmax(120px,190px) 1fr auto;gap:10px;align-items:center;font-size:12.5px;padding:3px 0}
 .bars .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--text-2)}
 .bars .tr{height:9px;background:var(--surface-2);border-radius:5px;overflow:hidden}
 .bars .fl{height:100%;border-radius:5px;background:var(--s1)}
 .bars .v{text-align:right;white-space:nowrap}
 .chart-wrap{position:relative}
-.tip{position:absolute;pointer-events:none;background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:8px 10px;font-size:13px;box-shadow:0 4px 18px rgba(0,0,0,.12);min-width:170px;display:none;z-index:5}
+.tip{position:absolute;pointer-events:none;background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:8px 10px;font-size:12px;box-shadow:0 4px 18px rgba(0,0,0,.12);min-width:170px;display:none;z-index:5}
 .prog{height:8px;background:var(--surface-2);border-radius:4px;overflow:hidden;margin:8px 0}
 .prog > div{height:100%;background:var(--accent);width:0}
 .sticky{position:sticky;top:110px}
 .c-day{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}
 @media (max-width:980px){.sticky{position:static}.c-day{grid-template-columns:1fr}}
 @media (max-width:700px){.hide-s{display:none}.f3{grid-template-columns:1fr 1fr}}
-.foot{color:var(--muted);font-size:12px;padding:10px 0 40px;text-align:center}
+.foot{color:var(--muted);font-size:11.5px;padding:10px 0 40px;text-align:center}
 .tag.new{background:var(--ok-bg);color:var(--ok-ink)}
 .tag.info{background:var(--info-bg);color:var(--info-ink)}
 .big-bill{background:var(--warn-bg);color:var(--warn-ink);border:1px solid var(--warn-line);border-radius:10px;padding:0 10px}
@@ -1157,7 +1162,8 @@ function khMainHTML(){
   return `<div class="card" id="khHead" style="margin-bottom:14px">${khHeadHTML()}</div>
   <div class="card" style="margin-bottom:14px"><h2>Các lần khám trước <span class="sp"></span><a href="#benh-nhan" id="khAllHist" class="sm">Xem tất cả</a></h2><div id="khHist"><div class="sm">Đang tải…</div></div></div>
   <div class="card">
-    <h2>Khám & kê đơn</h2>
+    <div class="kh-rxh"><h2>Khám & kê đơn</h2>${dxBox(Object.assign({}, v, {id: d.id, ngay: d.ngay}))}<button class="btn" id="khPrint" title="In toa thuốc đang kê (theo mẫu Toa thuốc)">🖨 In toa</button><button class="btn" id="khSave">Lưu tạm</button><button class="btn primary big" id="khSend">${v.gioGui || v.trangThai==='cho-soan' || v.trangThai==='xong' ? 'Gửi lại toa đã sửa' : 'Gửi soạn thuốc'}</button></div>
+    <div class="sm bad" id="khErr" style="text-align:right"></div>
     <div class="f2"><div class="field"><label for="khCD">Chẩn đoán</label><input type="text" id="khCD" value="${esc(d.chanDoan)}"></div>
     <div class="field"><label for="khGC">Ghi chú</label><input type="text" id="khGC" value="${esc(d.ghiChu)}"></div></div>
     <div class="rx-top"><div class="field ac"><label for="khAdd">Thêm thuốc / dịch vụ</label><input type="search" id="khAdd" autocomplete="off"><div class="ac-list" id="khAc"></div></div><label class="check w2${d.haiTuan ? ' on' : ''}" title="Tích: mọi thuốc uống thành 14 ngày, số lượng và tiền tự tính lại. Bỏ tích: trở lại số ngày cũ."><input type="checkbox" id="kh2w"${d.haiTuan ? ' checked' : ''}> Lấy thuốc 2 tuần</label></div>
@@ -1167,8 +1173,6 @@ function khMainHTML(){
     <div class="total" style="flex-wrap:wrap;padding-top:6px"><label class="check"><input type="checkbox" id="gtOn" ${d.gtOn?'checked':''}> Giảm tiền</label><input type="text" id="gtTien" class="num" inputmode="numeric" placeholder="0" value="${d.gtTien ? fmt(d.gtTien) : ''}" style="width:110px;text-align:right" ${d.gtOn?'':'disabled'}><input type="text" id="gtLyDo" placeholder="Lý do giảm" value="${esc(d.gtLyDo)}" style="width:200px" ${d.gtOn?'':'disabled'}></div>
     <div class="total" style="padding-top:4px"><label class="check" style="margin-right:8px"><input type="checkbox" id="mpOn" ${d.mienPhi?'checked':''}> Miễn phí</label><span class="muted">Tổng tiền</span><b class="num" id="rxTotal">${money(total)}</b></div>
     <div class="sm muted" id="rxFree" style="text-align:right;min-height:1.2em">${d.mienPhi ? esc(freeNote(d)) : ''}</div>
-    <div class="sm bad" id="khErr" style="text-align:right"></div>
-    <div class="actions"><button class="btn left danger" id="khCancel">${v.trangThai==='dang-kham'?'Trả về hàng chờ':'Đóng'}</button>${dxBox(Object.assign({}, v, {id: d.id, ngay: d.ngay}))}<button class="btn" id="khPrint" title="In toa thuốc đang kê (theo mẫu Toa thuốc)">🖨 In toa</button><button class="btn" id="khTem" title="${TEM_TIP}">🏷 In tem</button><button class="btn" id="khSave">Lưu tạm</button><button class="btn primary big" id="khSend">${v.gioGui || v.trangThai==='cho-soan' || v.trangThai==='xong' ? 'Gửi lại toa đã sửa' : 'Gửi soạn thuốc'}</button></div>
   </div>`;
 }
 // Khung thông tin bệnh nhân: xem, hoặc sửa ngay trong khung (kể cả STT; chọn lại hồ sơ ở ô chọn nhanh, Mã BN chỉ để xem)
@@ -1176,7 +1180,7 @@ const KH_LEFT = [['ten','Tên'],['namSinh','Năm sinh'],['diaChi','Địa chỉ'
 const KH_RIGHT = [['luuY','Lưu ý'],['tienSu','Tiền sử'],['diUng','Dị ứng']];
 function khHeadHTML(){
   const d = S.draft; const v = S.visits.find(x => x.id === d.id) || d;
-  const e = S.khEdit, pk = e ? S.khPick : null, src = pk || v, vals = S.khVals || {};
+  const e = S.khEdit, nw = e && S.khNew, pk = e && !nw ? S.khPick : null, src = nw ? {} : (pk || v), vals = S.khVals || {};
   const warn = x => x && !/^(khong|k|ko|0|-|none)$/.test(norm(x));
   const val = k => vals[k] != null ? vals[k] : (src[k] || '');
   const F = ([k, label]) => e
@@ -1186,23 +1190,27 @@ function khHeadHTML(){
   const ma = d.maBN || v.maBN || '';
   return `<div class="kh-hd">
     <div class="kh-stt"><span>STT</span>${e ? `<input type="text" id="khE-stt" data-kv="stt" inputmode="numeric" value="${esc(vals.stt != null ? vals.stt : pad(v.stt,3))}"><div class="ac kh-pick"><input type="search" id="khE-q" autocomplete="off" placeholder="Chọn nhanh: tên, năm sinh" aria-label="Chọn nhanh hồ sơ bệnh nhân" title="Tìm hồ sơ đúng theo tên và năm sinh để chuyển số này sang"><div class="ac-list" id="khE-ac"></div></div>` : `<b class="num">${pad(v.stt,3)}</b>`}</div>
-    <div class="kh-ma">${e ? `<span class="flag${pk ? ' chg' : ''}" title="Mã bệnh nhân (chỉ để xem)">${esc(pk ? pk.ma : ma)}</span>${pk ? `<div class="sm" style="margin-top:4px">Chuyển số ${pad(v.stt,3)} sang hồ sơ <b>${esc(pk.ma)}</b> (đang là ${esc(ma)}) · <a href="#" id="khE-undo">bỏ chọn</a></div>` : ''}` : `<span class="flag">${esc(ma)}</span>`}</div>
-    <div class="kh-btns">${e ? '' : `<button class="btn sm" id="khEditP">Sửa hồ sơ</button>${v.trangThai === 'dang-kham' ? '<button class="btn sm danger" id="khBack" title="Đưa bệnh nhân này về danh sách Chờ khám">Trả về hàng chờ</button>' : ''}`}</div>
+    <div class="kh-ma">${e ? (nw ? `<span class="flag chg" title="Bệnh nhân mới: mã được cấp khi bấm Lưu">Mã mới</span><div class="sm" style="margin-top:4px">${khReuse(v) ? `Hồ sơ ${esc(ma)} vừa tạo hôm nay cho lượt này: bấm Lưu sẽ ghi bệnh nhân mới vào hồ sơ đó (giữ mã ${esc(ma)})` : `Bấm Lưu sẽ tạo hồ sơ mới cho số ${pad(v.stt,3)}${ma ? `, hồ sơ ${esc(ma)} giữ nguyên` : ''}`} · <a href="#" id="khE-undo">bỏ xóa mã</a></div>` : `<span class="flag${pk ? ' chg' : ''}" title="Mã bệnh nhân (chỉ để xem)">${esc(pk ? pk.ma : ma)}</span>${pk ? `<div class="sm" style="margin-top:4px">Chuyển số ${pad(v.stt,3)} sang hồ sơ <b>${esc(pk.ma)}</b> (đang là ${esc(ma)}) · <a href="#" id="khE-undo">bỏ chọn</a></div>` : `<button class="btn sm kh-new" id="khE-new" title="Xóa mã này để nhập một bệnh nhân hoàn toàn mới, chưa từng khám. Bấm Lưu thì app cấp mã mới và chuyển lượt khám này sang hồ sơ mới.">✕ Xóa mã, nhập bệnh nhân mới</button>`}`) : `<span class="flag">${esc(ma)}</span>`}</div>
+    <div class="kh-btns">${e ? '' : `<button class="btn sm" id="khEditP">Sửa hồ sơ</button>${v.trangThai === 'dang-kham' ? '<button class="btn sm danger" id="khBack" title="Đưa bệnh nhân này về danh sách Chờ khám">Trả về hàng chờ</button>' : ''}<button class="btn sm" id="khClose" title="${v.trangThai === 'dang-kham' ? 'Đóng khung khám, bệnh nhân vẫn ở mục Đang khám. Toa chưa bấm Lưu tạm sẽ không được giữ.' : 'Đóng, không lưu phần sửa chưa lưu'}">Đóng</button>`}</div>
     <div class="kh-col">${KH_LEFT.map(F).join('')}</div>
     <div class="kh-col">${KH_RIGHT.map(F).join('')}<div class="flag"><b>Ngày giờ đến khám:</b><span>${esc(den)}</span></div></div>
   </div>
-  ${e ? `<div class="kh-act"><label class="check"><input type="checkbox" id="khE-upd" ${vals.upd === false ? '' : 'checked'}> Cập nhật vào danh sách bệnh nhân</label><span style="flex:1"></span><span class="sm bad" id="khE-err"></span><button class="btn" id="khE-skip">Bỏ qua</button><button class="btn primary" id="khE-save">Lưu</button></div>` : ''}`;
+  ${e ? `<div class="kh-act">${nw ? '<span class="sm">Bệnh nhân mới sẽ có hồ sơ riêng trong danh sách bệnh nhân.</span>' : `<label class="check"><input type="checkbox" id="khE-upd" ${vals.upd === false ? '' : 'checked'}> Cập nhật vào danh sách bệnh nhân</label>`}<span style="flex:1"></span><span class="sm bad" id="khE-err"></span><button class="btn" id="khE-skip">Bỏ qua</button><button class="btn primary" id="khE-save">Lưu</button></div>` : ''}`;
 }
 function khRenderHead(){ const h = $('#khHead'); if (!h || !S.draft) return; h.innerHTML = khHeadHTML(); bindKhHead(); }
-function khEndEdit(){ S.khEdit = false; S.khPick = null; S.khVals = {}; }
+function khEndEdit(){ S.khEdit = false; S.khPick = null; S.khNew = false; S.khVals = {}; }
+// Hồ sơ đang gắn chỉ vừa tạo hôm nay cho đúng lượt khám này: nhập bệnh nhân mới thì ghi vào hồ sơ đó, không cấp thêm mã
+function khReuse(v){ const o = v && v.maBN && S.patients.get(v.maBN); return !!(o && willDropPatient(o, v)); }
 function bindKhHead(){
-  const ed = $('#khEditP'); if (ed) ed.onclick = () => { S.khEdit = true; S.khPick = null; S.khVals = {}; khRenderHead(); const t = $('#khE-ten'); if (t){ t.focus(); t.select(); } };
+  const ed = $('#khEditP'); if (ed) ed.onclick = () => { S.khEdit = true; S.khPick = null; S.khNew = false; S.khVals = {}; khRenderHead(); const t = $('#khE-ten'); if (t){ t.focus(); t.select(); } };
   const bk = $('#khBack'); if (bk) bk.onclick = cancelExam;
+  const cl = $('#khClose'); if (cl) cl.onclick = closeExam;
   if (!S.khEdit) return;
   $$('#khHead [data-kv]').forEach(i => i.oninput = () => { S.khVals[i.dataset.kv] = i.value; });
-  $('#khE-upd').onchange = e => { S.khVals.upd = e.target.checked; };
-  bindPatientPicker($('#khE-q'), $('#khE-ac'), p => { const stt = S.khVals.stt; S.khPick = p.ma === S.draft.maBN ? null : Object.assign({}, p); S.khVals = stt != null ? {stt} : {}; khRenderHead(); $('#khE-save').focus(); }, [S.draft.maBN], true);
-  const un = $('#khE-undo'); if (un) un.onclick = e => { e.preventDefault(); const stt = S.khVals.stt; S.khPick = null; S.khVals = stt != null ? {stt} : {}; khRenderHead(); };
+  const up = $('#khE-upd'); if (up) up.onchange = e => { S.khVals.upd = e.target.checked; };
+  bindPatientPicker($('#khE-q'), $('#khE-ac'), p => { const stt = S.khVals.stt; S.khNew = false; S.khPick = p.ma === S.draft.maBN ? null : Object.assign({}, p); S.khVals = stt != null ? {stt} : {}; khRenderHead(); $('#khE-save').focus(); }, [S.draft.maBN], true);
+  const un = $('#khE-undo'); if (un) un.onclick = e => { e.preventDefault(); const stt = S.khVals.stt; S.khPick = null; S.khNew = false; S.khVals = stt != null ? {stt} : {}; khRenderHead(); };
+  const nb = $('#khE-new'); if (nb) nb.onclick = () => { const stt = S.khVals.stt; S.khPick = null; S.khNew = true; S.khVals = stt != null ? {stt} : {}; khRenderHead(); const t = $('#khE-ten'); if (t) t.focus(); };
   $('#khE-skip').onclick = () => { khEndEdit(); khRenderHead(); };
   $('#khE-save').onclick = khSaveHead;
 }
@@ -1217,6 +1225,7 @@ async function khSaveHead(){
   if (!info.ten){ err('Cần họ tên.'); $('#khE-ten').focus(); return; }
   const dup = stt !== +v.stt && S.visits.find(x => x.id !== v.id && +x.stt === stt);
   if (dup){ err(`Số ${pad(stt,3)} đang là của ${dup.ten}.`); $('#khE-stt').focus(); return; }
+  if (S.khNew) return khSaveNew(d, v, info, stt, err);
   const t = S.khPick && S.khPick.ma !== v.maBN ? S.patients.get(S.khPick.ma) : null;
   if (S.khPick && S.khPick.ma !== v.maBN && !t){ err('Không tìm thấy hồ sơ đã chọn.'); return; }
   if (t && !(await confirmBox(`Chuyển số ${pad(v.stt,3)} sang hồ sơ ${t.ma}?`, relinkText(v, t), 'Chuyển'))) return;
@@ -1236,6 +1245,29 @@ async function khSaveHead(){
     khEndEdit(); khRenderHead(); if (t) loadHistory(d.maBN, d.id);
     $('#khQueue') && ($('#khQueue').innerHTML = khQueueHTML(), bindKhQueue());
     toast('Đã lưu thông tin' + (upd && ma ? ', đã cập nhật danh sách bệnh nhân' : ' cho lần khám này') + (moved.removed ? ' · đã xóa hồ sơ tạo nhầm ' + moved.fromMa : '') + '.');
+  } catch(e){ console.error(e); err(errMsg(e)); }
+  finally { const b = $('#khE-save'); if (b) b.disabled = false; }
+}
+// Nút "Xóa mã, nhập bệnh nhân mới": tạo hồ sơ mới (mã mới) rồi chuyển lượt khám này sang hồ sơ đó
+async function khSaveNew(d, v, info, stt, err){
+  const ye = tdYearErr(info.namSinh); if (ye){ err(ye); $('#khE-namSinh').focus(); return; }
+  const o = v.maBN && S.patients.get(v.maBN), reuse = khReuse(v);
+  const same = [...S.patients.values()].filter(p => p.ma !== v.maBN && norm(p.ten) === norm(info.ten) && String(p.namSinh||'').trim() === String(info.namSinh||'').trim());
+  const who = info.ten + (info.namSinh ? ' (' + info.namSinh + ')' : '');
+  const msg = (reuse ? `Hồ sơ ${o.ma} vừa tạo hôm nay chỉ cho lượt khám này, nên ${who} được ghi vào hồ sơ đó, giữ mã ${o.ma}.`
+    : `App cấp mã mới cho ${who} và chuyển số ${pad(v.stt,3)} sang hồ sơ mới.${o ? ` Hồ sơ ${o.ma} – ${o.ten} vẫn giữ nguyên, chỉ bỏ lượt khám này.` : ''}`)
+    + (same.length ? ` Lưu ý: đã có ${same.length > 1 ? same.length + ' hồ sơ' : 'hồ sơ ' + same[0].ma} cùng tên và năm sinh. Nếu là cùng một người, bấm Hủy rồi tìm ở ô Chọn nhanh.` : '');
+  if (!(await confirmBox(reuse ? `Lưu bệnh nhân mới cho số ${pad(v.stt,3)}?` : `Tạo hồ sơ mới cho số ${pad(v.stt,3)}?`, msg, reuse ? 'Lưu' : 'Tạo hồ sơ mới'))) return;
+  const btn = $('#khE-save'); if (btn) btn.disabled = true; err('');
+  try {
+    let ma;
+    if (reuse){ ma = o.ma; const np = Object.assign({}, o, info, {ma}); delete np._k; await savePatient(np); }
+    else { ma = await nextMaBN(); await savePatient(Object.assign({}, info, {ma, taoLuc: new Date().toISOString()})); await relinkVisit(v, ma); }
+    const patch = Object.assign({maBN: ma}, PINFO(info), stt !== +v.stt ? {stt} : {});
+    await patchVisit(v, patch); Object.assign(v, patch); d.maBN = ma;
+    khEndEdit(); khRenderHead(); loadHistory(ma, d.id);
+    $('#khQueue') && ($('#khQueue').innerHTML = khQueueHTML(), bindKhQueue());
+    toast(reuse ? `Đã lưu bệnh nhân mới vào hồ sơ ${ma}.` : `Đã tạo hồ sơ mới ${ma} cho số ${pad(v.stt,3)}.`);
   } catch(e){ console.error(e); err(errMsg(e)); }
   finally { const b = $('#khE-save'); if (b) b.disabled = false; }
 }
@@ -1324,12 +1356,10 @@ function bindKhMain(){
   function pickDrug(t){ const l = drugToLine(t); d.thuoc.push(l); const rv = w2New([l]); redrawRx(); add.value=''; ac.classList.remove('show'); add.focus(); if (rv.length) toast(w2Msg(rv), true); }
   function pickFree(name){ d.thuoc.push({ten:name, sl:1, donGia:0, tien:0, tienSua:false, cachDung:'', buoi:'', moiLan:'', soNgay:'', luuY:''}); redrawRx(); add.value=''; ac.classList.remove('show'); }
   bindRx();
-  $('#khCancel').onclick = cancelExam;
   // Toa đang kê (chưa cần lưu) để in toa hoặc in tem
   const khRx = () => { const v = S.visits.find(x => x.id === d.id) || {}; const thuoc = d.thuoc.filter(l => String(l.ten).trim()); const p = S.patients.get(d.maBN) || v;
     return Object.assign({}, v, PINFO(v.ten ? v : p), {id: d.id, ngay: d.ngay, maBN: d.maBN, chanDoan: d.chanDoan, ghiChu: d.ghiChu, thuoc, phuThu: +d.phuThu||0, phuThuLyDo: d.phuThu ? d.ptLyDo||'' : '', giamTien: +d.giamTien||0, giamTienLyDo: d.giamTien ? d.gtLyDo||'' : '', mienPhi: !!d.mienPhi, tongTien: rxTotalOf({thuoc, phuThu: d.phuThu, giamTien: d.giamTien, mienPhi: d.mienPhi}), bacSi: S.bacSi || v.bacSi || ''}); };
   $('#khPrint').onclick = () => printRx(khRx());
-  $('#khTem').onclick = () => printTem(khRx());
   $('#khSave').onclick = () => saveExam(false);
   $('#khSend').onclick = () => saveExam(true);
 }
@@ -1456,6 +1486,8 @@ async function openExam(id){
   rKham(); window.scrollTo({top:0, behavior:'smooth'});
   if (feeAdded) toast('Toa này chưa có dòng Khám bệnh nên đã thêm sẵn ' + money(phiKham()) + ' ở đầu toa.', true);
 }
+// Đóng khung khám mà không đổi trạng thái (bệnh nhân đang khám vẫn ở mục Đang khám)
+function closeExam(){ S.draft = null; S.selKham = null; khEndEdit(); rKham(); }
 async function cancelExam(){
   const d = S.draft; if (!d) return; const v = S.visits.find(x => x.id === d.id);
   if (v && v.trangThai === 'dang-kham'){ try { await patchVisit(v, {trangThai:'cho-kham'}); } catch(e){} }
@@ -1492,7 +1524,7 @@ async function saveExam(send){
     patch.trangThai = 'cho-soan'; if (!v.gioGui) patch.gioGui = now;
     if (resend && changed){ patch.suaLan = (+v.suaLan || 1) + 1; patch.gioSua = now; patch.tongTienTruoc = +v.tongTien || 0; }
   }
-  const btns = $$('#khMain .actions button'); btns.forEach(b => b.disabled = true);
+  const btns = $$('#khMain .kh-rxh button, #khMain .kh-btns button'); btns.forEach(b => b.disabled = true);
   try {
     await patchVisit(v, patch);
     S.histCache.delete(`${v.ngay}/${v.id}`);
@@ -1845,7 +1877,7 @@ async function patientModal(ma){
     <div class="flags" style="margin-top:0"><div class="flag"><b>Địa chỉ:</b>${esc(p.diaChi||'—')}</div><div class="flag"><b>ĐT:</b>${esc(p.dienThoai||'—')}</div><div class="flag"><b>Tiền sử:</b>${esc(p.tienSu||'—')}</div><div class="flag"><b>Dị ứng:</b>${esc(p.diUng||'—')}</div>${p.luuY?`<div class="flag"><b>Lưu ý:</b>${esc(p.luuY)}</div>`:''}</div>
     ${Array.isArray(p.daGop) && p.daGop.length ? `<div class="sm" style="margin-top:6px">Đã gộp từ: ${p.daGop.map(g => esc(g.ma + ' ' + (g.ten||''))).join(', ')}</div>` : ''}
     <div class="actions" style="justify-content:flex-start"><button class="btn sm" data-a="edit">Sửa hồ sơ</button><button class="btn sm" data-a="reg">Phát số hôm nay</button>${isAdmin()?'<button class="btn sm" data-a="merge" title="Hồ sơ này bị trùng với một hồ sơ khác">Gộp vào hồ sơ khác…</button>':''}${isAdmin() && noVisitYet(ma) ? '<button class="btn sm danger" data-a="del" title="Hồ sơ chưa có lần khám nào">Xóa hồ sơ</button>' : ''}</div>
-    <h3 style="margin-top:16px;font-size:15px">Tất cả đơn thuốc đã khám (${refs.length})</h3><div id="pmList"><div class="sm">Đang tải…</div></div>
+    <h3 style="margin-top:16px;font-size:14px">Tất cả đơn thuốc đã khám (${refs.length})</h3><div id="pmList"><div class="sm">Đang tải…</div></div>
     <div class="actions"><button class="btn" data-a="c">Đóng</button></div>`, true);
   m.querySelector('[data-a=c]').onclick = closeModal;
   m.querySelector('[data-a=edit]').onclick = () => editPatientModal(ma);
@@ -2402,7 +2434,7 @@ async function loadStaff(){
       <td class="r" style="white-space:nowrap">${admin ? `<button class="btn sm" data-save>Lưu</button>${self ? '' : ` <button class="btn sm danger" data-rm>Xóa</button>`}` : ''}</td></tr>`; };
     box.innerHTML = `<p class="sm" style="margin-top:-4px">Quản trị viên vào được mọi mục, sửa danh mục thuốc, cài đặt và phân quyền. Nhân viên chỉ thấy các mục được tích. Đổi quyền có hiệu lực ngay trên máy của người đó.</p>
       <div class="scroll"><table><thead><tr><th>Email</th><th>Vai trò</th>${PERM_TABS.map(r => `<th style="text-align:center;white-space:normal;min-width:70px">${esc(TAB_LABELS[r])}</th>`).join('')}<th style="text-align:center">Cài đặt</th><th></th></tr></thead><tbody>${list.map(row).join('')}</tbody></table></div>
-      ${admin ? `<h3 style="font-size:14px;margin:16px 0 8px">Thêm người dùng</h3><div class="f3" style="grid-template-columns:2fr 1.5fr 1fr auto;align-items:end"><div class="field"><label>Email</label><input type="text" id="nvEmail" inputmode="email"></div><div class="field"><label>Họ tên</label><input type="text" id="nvTen"></div><div class="field"><label>Vai trò</label><select id="nvQ"><option value="nhanvien">Nhân viên</option><option value="admin">Quản trị</option></select></div><div class="field"><button class="btn primary" id="nvAdd">Thêm</button></div></div><p class="sm" style="margin:0">Nhân viên mới mặc định được dùng: ${DEFAULT_STAFF_TABS.map(r => TAB_LABELS[r]).join(', ')}. Người được thêm tự bấm “Tạo tài khoản” ở màn hình đăng nhập bằng đúng email này.</p>` : '<p class="sm">Chỉ quản trị viên được phân quyền.</p>'}`;
+      ${admin ? `<h3 style="font-size:13px;margin:16px 0 8px">Thêm người dùng</h3><div class="f3" style="grid-template-columns:2fr 1.5fr 1fr auto;align-items:end"><div class="field"><label>Email</label><input type="text" id="nvEmail" inputmode="email"></div><div class="field"><label>Họ tên</label><input type="text" id="nvTen"></div><div class="field"><label>Vai trò</label><select id="nvQ"><option value="nhanvien">Nhân viên</option><option value="admin">Quản trị</option></select></div><div class="field"><button class="btn primary" id="nvAdd">Thêm</button></div></div><p class="sm" style="margin:0">Nhân viên mới mặc định được dùng: ${DEFAULT_STAFF_TABS.map(r => TAB_LABELS[r]).join(', ')}. Người được thêm tự bấm “Tạo tài khoản” ở màn hình đăng nhập bằng đúng email này.</p>` : '<p class="sm">Chỉ quản trị viên được phân quyền.</p>'}`;
     $$('#nvBox tr[data-em]').forEach(tr => {
       const em = tr.dataset.em; const q = $('[data-q]', tr);
       q && (q.onchange = () => { const ad = q.value === 'admin'; $$('[data-t]', tr).forEach(c => { c.disabled = ad; if (ad) c.checked = true; }); });
