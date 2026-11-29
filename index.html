@@ -540,14 +540,91 @@ function subscribeStatic(){
   S.db.doc('cauhinh/chung').onSnapshot(s => { if (s.exists) S.settings = Object.assign({}, DEFAULT_SETTINGS, s.data()); scheduleRender(); }, e => { console.error(e); quotaBanner(e); });
   S.db.doc('cauhinh/trung').onSnapshot(s => { S.dupHidden = new Set((s.exists && s.data().an) || []); S._dupFor = null; if (S.route === 'benh-nhan') scheduleRender(); }, e => console.error(e));
   S.db.collection('thuoc').onSnapshot(s => { S.drugs = s.docs.map(d => Object.assign({}, d.data(), {id:d.id})).sort((a,b) => (a.thuTu??9999)-(b.thuTu??9999) || String(a.ten).localeCompare(String(b.ten),'vi')); scheduleRender(); }, e => console.error(e));
-  for (let i=0;i<10;i++){
-    const sh = 's'+i;
-    S.db.collection(`bn/${sh}/ds`).onSnapshot(s => {
-      S.patShards[sh] = s.docs.map(d => Object.assign({}, d.data(), {ma:d.id}));
-      const m = new Map(); Object.values(S.patShards).forEach(arr => arr.forEach(p => m.set(p.ma, p))); S.patients = m;
-      scheduleRender();
-    }, e => { console.error(e); quotaBanner(e); });
+  subscribePatients();
+}
+/* ---- Hồ sơ bệnh nhân: mỗi máy tải đủ một lần mỗi ngày, ngoài ra chỉ đọc hồ sơ mới sửa ----
+   Mỗi hồ sơ đọc từ máy chủ tính 1 lượt vào hạn mức Firebase. Trước đây mỗi lần mở app, và mỗi lần mất kết nối quá 30 phút,
+   app đọc lại toàn bộ hồ sơ. Bây giờ:
+   - Lần mở app đầu tiên trong ngày: đọc đủ hồ sơ một lần, rồi chỉ nghe hồ sơ có "capNhat" (giờ máy chủ lúc ghi) mới hơn.
+   - Những lần mở sau trong ngày (trình duyệt lưu được dữ liệu Firebase): lấy hồ sơ từ bộ nhớ trình duyệt, chỉ đọc hồ sơ mới sửa.
+   - Xóa hồ sơ thì ghi giờ xóa vào meta/xoa (cùng một lần ghi) để máy khác bỏ hồ sơ đó.
+   Hồ sơ sửa bằng bản app cũ hoặc sửa thẳng trên Firebase console (không có capNhat) sẽ hiện ở lần tải đủ hôm sau. */
+const BN_SYNC = 'pk-bn-sync-v1', BN_MARGIN_MS = 3600000, PAT_SH = Array.from({length: 10}, (_, i) => 's' + i);
+const tsMs = v => v && typeof v.toMillis === 'function' ? v.toMillis() : (typeof v === 'number' ? v : 0);
+const stamp = () => S.db && S.db._fire ? firebase.firestore.FieldValue.serverTimestamp() : Date.now();
+const patFromDoc = d => Object.assign({}, d.data({serverTimestamps: 'estimate'}), {ma: d.id});
+const patMap = docs => new Map(docs.map(d => { const p = patFromDoc(d); return [p.ma, p]; }));
+const patErr = e => { console.error(e); quotaBanner(e); };
+function patsRebuild(){ const m = new Map(); PAT_SH.forEach(sh => { const x = S.patShards[sh]; if (x) x.forEach(p => m.set(p.ma, p)); }); S.patients = m; scheduleRender(); }
+function patLocal(p){ const sh = shardOf(p.ma); (S.patShards[sh] = S.patShards[sh] || new Map()).set(p.ma, p); S.patients.set(p.ma, p); }
+function patLocalDel(ma){ const x = S.patShards[shardOf(ma)]; if (x) x.delete(ma); S.patients.delete(ma); }
+// Giờ máy chủ mới nhất trong kết quả đã khớp với máy chủ (bỏ qua bản ghi đang chờ gửi, vì giờ đó là giờ máy này)
+function bnHigh(docs){ for (const d of docs){ if (d.metadata && d.metadata.hasPendingWrites) continue; const t = tsMs(d.get('capNhat')); if (t > (S.bnHighMs || 0)) S.bnHighMs = t; } }
+function bnSaveSync(){ const m = S.bnSync; if (!m) return; m.n = PAT_SH.reduce((a, sh) => a + (S.patShards[sh] ? S.patShards[sh].size : 0), 0); m.h = Math.max(m.h || 0, S.bnHighMs || 0); lsSet(BN_SYNC, JSON.stringify(m)); }
+// Bỏ hồ sơ đã bị xóa ở máy khác; bỏ qua mốc xóa cũ của mã đã được dùng lại cho hồ sơ khác (S.bnIg, tính lúc tải đủ)
+function bnApplyXoa(){ const ig = S.bnIg || {}; for (const [ma, t] of Object.entries(S.bnXoa || {})){ const tm = tsMs(t); if (ig[ma] && tm <= ig[ma]) continue; const x = S.patShards[shardOf(ma)], p = x && x.get(ma); if (p && tsMs(p.capNhat) <= tm) x.delete(ma); } }
+function patsStop(){ (S.bnUnsub || []).forEach(u => { try { u(); } catch {} }); S.bnUnsub = []; }
+async function subscribePatients(){
+  patsStop();
+  if (!S.db._fire){ patsFull(); return; }
+  const run = S.bnRun = (S.bnRun || 0) + 1, day = S.bnDay = todayStr();
+  const persist = await S.persistP; if (run !== S.bnRun) return;
+  let m = null;
+  if (persist){ try { m = JSON.parse(lsGet(BN_SYNC) || 'null'); } catch { m = null; } }
+  if (m && m.v === 1 && m.full && m.d === day){
+    S.bnSync = m;
+    let ok = false; try { ok = await patsCache(m); } catch(e){ console.error(e); }
+    if (run !== S.bnRun) return;
+    if (ok){ patsLive(); return; }
   }
+  S.bnSync = persist ? {v: 1} : null;
+  try { await patsLoadAll(day); }
+  catch(e){ if (run !== S.bnRun) return; patErr(e); S.bnSync = null; patsFull(); return; } // mất mạng, hết hạn mức: nghe như cũ, vẫn hiện hồ sơ trong bộ nhớ trình duyệt
+  if (run === S.bnRun) patsLive();
+}
+// Máy để mở qua ngày: sang ngày mới thì tải đủ lại một lần
+setInterval(() => { if (S.db && S.db._fire && S.bnDay && S.bnDay !== todayStr()) subscribePatients(); }, 600000);
+// Nghe toàn bộ hồ sơ: chế độ thử trên máy, hoặc khi không đọc được từ máy chủ lúc mở app
+function patsFull(){ PAT_SH.forEach(sh => S.bnUnsub.push(S.db.collection(`bn/${sh}/ds`).onSnapshot(s => { S.patShards[sh] = patMap(s.docs); patsRebuild(); }, patErr))); }
+// Tải đủ từ máy chủ. Đọc meta/xoa TRƯỚC hồ sơ: mã đã có mốc xóa mà vẫn còn hồ sơ trên máy chủ là mã đã dùng lại cho hồ sơ khác
+async function patsLoadAll(day){
+  const fs = S.db._fs;
+  const xs = await fs.doc('meta/xoa').get({source: 'server'});
+  const xoa = (xs.exists && xs.data({serverTimestamps: 'estimate'}).ds) || {};
+  const snaps = await Promise.all(PAT_SH.map(sh => fs.collection(`bn/${sh}/ds`).get({source: 'server'})));
+  S.bnHighMs = 0;
+  snaps.forEach((x, i) => { S.patShards[PAT_SH[i]] = patMap(x.docs); bnHigh(x.docs); });
+  const ig = {};
+  for (const [ma, t] of Object.entries(xoa)){ const x = S.patShards[shardOf(ma)], p = x && x.get(ma); if (p && tsMs(p.capNhat) <= tsMs(t)) ig[ma] = tsMs(t); }
+  S.bnIg = ig; S.bnXoa = xoa;
+  if (S.bnSync){ S.bnSync = {v: 1, full: true, d: day, t: Date.now(), ig}; bnSaveSync(); }
+  patsRebuild();
+}
+// Mở lại trong ngày: lấy hồ sơ từ bộ nhớ trình duyệt (không tính lượt đọc); thiếu hồ sơ so với lần trước thì tải đủ lại
+async function patsCache(m){
+  const fs = S.db._fs;
+  const snaps = await Promise.all(PAT_SH.map(sh => fs.collection(`bn/${sh}/ds`).get({source: 'cache'})));
+  const n = snaps.reduce((a, x) => a + x.size, 0);
+  if (!n || n < (m.n || 0) * 0.98) return false;
+  snaps.forEach((x, i) => { S.patShards[PAT_SH[i]] = patMap(x.docs); });
+  S.bnHighMs = m.h || 0; S.bnIg = m.ig || {};
+  try { const xs = await fs.doc('meta/xoa').get({source: 'cache'}); S.bnXoa = (xs.exists && xs.data({serverTimestamps: 'estimate'}).ds) || {}; } catch { S.bnXoa = {}; }
+  bnApplyXoa(); patsRebuild();
+  return true;
+}
+// Chỉ nghe hồ sơ mới sửa (capNhat sau mốc đã đồng bộ, lùi 1 giờ cho chắc) và danh sách hồ sơ đã xóa.
+// Mất kết nối quá 30 phút thì Firebase chỉ đọc lại những hồ sơ này, không đọc lại toàn bộ.
+function patsLive(){
+  const fs = S.db._fs, h = S.bnHighMs || 0;
+  const since = firebase.firestore.Timestamp.fromMillis(h ? Math.max(0, h - BN_MARGIN_MS) : 0);
+  PAT_SH.forEach(sh => S.bnUnsub.push(fs.collection(`bn/${sh}/ds`).where('capNhat', '>', since).onSnapshot(s => {
+    const x = S.patShards[sh] || (S.patShards[sh] = new Map());
+    // "removed" chỉ là hồ sơ ra khỏi kết quả lọc (vd. đang chờ gửi); hồ sơ bị xóa thật đã có trong meta/xoa
+    s.docChanges().forEach(ch => { if (ch.type !== 'removed'){ const p = patFromDoc(ch.doc); x.set(p.ma, p); } });
+    if (!s.metadata.fromCache){ bnHigh(s.docs); bnSaveSync(); }
+    bnApplyXoa(); patsRebuild();
+  }, patErr)));
+  S.bnUnsub.push(fs.doc('meta/xoa').onSnapshot(s => { S.bnXoa = (s.exists && s.data({serverTimestamps: 'estimate'}).ds) || {}; bnApplyXoa(); patsRebuild(); }, patErr));
 }
 function subscribeDay(){
   if (S.unsubDay) { try{S.unsubDay();}catch(e){} }
@@ -607,14 +684,20 @@ async function nextSTT(day){
     return next;
   });
 }
-async function savePatient(p){ const ma = p.ma; const data = Object.assign({}, p); delete data.ma; await withRetry(()=> S.db.collection(`bn/${shardOf(ma)}/ds`).doc(ma).set(data)); S.patients.set(ma, Object.assign({}, p)); }
+async function savePatient(p){ const ma = p.ma; const data = Object.assign({}, p, {capNhat: stamp()}); delete data.ma; await withRetry(()=> S.db.collection(`bn/${shardOf(ma)}/ds`).doc(ma).set(data)); patLocal(Object.assign({}, p, {capNhat: Date.now()})); }
+async function patUpdate(ma, patch){ await withRetry(()=> S.db.collection(`bn/${shardOf(ma)}/ds`).doc(ma).update(Object.assign({}, patch, {capNhat: stamp()}))); const p = S.patients.get(ma); if (p) patLocal(Object.assign({}, p, patch, {capNhat: Date.now()})); }
+async function patDelete(ma){
+  if (S.db._fire){ const fs = S.db._fs; await withRetry(()=> { const b = fs.batch(); b.delete(fs.doc(`bn/${shardOf(ma)}/ds/${ma}`)); b.set(fs.doc('meta/xoa'), {ds: {[ma]: stamp()}}, {merge: true}); return b.commit(); }); }
+  else await withRetry(()=> S.db.collection(`bn/${shardOf(ma)}/ds`).doc(ma).delete());
+  patLocalDel(ma);
+}
 async function saveVisit(v){ const data = Object.assign({}, v); delete data.id; await withRetry(()=> S.db.collection(visitPath(v.ngay)).doc(v.id).set(data)); }
 async function patchVisit(v, patch){ await withRetry(()=> S.db.collection(visitPath(v.ngay)).doc(v.id).update(patch)); }
 async function linkVisitToPatient(v){
   if (!v.maBN) return; const p = S.patients.get(v.maBN); if (!p) return;
   const ref = `${v.ngay}/${v.id}`; const lk = Array.isArray(p.lk) ? p.lk.slice() : [];
   if (lk.includes(ref)) return; lk.push(ref); lk.sort();
-  await withRetry(()=> S.db.collection(`bn/${shardOf(v.maBN)}/ds`).doc(v.maBN).update({lk, lanCuoi: lk[lk.length-1].slice(0,10)}));
+  await patUpdate(v.maBN, {lk, lanCuoi: lk[lk.length-1].slice(0,10)});
 }
 async function getVisitByRef(ref){
   if (S.histCache.has(ref)) return S.histCache.get(ref);
@@ -950,13 +1033,12 @@ function bindPatientPicker(q, ac, onPick, exclude, nameYear){
   bindPatientAc(q, ac, { find: t => searchPatients(t, Infinity, !!nameYear).filter(p => !(exclude||[]).includes(p.ma)), line: p => patItem(p), pick: onPick, none: 'Không tìm thấy' });
 }
 const PINFO = p => ({ten:p.ten||'', namSinh:p.namSinh||'', diaChi:p.diaChi||'', dienThoai:p.dienThoai||'', luuY:p.luuY||'', tienSu:p.tienSu||'', diUng:p.diUng||''});
-const patRef = ma => S.db.collection(`bn/${shardOf(ma)}/ds`).doc(ma);
 // Hồ sơ tạo nhầm trong ngày (chưa có lần khám nào khác) thì xóa luôn khi chuyển lượt khám sang hồ sơ cũ
 function willDropPatient(o, v){ const ref = `${v.ngay}/${v.id}`; const lk = (Array.isArray(o.lk)?o.lk:[]).filter(r => r !== ref); const made = isoDay(o.taoLuc); return !lk.length && !S.visits.some(x => x.id !== v.id && x.maBN === o.ma) && !!made && (made === v.ngay || made === isoDay(v.gioDen)); }
 // Xóa hồ sơ tạo trong ngày của lượt khám `v` (khi hủy số) nếu vẫn chưa có lần khám nào khác; trả lại mã BN
 async function dropNewPatient(v){
   const o = v.maBN && S.patients.get(v.maBN); if (!o || !willDropPatient(o, v)) return false;
-  await withRetry(()=> patRef(v.maBN).delete()); S.patients.delete(v.maBN);
+  await patDelete(v.maBN);
   if (S.pickPat && S.pickPat.ma === v.maBN) S.pickPat = null;
   await releaseMaBN(v.maBN); S._dupFor = null;
   return true;
@@ -983,8 +1065,8 @@ async function relinkVisit(v, toMa){
   const o = fromMa && S.patients.get(fromMa); let removed = false;
   if (o){
     const lk = (Array.isArray(o.lk) ? o.lk : []).filter(r => r !== ref);
-    if (willDropPatient(o, v)){ await withRetry(()=> patRef(fromMa).delete()); S.patients.delete(fromMa); removed = true; await releaseMaBN(fromMa); }
-    else if (lk.length !== (o.lk||[]).length){ await withRetry(()=> patRef(fromMa).update({lk, lanCuoi: lk.length ? lk[lk.length-1].slice(0,10) : ''})); o.lk = lk; }
+    if (willDropPatient(o, v)){ await patDelete(fromMa); removed = true; await releaseMaBN(fromMa); }
+    else if (lk.length !== (o.lk||[]).length){ await patUpdate(fromMa, {lk, lanCuoi: lk.length ? lk[lk.length-1].slice(0,10) : ''}); o.lk = lk; }
   }
   if (S.pickPat && S.pickPat.ma === fromMa && removed) S.pickPat = null;
   return {removed, fromMa};
@@ -1013,7 +1095,7 @@ async function mergePatients(srcMa, dstMa){
   for (const r of srcLk){ const [day, id] = r.split('/'); try { await withRetry(()=> S.db.collection(visitPath(day)).doc(id).update({maBN: dstMa})); } catch(e){ if (!(e && ['not-found','invalid_argument'].includes(e.code))) fail++; } S.histCache.delete(r); }
   for (const v of S.visits.filter(x => x.maBN === srcMa && !srcLk.includes(`${x.ngay}/${x.id}`))){ try { await patchVisit(v, Object.assign({maBN: dstMa}, info)); } catch(e){ fail++; } }
   if (fail) throw {code:'unavailable'}; // chưa xóa hồ sơ cũ, bấm gộp lại sẽ làm tiếp phần còn thiếu
-  await withRetry(()=> patRef(srcMa).delete()); S.patients.delete(srcMa);
+  await patDelete(srcMa);
   if (S.draft && S.draft.maBN === srcMa) S.draft.maBN = dstMa;
   if (S.pickPat && S.pickPat.ma === srcMa) S.pickPat = null;
   S._dupFor = null;
@@ -1741,7 +1823,7 @@ async function deletePatientAsk(ma){
   if (!(await confirmBox('Xóa hồ sơ?', `Hồ sơ ${ma} – ${p.ten}${p.namSinh?' ('+p.namSinh+')':''} chưa có lần khám nào sẽ bị xóa hẳn.`, 'Xóa hồ sơ'))) return;
   if (!noVisitYet(ma)){ toast(`Hồ sơ ${ma} đã có lần khám, không xóa được.`); return; }
   try {
-    await withRetry(()=> patRef(ma).delete()); S.patients.delete(ma); S._dupFor = null;
+    await patDelete(ma); S._dupFor = null;
     if (S.pickPat && S.pickPat.ma === ma) S.pickPat = null;
     await releaseMaBN(ma);
     toast(`Đã xóa hồ sơ ${ma}.`); scheduleRender();
@@ -1835,7 +1917,7 @@ async function fixPhonesAsk(){
   const list = phonesToFix(); if (!list.length) return;
   if (!(await confirmBox(`Sửa ${list.length} số điện thoại?`, `Các số chỉ có 9 chữ số (bị mất số 0 đầu khi chuyển từ Google Sheets) sẽ được thêm số 0, ví dụ ${list[0].dienThoai} → ${fixPhone(list[0].dienThoai)}.`, 'Sửa tất cả'))) return;
   let ok = 0, fail = 0;
-  for (const p of list){ try { const dt = fixPhone(p.dienThoai); await withRetry(()=> patRef(p.ma).update({dienThoai: dt})); p.dienThoai = dt; delete p._k; ok++; } catch(e){ fail++; } }
+  for (const p of list){ try { const dt = fixPhone(p.dienThoai); await patUpdate(p.ma, {dienThoai: dt}); p.dienThoai = dt; delete p._k; ok++; } catch(e){ fail++; } }
   for (const v of S.visits) { const dt = fixPhone(v.dienThoai); if (v.dienThoai && dt !== String(v.dienThoai).trim()) { try { await patchVisit(v, {dienThoai: dt}); } catch(e){} } }
   toast(fail ? `Đã sửa ${ok} số, ${fail} số lỗi.` : `Đã sửa ${ok} số điện thoại.`); S._dupFor = null; renderAll(true);
 }
@@ -2335,8 +2417,8 @@ function showLogin(msg){ $('#login').classList.add('show'); $('#lgMsg').textCont
 function bootFirebase(){
   firebase.initializeApp(window.FIREBASE_CONFIG);
   const fs = firebase.firestore();
-  try { fs.settings({ignoreUndefinedProperties:true}); } catch(e){}
-  try { fs.enablePersistence({synchronizeTabs:true}).catch(()=>{}); } catch(e){}
+  try { fs.settings({ignoreUndefinedProperties:true, cacheSizeBytes: firebase.firestore.CACHE_SIZE_UNLIMITED}); } catch(e){}
+  try { S.persistP = fs.enablePersistence({synchronizeTabs:true}).then(() => true, () => false); } catch(e){ S.persistP = Promise.resolve(false); }
   const auth = firebase.auth(); S.dl = blobDownloader();
   const em = () => $('#lgEmail').value.trim().toLowerCase(), pw = () => $('#lgPass').value;
   const fbErr = e => ({'auth/invalid-credential':'Sai email hoặc mật khẩu.','auth/wrong-password':'Sai mật khẩu.','auth/user-not-found':'Chưa có tài khoản với email này.','auth/email-already-in-use':'Email đã có tài khoản, hãy đăng nhập.','auth/weak-password':'Mật khẩu cần ít nhất 6 ký tự.','auth/invalid-email':'Email không hợp lệ.','auth/too-many-requests':'Thử quá nhiều lần, đợi một lát.','auth/network-request-failed':'Không có mạng.','auth/operation-not-allowed':'Firebase chưa bật đăng nhập bằng Email/Password (Authentication → Sign-in method).','auth/unauthorized-domain':'Tên miền web chưa được thêm vào Authentication → Settings → Authorized domains.'})[e && e.code] || ('Lỗi: ' + (e && e.code || e));
@@ -2367,7 +2449,7 @@ function bootFirebase(){
         const old = JSON.stringify(S.me); S.me = Object.assign({email}, sn.data());
         if (old !== JSON.stringify(S.me)){ $('#who').textContent = email + (S.me.quyen === 'admin' ? ' · quản trị' : ''); applyRoute(); }
       }, () => {});
-    } catch(e){ showLogin(e && e.code === 'permission-denied' ? 'Tài khoản ' + email + ' chưa được cấp quyền.' : 'Không kiểm tra được quyền (' + (e && e.code) + ').'); $('#btnOut').hidden = false; return; }
+    } catch(e){ showLogin(e && e.code === 'permission-denied' ? 'Tài khoản ' + email + ' chưa được cấp quyền.' : e && e.code === 'resource-exhausted' ? errMsg(e) : 'Không kiểm tra được quyền (' + (e && e.code) + ').'); $('#btnOut').hidden = false; return; }
     $('#login').classList.remove('show'); $('#who').textContent = email + (S.me.quyen === 'admin' ? ' · quản trị' : ''); $('#btnOut').hidden = false;
     if (S.db) return;
     S.db = { doc: p => fs.doc(p), collection: p => fs.collection(p), _fire: true, _fs: fs };
