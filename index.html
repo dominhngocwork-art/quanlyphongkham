@@ -537,6 +537,7 @@ function subscribeStatic(){
   S.db.doc('cauhinh/chung').onSnapshot(s => { if (s.exists) S.settings = Object.assign({}, DEFAULT_SETTINGS, s.data()); scheduleRender(); }, e => console.error(e));
   S.db.doc('cauhinh/trung').onSnapshot(s => { S.dupHidden = new Set((s.exists && s.data().an) || []); S._dupFor = null; if (S.route === 'benh-nhan') scheduleRender(); }, e => console.error(e));
   S.db.collection('thuoc').onSnapshot(s => { S.drugs = s.docs.map(d => Object.assign({}, d.data(), {id:d.id})).sort((a,b) => (a.thuTu??9999)-(b.thuTu??9999) || String(a.ten).localeCompare(String(b.ten),'vi')); scheduleRender(); }, e => console.error(e));
+  if (S.db._fire) { loadPatientsSmart(); return; }
   for (let i=0;i<10;i++){
     const sh = 's'+i;
     S.db.collection(`bn/${sh}/ds`).onSnapshot(s => {
@@ -544,6 +545,59 @@ function subscribeStatic(){
       const m = new Map(); Object.values(S.patShards).forEach(arr => arr.forEach(p => m.set(p.ma, p))); S.patients = m;
       scheduleRender();
     }, e => console.error(e));
+  }
+}
+/* ---- Tải hồ sơ bệnh nhân tiết kiệm lượt đọc Firebase ----
+   Trước đây mỗi lần mở app, mỗi máy đọc lại TOÀN BỘ hồ sơ (~1.500 lượt đọc).
+   Nay: lấy danh sách đã lưu sẵn trên máy (miễn phí) + chỉ tải hồ sơ mới/vừa sửa (trường capNhat).
+   Mỗi máy đọc lại toàn bộ tối đa 1 lần/ngày để tự sửa mọi sai lệch.
+   QUY ƯỚC: mọi lệnh ghi vào bn/{shard}/ds/{ma} phải kèm capNhat: serverTs(); xóa hồ sơ thì gọi markPatientDeleted(ma). */
+const BN_FULL_KEY = 'pk-bn-fullsync', BN_FULL_EVERY = 24 * 3600e3;
+function serverTs(){ return (S.db && S.db._fire && window.firebase) ? firebase.firestore.FieldValue.serverTimestamp() : new Date().toISOString(); }
+function tsMs(t){ if (!t) return 0; if (typeof t.toMillis === 'function') return t.toMillis(); const n = Date.parse(t); return isNaN(n) ? 0 : n; }
+const xoaKey = ma => String(ma).replace(/\./g, '~');
+async function markPatientDeleted(ma){
+  if (!ma) return;
+  try { await withRetry(()=> S.db.doc('meta/xoa').set({m: {[xoaKey(ma)]: serverTs()}}, {merge: true})); } catch(e){ console.warn('markPatientDeleted', e); }
+}
+function applyPatientDoc(map, d){
+  if (!d.exists) { map.delete(d.id); return; }
+  map.set(d.id, Object.assign({}, d.data(), {ma: d.id}));
+}
+async function loadPatientsSmart(force){
+  const fs = S.db._fs;
+  (S._bnUnsubs || []).forEach(u => { try { u(); } catch(e){} }); S._bnUnsubs = [];
+  const lastFull = +lsGet(BN_FULL_KEY) || 0;
+  let full = !!force || (Date.now() - lastFull > BN_FULL_EVERY);
+  const shards = Array.from({length:10}, (_, i) => `bn/s${i}/ds`);
+  const readAll = async src => { const out = []; for (const c of shards){ const sn = await fs.collection(c).get({source: src}); sn.docs.forEach(d => out.push(d)); } return out; };
+  let docs = [];
+  if (!full){
+    try { docs = await readAll('cache'); } catch(e){ docs = []; }
+    if (!docs.length) full = true;   // máy mới / đã xóa bộ nhớ trình duyệt
+  }
+  if (full){
+    try { docs = await readAll('server'); lsSet(BN_FULL_KEY, String(Date.now())); }
+    catch(e){ console.error(e); if (!docs.length){ try { docs = await readAll('cache'); } catch(_){} } }
+  }
+  const m = new Map(); let maxTs = 0;
+  docs.forEach(d => { applyPatientDoc(m, d); maxTs = Math.max(maxTs, tsMs(d.data() && d.data().capNhat)); });
+  S.patients = m; S._bnDeleted = S._bnDeleted || {}; applyDeletions(); scheduleRender();
+  const since = firebase.firestore.Timestamp.fromMillis(Math.max(0, maxTs - 60e3));   // lùi 1 phút cho chắc
+  shards.forEach(c => {
+    const u = fs.collection(c).where('capNhat', '>', since).onSnapshot(sn => {
+      sn.docChanges().forEach(ch => { if (ch.type === 'removed') { if (!S.patients.get(ch.doc.id) || tsMs(S.patients.get(ch.doc.id).capNhat) <= tsMs(ch.doc.data().capNhat)) S.patients.delete(ch.doc.id); } else applyPatientDoc(S.patients, ch.doc); });
+      applyDeletions(); S._dupFor = null; scheduleRender();
+    }, e => console.error(e));
+    S._bnUnsubs.push(u);
+  });
+  if (!S._xoaSub) S._xoaSub = S.db.doc('meta/xoa').onSnapshot(sn => { S._bnDeleted = (sn.exists && sn.data().m) || {}; applyDeletions(); S._dupFor = null; scheduleRender(); }, e => console.error(e));
+}
+function applyDeletions(){
+  const del = S._bnDeleted || {};
+  for (const k of Object.keys(del)){
+    const ma = k.replace(/~/g, '.'); const p = S.patients.get(ma); if (!p) continue;
+    if (tsMs(p.capNhat) <= tsMs(del[k])) S.patients.delete(ma);
   }
 }
 function subscribeDay(){
@@ -604,14 +658,14 @@ async function nextSTT(day){
     return next;
   });
 }
-async function savePatient(p){ const ma = p.ma; const data = Object.assign({}, p); delete data.ma; await withRetry(()=> S.db.collection(`bn/${shardOf(ma)}/ds`).doc(ma).set(data)); S.patients.set(ma, Object.assign({}, p)); }
+async function savePatient(p){ const ma = p.ma; const data = Object.assign({}, p); delete data.ma; delete data._k; data.capNhat = serverTs(); await withRetry(()=> S.db.collection(`bn/${shardOf(ma)}/ds`).doc(ma).set(data)); S.patients.set(ma, Object.assign({}, p)); }
 async function saveVisit(v){ const data = Object.assign({}, v); delete data.id; await withRetry(()=> S.db.collection(visitPath(v.ngay)).doc(v.id).set(data)); }
 async function patchVisit(v, patch){ await withRetry(()=> S.db.collection(visitPath(v.ngay)).doc(v.id).update(patch)); }
 async function linkVisitToPatient(v){
   if (!v.maBN) return; const p = S.patients.get(v.maBN); if (!p) return;
   const ref = `${v.ngay}/${v.id}`; const lk = Array.isArray(p.lk) ? p.lk.slice() : [];
   if (lk.includes(ref)) return; lk.push(ref); lk.sort();
-  await withRetry(()=> S.db.collection(`bn/${shardOf(v.maBN)}/ds`).doc(v.maBN).update({lk, lanCuoi: lk[lk.length-1].slice(0,10)}));
+  await withRetry(()=> S.db.collection(`bn/${shardOf(v.maBN)}/ds`).doc(v.maBN).update({lk, lanCuoi: lk[lk.length-1].slice(0,10), capNhat: serverTs()}));
 }
 async function getVisitByRef(ref){
   if (S.histCache.has(ref)) return S.histCache.get(ref);
@@ -953,7 +1007,7 @@ function willDropPatient(o, v){ const ref = `${v.ngay}/${v.id}`; const lk = (Arr
 // Xóa hồ sơ tạo trong ngày của lượt khám `v` (khi hủy số) nếu vẫn chưa có lần khám nào khác; trả lại mã BN
 async function dropNewPatient(v){
   const o = v.maBN && S.patients.get(v.maBN); if (!o || !willDropPatient(o, v)) return false;
-  await withRetry(()=> patRef(v.maBN).delete()); S.patients.delete(v.maBN);
+  await withRetry(()=> patRef(v.maBN).delete()); S.patients.delete(v.maBN); await markPatientDeleted(v.maBN);
   if (S.pickPat && S.pickPat.ma === v.maBN) S.pickPat = null;
   await releaseMaBN(v.maBN); S._dupFor = null;
   return true;
@@ -980,8 +1034,8 @@ async function relinkVisit(v, toMa){
   const o = fromMa && S.patients.get(fromMa); let removed = false;
   if (o){
     const lk = (Array.isArray(o.lk) ? o.lk : []).filter(r => r !== ref);
-    if (willDropPatient(o, v)){ await withRetry(()=> patRef(fromMa).delete()); S.patients.delete(fromMa); removed = true; await releaseMaBN(fromMa); }
-    else if (lk.length !== (o.lk||[]).length){ await withRetry(()=> patRef(fromMa).update({lk, lanCuoi: lk.length ? lk[lk.length-1].slice(0,10) : ''})); o.lk = lk; }
+    if (willDropPatient(o, v)){ await withRetry(()=> patRef(fromMa).delete()); S.patients.delete(fromMa); await markPatientDeleted(fromMa); removed = true; await releaseMaBN(fromMa); }
+    else if (lk.length !== (o.lk||[]).length){ await withRetry(()=> patRef(fromMa).update({lk, lanCuoi: lk.length ? lk[lk.length-1].slice(0,10) : '', capNhat: serverTs()})); o.lk = lk; }
   }
   if (S.pickPat && S.pickPat.ma === fromMa && removed) S.pickPat = null;
   return {removed, fromMa};
@@ -1010,7 +1064,7 @@ async function mergePatients(srcMa, dstMa){
   for (const r of srcLk){ const [day, id] = r.split('/'); try { await withRetry(()=> S.db.collection(visitPath(day)).doc(id).update({maBN: dstMa})); } catch(e){ if (!(e && ['not-found','invalid_argument'].includes(e.code))) fail++; } S.histCache.delete(r); }
   for (const v of S.visits.filter(x => x.maBN === srcMa && !srcLk.includes(`${x.ngay}/${x.id}`))){ try { await patchVisit(v, Object.assign({maBN: dstMa}, info)); } catch(e){ fail++; } }
   if (fail) throw {code:'unavailable'}; // chưa xóa hồ sơ cũ, bấm gộp lại sẽ làm tiếp phần còn thiếu
-  await withRetry(()=> patRef(srcMa).delete()); S.patients.delete(srcMa);
+  await withRetry(()=> patRef(srcMa).delete()); S.patients.delete(srcMa); await markPatientDeleted(srcMa);
   if (S.draft && S.draft.maBN === srcMa) S.draft.maBN = dstMa;
   if (S.pickPat && S.pickPat.ma === srcMa) S.pickPat = null;
   S._dupFor = null;
@@ -1718,12 +1772,13 @@ function rBenhNhan(){
   const per = 50, pages = Math.max(1, Math.ceil(all.length/per)); S.bnPage = Math.min(S.bnPage, pages-1);
   const list = all.slice(S.bnPage*per, S.bnPage*per+per);
   const adm = isAdmin(); const dups = adm ? dupGroups() : []; const badPh = adm ? phonesToFix() : [];
-  el.innerHTML = `<div class="card"><h2>Hồ sơ bệnh nhân <span class="hint">${fmt(S.patients.size)} bệnh nhân</span><span class="sp"></span>${dups.length?`<button class="btn sm" id="bnDup" title="Các hồ sơ cùng tên và năm sinh (hoặc cùng tên và SĐT)">Hồ sơ trùng (${dups.length})</button>`:''}${badPh.length?`<button class="btn sm" id="bnPh" title="Số điện thoại 9 chữ số bị mất số 0 đầu khi chuyển từ Google Sheets">SĐT thiếu số 0 (${badPh.length})</button>`:''}<button class="btn sm" id="bnEx" ${S.dl?'':'disabled'}>⬇ Xuất Excel</button></h2>
+  el.innerHTML = `<div class="card"><h2>Hồ sơ bệnh nhân <span class="hint">${fmt(S.patients.size)} bệnh nhân</span><span class="sp"></span>${S.db && S.db._fire ? `<button class="btn sm" id="bnResync" title="Tải lại toàn bộ hồ sơ từ máy chủ (tốn khoảng 1 lượt đọc cho mỗi hồ sơ). Chỉ cần khi thấy thiếu hoặc sai hồ sơ.">Đồng bộ lại</button>` : ''}${dups.length?`<button class="btn sm" id="bnDup" title="Các hồ sơ cùng tên và năm sinh (hoặc cùng tên và SĐT)">Hồ sơ trùng (${dups.length})</button>`:''}${badPh.length?`<button class="btn sm" id="bnPh" title="Số điện thoại 9 chữ số bị mất số 0 đầu khi chuyển từ Google Sheets">SĐT thiếu số 0 (${badPh.length})</button>`:''}<button class="btn sm" id="bnEx" ${S.dl?'':'disabled'}>⬇ Xuất Excel</button></h2>
     <input type="search" id="bnQ" placeholder="Tìm theo tên, năm sinh, địa chỉ, SĐT, mã BN…" value="${esc(q)}" style="margin-bottom:10px">
     ${list.length ? `<div class="scroll"><table><thead><tr><th>Mã BN</th><th>Họ tên</th><th>NS</th><th>Địa chỉ</th><th>Điện thoại</th><th>Tiền sử</th><th>Dị ứng</th><th class="r">Số lần khám</th><th>Gần nhất</th></tr></thead><tbody>
     ${list.map(p => `<tr class="click" data-m="${esc(p.ma)}"><td class="sm num">${esc(p.ma)}</td><td><b>${esc(p.ten)}</b></td><td class="num">${esc(p.namSinh)}</td><td class="sm">${esc(p.diaChi)}</td><td class="num sm">${esc(p.dienThoai)}</td><td class="sm">${esc(p.tienSu)}</td><td class="sm">${esc(p.diUng)}</td><td class="r num">${(p.lk||[]).length}</td><td class="num sm">${p.lanCuoi?viDate(p.lanCuoi):''}</td></tr>`).join('')}</tbody></table></div>
     <div class="row" style="margin-top:10px"><span class="sm grow">${fmt(all.length)} kết quả · trang ${S.bnPage+1}/${pages}</span><button class="btn sm" id="bnPrev" ${S.bnPage?'':'disabled'}>‹ Trước</button><button class="btn sm" id="bnNext" ${S.bnPage<pages-1?'':'disabled'}>Sau ›</button></div>`
     : `<div class="empty"><h3>${S.patients.size?'Không tìm thấy':'Chưa có hồ sơ bệnh nhân'}</h3><p>${S.patients.size?'Thử từ khóa khác.':'Bệnh nhân được tạo khi phát số ở mục Tiếp đón, hoặc nhập từ Google Sheets cũ ở mục Cài đặt.'}</p></div>`}</div>`;
+  const rs = $('#bnResync'); if (rs) rs.onclick = async () => { rs.disabled = true; rs.textContent = 'Đang đồng bộ…'; await loadPatientsSmart(true); toast('Đã đồng bộ lại ' + fmt(S.patients.size) + ' hồ sơ.'); };
   const qi = $('#bnQ'); qi.oninput = () => { S.bnSearch = qi.value; S.bnPage = 0; clearTimeout(qi._t); qi._t = setTimeout(()=>{ rBenhNhan(); const n=$('#bnQ'); n.focus(); n.setSelectionRange(n.value.length,n.value.length); }, 250); };
   $$('#v-benh-nhan tr[data-m]').forEach(tr => tr.onclick = () => patientModal(tr.dataset.m));
   const bd = $('#bnDup'); if (bd) bd.onclick = dupListModal;
@@ -1738,7 +1793,7 @@ async function deletePatientAsk(ma){
   if (!(await confirmBox('Xóa hồ sơ?', `Hồ sơ ${ma} – ${p.ten}${p.namSinh?' ('+p.namSinh+')':''} chưa có lần khám nào sẽ bị xóa hẳn.`, 'Xóa hồ sơ'))) return;
   if (!noVisitYet(ma)){ toast(`Hồ sơ ${ma} đã có lần khám, không xóa được.`); return; }
   try {
-    await withRetry(()=> patRef(ma).delete()); S.patients.delete(ma); S._dupFor = null;
+    await withRetry(()=> patRef(ma).delete()); S.patients.delete(ma); await markPatientDeleted(ma); S._dupFor = null;
     if (S.pickPat && S.pickPat.ma === ma) S.pickPat = null;
     await releaseMaBN(ma);
     toast(`Đã xóa hồ sơ ${ma}.`); scheduleRender();
@@ -1832,7 +1887,7 @@ async function fixPhonesAsk(){
   const list = phonesToFix(); if (!list.length) return;
   if (!(await confirmBox(`Sửa ${list.length} số điện thoại?`, `Các số chỉ có 9 chữ số (bị mất số 0 đầu khi chuyển từ Google Sheets) sẽ được thêm số 0, ví dụ ${list[0].dienThoai} → ${fixPhone(list[0].dienThoai)}.`, 'Sửa tất cả'))) return;
   let ok = 0, fail = 0;
-  for (const p of list){ try { const dt = fixPhone(p.dienThoai); await withRetry(()=> patRef(p.ma).update({dienThoai: dt})); p.dienThoai = dt; delete p._k; ok++; } catch(e){ fail++; } }
+  for (const p of list){ try { const dt = fixPhone(p.dienThoai); await withRetry(()=> patRef(p.ma).update({dienThoai: dt, capNhat: serverTs()})); p.dienThoai = dt; delete p._k; ok++; } catch(e){ fail++; } }
   for (const v of S.visits) { const dt = fixPhone(v.dienThoai); if (v.dienThoai && dt !== String(v.dienThoai).trim()) { try { await patchVisit(v, {dienThoai: dt}); } catch(e){} } }
   toast(fail ? `Đã sửa ${ok} số, ${fail} số lỗi.` : `Đã sửa ${ok} số điện thoại.`); S._dupFor = null; renderAll(true);
 }
