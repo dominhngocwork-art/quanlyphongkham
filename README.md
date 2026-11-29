@@ -1,6 +1,6 @@
 # Quản lý phòng khám
 
-Web app quản lý phòng khám: **Tiếp đón (phát số) → Khám bệnh (kê đơn) → Soạn thuốc → Quản lý trong ngày**, kèm hồ sơ bệnh nhân, danh mục thuốc và thống kê.
+Web app quản lý phòng khám: **Tiếp đón (phát số) → Khám bệnh (kê đơn) → Soạn thuốc → Quản lý trong ngày**, kèm hồ sơ bệnh nhân, bệnh án ngoại trú (mẫu MS 15/BV-01), danh mục thuốc và thống kê.
 
 - **Giao diện** chạy trên **Firebase Hosting** tại **https://vungbuoc2911.web.app** (miễn phí). Mỗi lần nhánh `main` thay đổi, GitHub Actions tự đăng bản mới (file `.github/workflows/deploy-firebase.yml`, cần secret `FIREBASE_SERVICE_ACCOUNT`; site `vungbuoc2911` phải được tạo trong Firebase Hosting và `vungbuoc2911.web.app` phải có trong Authentication → Authorized domains).
 - **Dữ liệu** (bệnh nhân, toa thuốc, cài đặt) lưu trên **Firebase Firestore** của Google (miễn phí ở mức sử dụng của phòng khám).
@@ -58,7 +58,8 @@ Cần làm 3 phần, mỗi phần chỉ làm một lần: **Firebase** → **Git
 ## Phân quyền
 
 - **Quản trị viên** (nên có 1–2 người): vào được mọi mục, sửa danh mục thuốc, cài đặt, nhập/sao lưu dữ liệu và phân quyền.
-- **Nhân viên**: chỉ thấy các mục được tích ở **Cài đặt → Người dùng & phân quyền**. Mặc định: Tiếp đón, Khám bệnh, Soạn thuốc, Bệnh nhân. Các mục *Quản lý trong ngày, Danh mục thuốc, Thống kê* bị khóa trừ khi quản trị viên tích cho từng người. Mục *Cài đặt* chỉ dành cho quản trị viên.
+- **Nhân viên**: chỉ thấy các mục được tích ở **Cài đặt → Người dùng & phân quyền**. Mặc định: Tiếp đón, Khám bệnh, Soạn thuốc, Bệnh nhân. Các mục *Quản lý trong ngày, Bệnh án điện tử, Danh mục thuốc, Thống kê* bị khóa trừ khi quản trị viên tích cho từng người (mục *Bệnh án điện tử* tích cho các bác sĩ). Mục *Cài đặt* chỉ dành cho quản trị viên.
+- Bệnh án ngoại trú: từ bản có mục *Bệnh án điện tử*, chủ dự án Firebase nên dán lại `firestore.rules` (bước 1.6) để máy chủ chỉ cho quản trị viên và người có mục này đọc, sửa bệnh án; bệnh án đã hoàn thành không ai xóa được. Chưa dán lại thì app vẫn chạy bình thường, nhưng máy chủ chưa chặn nhân viên khác đọc bệnh án.
 - Đổi vai trò/quyền rồi bấm **Lưu** trên dòng của người đó; có hiệu lực ngay trên máy của họ. Luôn phải còn ít nhất một quản trị viên.
 - Lưu ý: nhân viên kê đơn/soạn thuốc vẫn thấy tiền của từng toa họ làm; khóa mục chỉ ngăn xem tổng hợp doanh thu, thống kê và sửa danh mục thuốc.
 
@@ -69,6 +70,7 @@ Cần làm 3 phần, mỗi phần chỉ làm một lần: **Firebase** → **Git
 - Mỗi người mở cùng một địa chỉ web trên máy của mình, đăng nhập một lần (trình duyệt nhớ).
 - Trên điện thoại: mở web bằng Chrome/Safari → **Thêm vào màn hình chính** để dùng như app.
 - Cần có mạng Internet để phát số và gửi toa.
+- Bệnh án ngoại trú: mỗi lượt khám đã gửi toa có một bệnh án chờ điền ở tab **Bệnh án điện tử**. App điền sẵn phần hành chính, tiền sử, chẩn đoán và thuốc đã kê; bác sĩ khám tự điền phần hỏi bệnh, khám bệnh rồi bấm **Hoàn thành** (app cấp số ngoại trú), sau đó **In bệnh án** để ký tay.
 
 ## Sửa đổi sau này
 
@@ -77,6 +79,7 @@ Cần làm 3 phần, mỗi phần chỉ làm một lần: **Firebase** → **Git
 | Giá thuốc, thêm thuốc, đánh dấu hết thuốc | Tab **Danh mục thuốc** |
 | Hồ sơ bệnh nhân | Tab **Bệnh nhân** |
 | Phí khám, khoản cộng thêm, bác sĩ, tên phòng khám, lời dặn | Tab **Cài đặt** |
+| Sở Y tế, khoa, người ký ô Giám đốc trên bệnh án in | **Cài đặt → Bệnh án ngoại trú** |
 | Thêm/xóa người dùng, phân quyền | **Cài đặt → Người dùng & phân quyền** (chỉ quản trị viên) |
 | Chức năng, giao diện | Sửa `index.html` (nhờ Claude sửa), rồi trên GitHub mở file → biểu tượng ✏️ hoặc *Add file → Upload files* để thay file mới → Commit. Web cập nhật sau 1–2 phút, **dữ liệu giữ nguyên**. |
 
@@ -88,7 +91,7 @@ Cần làm 3 phần, mỗi phần chỉ làm một lần: **Firebase** → **Git
 
 ## Sao lưu
 
-- Hằng tuần/tháng: **Xuất Excel** ở tab Bệnh nhân, Quản lý trong ngày, Thống kê; lưu vào Google Drive.
+- Hằng tuần/tháng: **Xuất Excel** ở tab Bệnh nhân, Quản lý trong ngày, Thống kê; lưu vào Google Drive. Nút **Sao lưu toàn bộ ra Excel** ở **Cài đặt** có thêm trang *Bệnh án ngoại trú*.
 - Firebase gói Blaze có thể bật **sao lưu tự động** (Firestore → Disaster recovery / Backups).
 
 ## Bảo mật dữ liệu bệnh nhân

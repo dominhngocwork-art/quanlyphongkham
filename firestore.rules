@@ -35,10 +35,20 @@ service cloud.firestore {
     match /cauhinh/{id} { allow read: if isStaff(); allow write: if isAdmin(); }
     match /thuoc/{id}   { allow read: if isStaff(); allow write: if hasTab('thuoc'); }
 
-    // Bộ đếm mã BN / số thứ tự, hồ sơ bệnh nhân, lượt khám: nhân viên dùng hằng ngày
+    // Bộ đếm mã BN / số thứ tự / số ngoại trú, hồ sơ bệnh nhân, lượt khám: nhân viên dùng hằng ngày
     match /meta/{id}    { allow read, write: if isStaff(); }
     match /ngay/{id}    { allow read, write: if isStaff(); }
     match /bn/{shard}/ds/{ma}  { allow read, write: if isStaff(); }
-    match /kham/{ngay}/ds/{id} { allow read, write: if isStaff(); }
+    match /kham/{ngay}/ds/{id} {
+      allow read, write: if ngay != 'benhan' && isStaff();
+      // Bệnh án ngoại trú (kham/benhan/ds/{mã lượt khám}), mục "Bệnh án điện tử":
+      // - máy gửi toa tạo bệnh án "chờ điền", nhân viên nào gửi toa cũng tạo được;
+      // - chỉ quản trị viên và người được cấp mục "Bệnh án điện tử" đọc, điền, sửa;
+      // - bệnh án chưa ai điền xóa được khi hủy số; bệnh án đã hoàn thành không ai xóa được.
+      allow create: if ngay == 'benhan' && isStaff() && request.resource.data.trangThai == 'cho';
+      allow read, create, update: if ngay == 'benhan' && hasTab('benh-an');
+      allow delete: if ngay == 'benhan' && isStaff() && resource.data.trangThai == 'cho';
+      allow delete: if ngay == 'benhan' && hasTab('benh-an') && resource.data.trangThai != 'xong';
+    }
   }
 }
