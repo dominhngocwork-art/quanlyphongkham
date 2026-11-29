@@ -345,6 +345,37 @@ details > summary.qh > span:first-child::before{content:'▸';display:inline-blo
 .dup-g label{display:flex;gap:10px;align-items:flex-start;padding:6px 0;cursor:pointer;border-bottom:1px solid var(--grid)}
 .dup-g label:last-child{border-bottom:0}
 .dup-g input[type=radio]{margin-top:4px;width:16px;height:16px;flex:none}
+/* Bệnh án điện tử */
+nav.tabs a .cnt.due{background:var(--warn-bg);color:var(--warn-ink)}
+.chip.ba-cho{background:var(--warn-bg);color:var(--warn-ink)}
+.chip.ba-nhap{background:var(--info-bg);color:var(--info-ink)}
+.chip.ba-xong{background:var(--ok-bg);color:var(--ok-ink)}
+.ba-intro{margin:-6px 0 12px}
+.ba-hd{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
+#baRows .nw{white-space:nowrap}
+.ba-due{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:10px;padding:7px 10px;border-radius:8px;background:var(--warn-bg);color:var(--warn-ink);font-weight:600;font-size:12px;text-decoration:none}
+.ba-due b{min-width:28px;text-align:center;padding:0 8px;border-radius:8px;background:var(--surface);font-size:14px}
+.ba-bar{position:sticky;top:var(--hdrH,96px);z-index:5;display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:var(--surface);padding:10px 0;margin:-8px 0 4px;border-bottom:1px solid var(--border)}
+.ba-bar .sp{flex:1}
+.ba-who{display:flex;gap:10px;align-items:center;min-width:0}
+.ba-who .stt{background:#d93025;color:#fff;font-weight:800;font-size:18px;line-height:1.3;padding:1px 12px;border-radius:8px}
+.ba-ed h3{font-size:13.5px;margin:16px 0 8px;padding-bottom:4px;border-bottom:1px solid var(--grid);display:flex;gap:8px;align-items:baseline}
+.ba-ed h3 .hint{font-weight:400;color:var(--muted);font-size:12px}
+.ba-g{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px 12px}
+.ba-g.ba-g1{grid-template-columns:1fr}
+.ba-g .s2{grid-column:span 2}.ba-g .s3{grid-column:span 3}.ba-g .s4{grid-column:1/-1}
+.ba-f,.ba-ro{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--text-2);font-weight:500;min-width:0}
+.ba-f .req{color:var(--danger);font-style:normal}
+.ba-f em{font-style:normal;font-weight:400;color:var(--muted)}
+.ba-f input,.ba-f textarea{font-weight:400;color:var(--text)}
+.ba-f.miss input,.ba-f.miss textarea{border-color:var(--danger);box-shadow:0 0 0 1px var(--danger) inset}
+.ba-ro b{min-height:36px;display:flex;align-items:center;padding:4px 10px;border-radius:8px;background:var(--surface-2);color:var(--text);font-weight:600}
+.ba-rd{display:flex;gap:6px 14px;flex-wrap:wrap;min-height:36px;align-items:center;color:var(--text);font-weight:400}
+.ba-kb{display:grid;grid-template-columns:1fr 300px;gap:12px;align-items:start}
+.ba-vit{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:10px;border:1px solid var(--border);border-radius:10px;background:var(--surface-2)}
+.ba-ed textarea[disabled],.ba-ed input[disabled]{background:var(--surface-2);color:var(--text);opacity:1}
+.ba-ls{margin-top:10px}.ba-ls summary{cursor:pointer}
+@media (max-width:860px){.ba-g{grid-template-columns:1fr 1fr}.ba-g .s3{grid-column:1/-1}.ba-kb{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -365,6 +396,7 @@ details > summary.qh > span:first-child::before{content:'▸';display:inline-blo
       <a href="#soan-thuoc" data-r="soan-thuoc">Soạn thuốc<span class="cnt" id="cnt-soan" hidden></span></a>
       <a href="#trong-ngay" data-r="trong-ngay">Quản lý trong ngày</a>
       <a href="#benh-nhan" data-r="benh-nhan">Bệnh nhân</a>
+      <a href="#benh-an" data-r="benh-an" title="Bệnh án ngoại trú: số là bệnh án còn chờ điền">Bệnh án điện tử<span class="cnt due" id="cnt-ba" hidden></span></a>
       <a href="#thuoc" data-r="thuoc">Danh mục thuốc</a>
       <a href="#thong-ke" data-r="thong-ke">Thống kê</a>
       <a href="#cai-dat" data-r="cai-dat">Cài đặt</a>
@@ -378,6 +410,7 @@ details > summary.qh > span:first-child::before{content:'▸';display:inline-blo
   <section class="page" id="v-soan-thuoc" hidden></section>
   <section class="page" id="v-trong-ngay" hidden></section>
   <section class="page" id="v-benh-nhan" hidden></section>
+  <section class="page" id="v-benh-an" hidden></section>
   <section class="page" id="v-thuoc" hidden></section>
   <section class="page" id="v-thong-ke" hidden></section>
   <section class="page" id="v-cai-dat" hidden></section>
@@ -518,7 +551,7 @@ function LocalDB(){
 }
 
 /* ================= state ================= */
-const DEFAULT_SETTINGS = { tenPK:'Phòng khám', diaChi:'', dienThoai:'', phiKham:50000, phuThu:50000, phuThuMacDinh:false, bacSi:[], loiDan:'Uống thuốc đúng hướng dẫn. Tái khám khi hết thuốc hoặc khi có bất thường.', lichKham:'', lienHe:'', inGia:false, khoGiay:'A5', temRong:50, temCao:30 };
+const DEFAULT_SETTINGS = { tenPK:'Phòng khám', diaChi:'', dienThoai:'', phiKham:50000, phuThu:50000, phuThuMacDinh:false, bacSi:[], loiDan:'Uống thuốc đúng hướng dẫn. Tái khám khi hết thuốc hoặc khi có bất thường.', lichKham:'', lienHe:'', inGia:false, khoGiay:'A5', temRong:50, temCao:30, soYTe:'', khoaBA:'', tinhBA:'', giamDocBA:'' };
 const BIG_BILL = 1000000; // toa từ 1 triệu được tô nổi bật ở quầy thuốc (như định dạng có điều kiện của Dashboard cũ)
 const S = {
   db:null, dl:null, mode:'loading',
@@ -528,7 +561,8 @@ const S = {
   selKham: null, selSoan: null, draft: null, histCache: new Map(),
   bacSi: lsGet('pk-bacsi') || '',
   tdFilter:'all', bnSearch:'', bnPage:0, drugSearch:'', tkMode:'thang', tkYear:new Date().getFullYear(), tkMonth:new Date().getMonth()+1, tkData:null,
-  pickPat:null, tdStt:'', tdEdit:null, tdForm:null, tdChg:false, tdChgM:false, khEdit:false, khPick:null, khVals:{}, imp:null, dupHidden: new Set()
+  pickPat:null, tdStt:'', tdEdit:null, tdForm:null, tdChg:false, tdChgM:false, khEdit:false, khPick:null, khVals:{}, imp:null, dupHidden: new Set(),
+  ba: {view:'cho', day: todayStr(), bs: null, pend: [], dayDocs: [], pOk: false, dOk: false, dFor: '', unP: null, unD: null, dv: null, open: null, form: null, dirty: false}
 };
 function lsGet(k){ try { return localStorage.getItem(k); } catch(e){ return null; } }
 function lsSet(k,v){ try { localStorage.setItem(k,v); } catch(e){} }
@@ -549,6 +583,7 @@ function subscribeStatic(){
   S.db.doc('cauhinh/trung').onSnapshot(s => { S.dupHidden = new Set((s.exists && s.data().an) || []); S._dupFor = null; if (S.route === 'benh-nhan') scheduleRender(); }, e => console.error(e));
   S.db.collection('thuoc').onSnapshot(s => { S.drugs = s.docs.map(d => Object.assign({}, d.data(), {id:d.id})).sort((a,b) => (a.thuTu??9999)-(b.thuTu??9999) || String(a.ten).localeCompare(String(b.ten),'vi')); scheduleRender(); }, e => console.error(e));
   subscribePatients();
+  baSubscribe();
 }
 /* ---- Hồ sơ bệnh nhân: mỗi máy tải đủ một lần mỗi ngày, ngoài ra chỉ đọc hồ sơ mới sửa ----
    Mỗi hồ sơ đọc từ máy chủ tính 1 lượt vào hạn mức Firebase. Trước đây mỗi lần mở app, và mỗi lần mất kết nối quá 30 phút,
@@ -649,6 +684,7 @@ function subscribeDay(){
   const q = S.db.collection(visitPath(S.day));
   // Firebase: báo cả khi chỉ có "đã xác nhận với máy chủ" (dữ liệu không đổi, ví dụ ngày chưa có lượt khám)
   S.unsubDay = S.db._fire ? q.onSnapshot({includeMetadataChanges: true}, onData, onErr) : q.onSnapshot(onData, onErr);
+  baSubscribe();
 }
 async function withLease(path, fn){
   if (S.db._fire){ const real = S.db._fs.doc(path); return withRetry(() => S.db._fs.runTransaction(tx => fn({ get: () => tx.get(real), set: d => { tx.set(real, d); return Promise.resolve(); } }))); }
@@ -716,8 +752,8 @@ async function getVisitByRef(ref){
 }
 
 /* ================= routing ================= */
-const ROUTES = ['tiep-don','kham-benh','soan-thuoc','trong-ngay','benh-nhan','thuoc','thong-ke','cai-dat'];
-const TAB_LABELS = {'tiep-don':'Tiếp đón','kham-benh':'Khám bệnh','soan-thuoc':'Soạn thuốc','trong-ngay':'Quản lý trong ngày','benh-nhan':'Bệnh nhân','thuoc':'Danh mục thuốc','thong-ke':'Thống kê','cai-dat':'Cài đặt'};
+const ROUTES = ['tiep-don','kham-benh','soan-thuoc','trong-ngay','benh-nhan','benh-an','thuoc','thong-ke','cai-dat'];
+const TAB_LABELS = {'tiep-don':'Tiếp đón','kham-benh':'Khám bệnh','soan-thuoc':'Soạn thuốc','trong-ngay':'Quản lý trong ngày','benh-nhan':'Bệnh nhân','benh-an':'Bệnh án điện tử','thuoc':'Danh mục thuốc','thong-ke':'Thống kê','cai-dat':'Cài đặt'};
 const DEFAULT_STAFF_TABS = ['tiep-don','kham-benh','soan-thuoc','benh-nhan'];
 const isAdmin = () => !(S.db && S.db._fire) || (S.me && S.me.quyen === 'admin');
 function staffTabs(me){ return Array.isArray(me && me.tabs) ? me.tabs : DEFAULT_STAFF_TABS; }
@@ -728,14 +764,18 @@ function canTab(r){
   return r !== 'cai-dat' && staffTabs(S.me).includes(r);
 }
 function applyRoute(){
+  const prev = S.route;
   const h = (location.hash||'').slice(1); S.route = ROUTES.includes(h) ? h : 'tiep-don';
   $$('#tabs a').forEach(a => { a.hidden = !canTab(a.dataset.r); });
   if (!canTab(S.route)){ const first = ROUTES.find(canTab); if (first && first !== S.route){ if (h) toast('Bạn không có quyền vào mục “' + TAB_LABELS[S.route] + '”.'); S.route = first; history.replaceState(null, '', '#' + first); } }
   ROUTES.forEach(r => { $('#v-'+r).hidden = r !== S.route; });
   $$('#tabs a').forEach(a => a.classList.toggle('on', a.dataset.r === S.route));
   const on = $('#tabs a.on'); if (on && on.scrollIntoView) try { on.scrollIntoView({block:'nearest', inline:'nearest'}); } catch(e){}
+  if (prev === 'benh-an' && S.route !== 'benh-an' && S.ba.open && S.ba.dirty) baSave(false, true); // rời tab khi bệnh án chưa lưu: tự lưu nháp
+  baSubscribe();
   renderAll(true);
 }
+window.addEventListener('beforeunload', e => { if (S.ba && S.ba.open && S.ba.dirty){ e.preventDefault(); e.returnValue = ''; } });
 window.addEventListener('hashchange', applyRoute);
 
 /* ================= render dispatcher ================= */
@@ -743,17 +783,19 @@ let lastRoute = null;
 function renderAll(force){
   $('#hName').textContent = S.settings.tenPK || 'Phòng khám';
   const nk = S.visits.filter(v => v.trangThai==='cho-kham').length, ns = S.visits.filter(v => v.trangThai==='cho-soan').length;
-  const ck = $('#cnt-kham'), cs = $('#cnt-soan'); ck.hidden = !nk; ck.textContent = nk; cs.hidden = !ns; cs.textContent = ns;
+  const ck = $('#cnt-kham'), cs = $('#cnt-soan'); ck.hidden = !nk; ck.textContent = nk; cs.hidden = !ns; cs.textContent = ns; baBadge();
   if (S.mode === 'loading'){ $('#v-'+S.route).innerHTML = '<div class="card empty">Đang tải…</div>'; return; }
   // avoid clobbering active text inputs on live updates
   const ae = document.activeElement; const typing = ae && /INPUT|TEXTAREA|SELECT/.test(ae.tagName) && $('#v-'+S.route).contains(ae);
-  if (!force && typing && lastRoute === S.route && ['tiep-don','kham-benh','benh-nhan','thuoc','cai-dat'].includes(S.route)){ softUpdate(); return; }
+  if (!force && typing && lastRoute === S.route && ['tiep-don','kham-benh','benh-nhan','benh-an','thuoc','cai-dat'].includes(S.route)){ softUpdate(); return; }
+  if (!force && lastRoute === S.route && S.route === 'benh-an' && S.ba.open) return; // đang điền bệnh án: không dựng lại khung khi có dữ liệu mới
   lastRoute = S.route;
-  ({ 'tiep-don':rTiepDon, 'kham-benh':rKham, 'soan-thuoc':rSoan, 'trong-ngay':rTrongNgay, 'benh-nhan':rBenhNhan, 'thuoc':rThuoc, 'thong-ke':rThongKe, 'cai-dat':rCaiDat })[S.route]();
+  ({ 'tiep-don':rTiepDon, 'kham-benh':rKham, 'soan-thuoc':rSoan, 'trong-ngay':rTrongNgay, 'benh-nhan':rBenhNhan, 'benh-an':rBenhAn, 'thuoc':rThuoc, 'thong-ke':rThongKe, 'cai-dat':rCaiDat })[S.route]();
 }
 function softUpdate(){ // refresh only list parts while the user is typing
   if (S.route === 'tiep-don'){ const el = $('#tdList'); if (el) el.innerHTML = tdListHTML(); bindTdList(); }
   if (S.route === 'kham-benh'){ const el = $('#khQueue'); if (el){ el.innerHTML = khQueueHTML(); bindKhQueue(); } }
+  if (S.route === 'benh-an' && !S.ba.open){ const el = $('#baRows'); if (el){ el.innerHTML = baRowsHTML(); bindBaRows(); } }
 }
 
 /* ================= TIẾP ĐÓN ================= */
@@ -921,6 +963,7 @@ function bindTdList(){
     try {
       await withRetry(()=> S.db.collection(visitPath(v.ngay)).doc(v.id).delete());
       const gone = drop ? await dropNewPatient(v) : false;
+      if (v.gioGui) baDrop(v.id);
       if (S.tdEdit === v.id){ tdResetForm(); rTiepDon(); }
       toast(gone ? `Đã hủy số và xóa hồ sơ ${v.maBN}.` : 'Đã hủy số.');
     } catch(e){ toast(errMsg(e)); }
@@ -1122,7 +1165,8 @@ function khQueueHTML(){
   const it = v => `<div class="qi ${S.selKham===v.id?'on':''}" data-v="${esc(v.id)}"><div class="stt num">${pad(v.stt,3)}</div><div class="grow"><div class="nm">${esc(v.ten)} <span class="yr">${esc(v.namSinh)}</span></div>${meta(v)}</div></div>`;
   return `<div class="qh"><span>Chờ khám</span><span class="qn num" title="Số bệnh nhân đang chờ khám">${wait.length}</span></div><div class="q">${wait.map(it).join('')}</div>
     ${doing.length?`<div class="qh"><span>Đang khám</span><span>${doing.length}</span></div><div class="q">${doing.map(it).join('')}</div>`:''}
-    <details ${S.selKham && done.some(v=>v.id===S.selKham)?'open':''}><summary class="qh"><span>Đã khám — sửa lại</span><span>${done.length}</span></summary><div class="q">${done.map(it).join('')}</div></details>`;
+    <details ${S.selKham && done.some(v=>v.id===S.selKham)?'open':''}><summary class="qh"><span>Đã khám — sửa lại</span><span>${done.length}</span></summary><div class="q">${done.map(it).join('')}</div></details>
+    ${canTab('benh-an') && S.ba.pOk ? (n => n ? `<a class="ba-due" href="#benh-an" title="Bệnh án ngoại trú của các lượt đã gửi toa, bác sĩ khám tự điền">Bệnh án chờ điền${S.bacSi ? ' của ' + esc(bsTen(S.bacSi)) : ''}<b class="num">${n}</b></a>` : '')(baCount(S.bacSi)) : ''}`;
 }
 // Danh mục thuốc ở cột bên: bấm để thêm nhanh vào toa đang kê
 function khDmHTML(){
@@ -1529,12 +1573,352 @@ async function saveExam(send){
   try {
     await patchVisit(v, patch);
     S.histCache.delete(`${v.ngay}/${v.id}`);
-    if (send){ await linkVisitToPatient(Object.assign({}, v, patch)); const ad = await addNewDrugsToCatalog(patch.thuoc);
+    if (send){ await linkVisitToPatient(Object.assign({}, v, patch)); baEnsure(Object.assign({}, v, patch)); const ad = await addNewDrugsToCatalog(patch.thuoc);
       toast(`${patch.suaLan ? 'Đã gửi lại toa sửa lần ' + patch.suaLan : 'Đã gửi soạn thuốc'}: ${pad(v.stt,3)} ${v.ten} — ${money(tongTien)}${ad.n ? ` · đã thêm ${ad.n} mục mới vào Danh mục thuốc` : ''}${ad.denied ? ` · ${ad.denied} mục mới chưa vào Danh mục thuốc (tài khoản chưa có quyền mục này)` : ''}${ad.fail ? ` · ${ad.fail} mục mới chưa thêm được vào Danh mục thuốc` : ''}`, !!(ad.n || ad.denied || ad.fail)); S.draft = null; S.selKham = null; rKham();
       const nx = S.visits.find(x => x.trangThai === 'cho-kham'); if (nx) setTimeout(()=>{ $$('#khQueue [data-v]').find(q => q.dataset.v === nx.id)?.classList.add('on'); }, 50);
     } else toast('Đã lưu tạm.');
   } catch(e){ console.error(e); const er = $('#khErr'); if (er) er.textContent = errMsg(e); }
   finally { btns.forEach(b => b.disabled = false); }
+}
+
+/* ================= BỆNH ÁN ĐIỆN TỬ (bệnh án ngoại trú, mẫu MS 15/BV-01) =================
+   Mỗi lượt khám đã gửi toa cần một bệnh án ngoại trú. Bác sĩ khám tự điền (trong hoặc sau giờ khám) rồi bấm Hoàn thành.
+   App chỉ điền sẵn phần hành chính, tiền sử đã có, chẩn đoán và thuốc đã kê; phần hỏi bệnh, khám bệnh bác sĩ tự ghi.
+   Bệnh án lưu ở kham/benhan/ds/{mã lượt khám}, tách khỏi danh sách lượt khám nên máy lễ tân, quầy thuốc không tải về. */
+const BA_COL = 'kham/benhan/ds';
+const BA_ST = {cho: 'Chờ điền', nhap: 'Đang điền', xong: 'Đã xong'};
+// Phải điền trước khi bấm Hoàn thành
+const BA_REQ = [['lyDo','II. Lý do vào viện'],['benhSu','III.1 Quá trình bệnh lý'],['toanThan','IV.1 Toàn thân'],['boPhan','IV.2 Các bộ phận'],['cdBanDau','IV.4 Chẩn đoán ban đầu'],['daXuLy','IV.5 Đã xử lý'],['cdRaVien','IV.6 Chẩn đoán khi ra viện']];
+// Lấy lại từ bệnh án trước của cùng bệnh nhân: chỉ thông tin hành chính và tiền sử gia đình, không chép phần khám
+// Cột của trang "Bệnh án ngoại trú" trong file sao lưu
+const BA_XL = [['ngaySinh','Sinh ngày'],['gioi','Giới'],['ngheNghiep','Nghề nghiệp'],['danToc','Dân tộc'],['ngoaiKieu','Ngoại kiều'],['tinh','Tỉnh, thành phố'],['noiLamViec','Nơi làm việc'],['doiTuong','Đối tượng'],['bhytHan','BHYT đến ngày'],['bhytSo','Số thẻ BHYT'],['nguoiNha','Người nhà'],['nguoiNhaDt','ĐT người nhà'],['cdNoiGT','Chẩn đoán nơi giới thiệu'],['noiGT','Nơi giới thiệu'],['soLuuTru','Số lưu trữ'],['lyDo','Lý do vào viện'],['benhSu','Quá trình bệnh lý'],['tienSuBT','Tiền sử bản thân'],['tienSuGD','Tiền sử gia đình'],['toanThan','Toàn thân'],['mach','Mạch'],['nhietDo','Nhiệt độ'],['huyetAp','Huyết áp'],['nhipTho','Nhịp thở'],['canNang','Cân nặng'],['boPhan','Các bộ phận'],['cls','Cận lâm sàng'],['cdBanDau','Chẩn đoán ban đầu'],['daXuLy','Đã xử lý'],['cdRaVien','Chẩn đoán khi ra viện'],['maICD','Mã ICD'],['dtTu','Điều trị từ ngày'],['dtDen','Điều trị đến ngày'],['tkBenhSu','Tổng kết: diễn biến'],['tkCLS','Tổng kết: cận lâm sàng'],['tkBenhChinh','Tổng kết: bệnh chính'],['tkMaChinh','Mã bệnh chính'],['tkBenhKem','Tổng kết: bệnh kèm theo'],['tkMaKem','Mã bệnh kèm theo'],['tkPP','Phương pháp điều trị'],['tkTinhTrang','Tình trạng ra viện'],['tkHuong','Hướng điều trị tiếp'],['hsXQ','Số tờ X-quang'],['hsCT','Số tờ CT'],['hsSA','Số tờ siêu âm'],['hsXN','Số tờ xét nghiệm'],['hsKhac','Số tờ khác'],['hsTong','Số tờ toàn bộ hồ sơ'],['nguoiGiao','Người giao hồ sơ'],['nguoiNhan','Người nhận hồ sơ']];
+const BA_KEEP = ['ngaySinh','gioi','ngheNghiep','danToc','ngoaiKieu','noiLamViec','tinh','bhytHan','bhytSo','nguoiNha','nguoiNhaDt','tienSuGD'];
+const baSent = v => !!v && (v.trangThai === 'cho-soan' || v.trangThai === 'xong');
+const baChip = st => `<span class="chip ba-${esc(st)}">${esc(BA_ST[st] || st)}</span>`;
+const baHead = (v, extra) => Object.assign({ngay: v.ngay || '', stt: +v.stt || 0, maBN: v.maBN || '', ten: v.ten || '', namSinh: v.namSinh || '', bacSi: v.bacSi || '', chanDoan: v.chanDoan || ''}, extra || {});
+const baWho = () => (S.me && (S.me.ten || S.me.email)) || '';
+const baAge = (ns, day) => { const y = +String(ns || '').slice(-4), at = +String(day || todayStr()).slice(0, 4); return y > 1900 && y <= at ? at - y : ''; };
+const isoAdd = (day, n) => { const d = new Date(day + 'T12:00:00'); if (isNaN(d)) return ''; d.setDate(d.getDate() + n); return isoDay(d.toISOString()); };
+const baRxText = l => `${String(l.ten).trim()} × ${fmtQ(l.sl)}${cachUong(l) ? ': ' + cachUong(l) : ''}${String(l.soNgay ?? '').trim() ? ', ' + String(l.soNgay).trim() + ' ngày' : ''}`;
+// Truy vấn có điều kiện; kho dữ liệu chế độ thử không có where thì lọc tại chỗ
+function qWhere(path, field, op, val){
+  const c = S.db.collection(path);
+  if (typeof c.where === 'function') return c.where(field, op, val);
+  const ok = d => { const x = (d || {})[field]; return op === 'in' ? val.includes(x) : x === val; };
+  const wrap = s => ({ docs: s.docs.filter(d => ok(d.data())), metadata: s.metadata || {} });
+  return { get: async () => wrap(await c.get()), onSnapshot: (n, e) => c.onSnapshot(s => n(wrap(s)), e) };
+}
+// Nghe bệnh án còn phải điền (mọi ngày) và bệnh án của ngày đang làm việc; chỉ máy có quyền mục này mới tải
+function baSubscribe(){
+  const B = S.ba;
+  if (!S.db || !canTab('benh-an')){
+    if (B.unP){ B.unP(); B.unP = null; } if (B.unD){ B.unD(); B.unD = null; }
+    B.dFor = ''; B.pend = []; B.dayDocs = []; B.pOk = B.dOk = false; return;
+  }
+  if (!B.unP) B.unP = qWhere(BA_COL, 'trangThai', 'in', ['cho','nhap']).onSnapshot(s => { B.pend = s.docs.map(d => Object.assign({}, d.data(), {id: d.id})); B.pOk = true; scheduleRender(); }, e => { console.error(e); quotaBanner(e); B.unP = null; }); // lỗi thì nghe lại ở lần đổi mục sau
+  if (B.dFor !== S.day){
+    if (B.unD) B.unD();
+    const day = S.day; B.dFor = day; B.dayDocs = []; B.dOk = false;
+    B.unD = qWhere(BA_COL, 'ngay', '==', day).onSnapshot(s => { if (B.dFor !== day) return; B.dayDocs = s.docs.map(d => Object.assign({}, d.data(), {id: d.id})); B.dOk = true; scheduleRender(); }, e => { console.error(e); if (B.dFor === day){ B.dFor = ''; B.unD = null; } });
+  }
+}
+// Còn phải điền: bệnh án chờ / đang điền mọi ngày, cộng lượt đã gửi toa của ngày đang làm việc mà chưa có bệnh án
+function baPending(){
+  const B = S.ba, have = new Set([...B.pend, ...B.dayDocs].map(d => d.id));
+  const live = B.pend.map(d => { const v = d.ngay === S.day && S.visits.find(x => x.id === d.id); return v ? (d.trangThai === 'cho' && !baSent(v) ? null : Object.assign({}, d, baHead(v))) : d; }).filter(Boolean);
+  const virt = B.dOk ? S.visits.filter(v => baSent(v) && !have.has(v.id)).map(v => baHead(v, {id: v.id, trangThai: 'cho', ao: true})) : [];
+  return live.concat(virt);
+}
+const baBS = () => S.ba.bs == null ? (S.bacSi || '') : S.ba.bs; // lọc theo bác sĩ: mặc định bác sĩ đang chọn trên máy này
+const baMine = (d, bs) => !bs || !d.bacSi || d.bacSi === bs; // bệnh án chưa ghi bác sĩ: bác sĩ nào cũng thấy
+const baCount = bs => baPending().filter(d => baMine(d, bs)).length;
+function baBadge(){ const el = $('#cnt-ba'); if (!el) return; const n = S.db && canTab('benh-an') && S.ba.pOk ? baCount(baBS()) : 0; el.hidden = !n; el.textContent = n; }
+// Khi gửi toa: tạo bệnh án "chờ điền" (hoặc cập nhật tên, chẩn đoán nếu đã có), không đụng phần bác sĩ đã ghi
+async function baEnsure(v){
+  try {
+    const ref = S.db.collection(BA_COL).doc(v.id), now = new Date().toISOString(), head = Object.assign(baHead(v), {capNhat: now});
+    let exists = null;
+    try { exists = (await ref.get()).exists; } catch(e){ if (!(e && e.code === 'permission-denied')) throw e; }
+    if (exists) await ref.update(head);
+    else await ref.set(Object.assign({trangThai: 'cho', taoLuc: now, lichSu: []}, head)); // không đọc được: chỉ tạo mới, luật máy chủ không cho ghi đè bệnh án đã có
+  } catch(e){ console.warn('Bệnh án', e); }
+}
+// Hủy số một lượt từng gửi toa (bị trả về rồi hủy): xóa bệnh án còn trống của lượt đó, bệnh án bác sĩ đã ghi thì giữ
+async function baDrop(id){
+  try {
+    const ref = S.db.collection(BA_COL).doc(id); let st = null;
+    try { const s = await ref.get(); if (!s.exists) return; st = s.data().trangThai; } catch(e){ if (!(e && e.code === 'permission-denied')) throw e; }
+    if (st === null || st === 'cho') await ref.delete(); // không đọc được: thử xóa, luật máy chủ chỉ cho xóa bệnh án chờ điền
+  } catch(e){ console.warn('Bệnh án', e); }
+}
+async function nextSoNT(day){
+  const y = String(day || todayStr()).slice(0, 4);
+  return withLease('meta/nt' + y, async ref => { const s = await ref.get(); const n = (s.exists ? (+s.data().last || 0) : 0) + 1; await ref.set({last: n}); return `NT${y}.${pad(n, 5)}`; });
+}
+function baPrefill(v){
+  const rec = v.maBN && S.patients.get(v.maBN), g = k => [v[k], rec && rec[k]].map(x => String(x ?? '').trim()).find(x => x && !isNone(x)) || '';
+  const ts = [g('tienSu'), g('diUng') ? 'Dị ứng: ' + g('diUng') : ''].filter(Boolean).join('. ');
+  const lines = (v.thuoc || []).filter(l => String(l.ten || '').trim() && !isFeeLine(l));
+  const nd = Math.max(0, ...lines.map(l => parseQty(l.soNgay) || 0));
+  return { ngaySinh: v.namSinh || '', gioi: '', ngheNghiep: '', danToc: 'Kinh', ngoaiKieu: '', noiLamViec: '', tinh: S.settings.tinhBA || '', doiTuong: v.mienPhi ? 'Miễn' : 'Thu phí', bhytHan: '', bhytSo: '', nguoiNha: '', nguoiNhaDt: '', noiGT: 'Tự đến', cdNoiGT: '', soLuuTru: '',
+    lyDo: '', benhSu: '', tienSuBT: ts, tienSuGD: '', toanThan: '', mach: '', nhietDo: '', huyetAp: '', nhipTho: '', canNang: '', boPhan: '', cls: '',
+    cdBanDau: v.chanDoan || '', daXuLy: lines.map(baRxText).join('\n'), cdRaVien: v.chanDoan || '', maICD: '', dtTu: v.ngay || '', dtDen: v.ngay ? isoAdd(v.ngay, nd > 1 ? nd - 1 : 0) : '',
+    tkBenhSu: '', tkCLS: '', tkBenhChinh: '', tkMaChinh: '', tkBenhKem: '', tkMaKem: '', tkPP: '', tkTinhTrang: '', tkHuong: '', hsXQ: '', hsCT: '', hsSA: '', hsXN: '', hsKhac: '', hsTong: '', nguoiGiao: '', nguoiNhan: '' };
+}
+async function baPrev(v, id){ // bệnh án gần nhất của cùng bệnh nhân
+  if (!v || !v.maBN) return null;
+  try { const s = await withRetry(() => qWhere(BA_COL, 'maBN', '==', v.maBN).get()); return s.docs.map(d => Object.assign({}, d.data(), {id: d.id})).filter(d => d.id !== id && d.nd).sort((a, b) => String(b.ngay).localeCompare(String(a.ngay)))[0] || null; }
+  catch(e){ console.warn('Bệnh án trước', e); return null; }
+}
+function rBenhAn(){
+  const el = $('#v-benh-an'); document.documentElement.style.setProperty('--hdrH', (($('header.top') || {}).offsetHeight || 96) + 'px');
+  if (S.ba.open){ el.innerHTML = baEditorHTML(); bindBaEditor(); return; }
+  el.innerHTML = baListHTML(); bindBaList();
+}
+/* ---- danh sách ---- */
+function baRows(){
+  const bs = baBS(), B = S.ba;
+  if (B.view === 'cho') return baPending().filter(d => baMine(d, bs)).sort((a, b) => String(b.ngay).localeCompare(String(a.ngay)) || a.stt - b.stt);
+  const day = B.day, live = day === S.day, dv = B.dv && B.dv.day === day ? B.dv : null;
+  const visits = live ? S.visits : (dv && dv.visits) || [], docs = live ? B.dayDocs : (dv && dv.docs) || [];
+  const m = new Map(docs.map(d => [d.id, d]));
+  return visits.filter(baSent).filter(v => baMine(v, bs)).map(v => Object.assign({trangThai: 'cho', ao: true}, m.get(v.id) || {}, baHead(v), {id: v.id})).sort((a, b) => a.stt - b.stt);
+}
+function baRowsHTML(){
+  const B = S.ba, rows = baRows(), day = B.day, dv = B.dv && B.dv.day === day ? B.dv : null;
+  if (B.view === 'ngay' && day !== S.day && (!dv || dv.loading)) return '<tr><td colspan="8" class="sm" style="padding:14px">Đang tải…</td></tr>';
+  if (B.view === 'ngay' && dv && dv.err) return `<tr><td colspan="8" class="sm bad" style="padding:14px">${esc(dv.err)}</td></tr>`;
+  if (B.view === 'cho' && !B.pOk) return '<tr><td colspan="8" class="sm" style="padding:14px">Đang tải…</td></tr>';
+  if (!rows.length) return `<tr><td colspan="8" class="sm" style="padding:14px">${B.view === 'cho' ? 'Không còn bệnh án nào chờ điền' + (baBS() ? ' của ' + esc(baBS()) : '') + '.' : 'Ngày này chưa có lượt khám nào đã gửi toa' + (baBS() ? ' của ' + esc(baBS()) : '') + '.'}</td></tr>`;
+  return rows.map(d => `<tr class="click" data-bo="${esc(d.id)}" data-ng="${esc(d.ngay)}"><td class="num nw">${viDate(d.ngay)}</td><td class="num"><b>${pad(d.stt, 3)}</b></td><td><b>${esc(d.ten)}</b><div class="sm">${esc(d.maBN)}</div></td><td class="num">${esc(d.namSinh)}</td><td class="sm">${esc(d.chanDoan)}</td><td class="sm nw" title="${esc(d.bacSi)}">${esc(bsTen(d.bacSi))}</td><td>${baChip(d.trangThai)}${d.soNT ? `<div class="sm num">${esc(d.soNT)}</div>` : ''}</td><td class="r"><button class="btn sm${d.trangThai === 'xong' ? '' : ' primary'}" data-bo="${esc(d.id)}" data-ng="${esc(d.ngay)}">${d.trangThai === 'xong' ? 'Xem' : 'Điền bệnh án'}</button></td></tr>`).join('');
+}
+function baListHTML(){
+  const B = S.ba, bs = baBS(), n = baCount(bs);
+  const names = [...new Set([...(S.settings.bacSi || []), ...baPending().map(d => d.bacSi), bs].filter(Boolean))];
+  return `<div class="card">
+    <h2>Bệnh án điện tử <span class="hint">bệnh án ngoại trú, mẫu MS 15/BV-01</span></h2>
+    <p class="sm ba-intro">Mỗi lượt khám đã gửi toa cần một bệnh án. Bác sĩ khám tự điền phần hỏi bệnh, khám bệnh rồi bấm <b>Hoàn thành</b>; app chỉ điền sẵn hành chính, chẩn đoán và thuốc đã kê.</p>
+    <div class="ba-hd"><div class="seg" id="baSeg"><button data-v="cho" class="${B.view === 'cho' ? 'on' : ''}">Chờ điền${n ? ` (${n})` : ''}</button><button data-v="ngay" class="${B.view === 'ngay' ? 'on' : ''}">Theo ngày</button></div>
+      ${B.view === 'ngay' ? `<input type="date" id="baDay" value="${esc(B.day)}" aria-label="Ngày khám" style="width:auto">` : ''}
+      <select id="baBS" aria-label="Lọc theo bác sĩ" style="width:auto"><option value="">Tất cả bác sĩ</option>${names.map(x => `<option ${x === bs ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></div>
+    <div class="scroll"><table><thead><tr><th>Ngày khám</th><th>STT</th><th>Họ tên</th><th>Năm sinh</th><th>Chẩn đoán</th><th>Bác sĩ</th><th>Bệnh án</th><th></th></tr></thead><tbody id="baRows">${baRowsHTML()}</tbody></table></div>
+  </div>`;
+}
+function bindBaRows(){ $$('#baRows [data-bo]').forEach(x => x.onclick = e => { e.stopPropagation(); baOpen(x.dataset.bo, x.dataset.ng); }); }
+function bindBaList(){
+  $$('#baSeg button').forEach(b => b.onclick = () => { S.ba.view = b.dataset.v; if (S.ba.view === 'ngay') baLoadDay(S.ba.day); rBenhAn(); });
+  const d = $('#baDay'); if (d) d.onchange = () => { if (!d.value) return; S.ba.day = d.value; baLoadDay(d.value); rBenhAn(); };
+  $('#baBS').onchange = e => { S.ba.bs = e.target.value; rBenhAn(); baBadge(); };
+  bindBaRows();
+}
+async function baLoadDay(day){
+  if (day === S.day){ S.ba.dv = null; return; }
+  if (S.ba.dv && S.ba.dv.day === day && !S.ba.dv.err) return;
+  S.ba.dv = {day, loading: true};
+  try {
+    const [vs, ds] = await Promise.all([withRetry(() => S.db.collection(visitPath(day)).get()), withRetry(() => qWhere(BA_COL, 'ngay', '==', day).get())]);
+    if (!S.ba.dv || S.ba.dv.day !== day) return;
+    S.ba.dv = {day, visits: vs.docs.map(d => Object.assign({}, d.data(), {id: d.id, ngay: d.data().ngay || day})), docs: ds.docs.map(d => Object.assign({}, d.data(), {id: d.id}))};
+  } catch(e){ console.error(e); S.ba.dv = {day, err: errMsg(e)}; }
+  if (S.route === 'benh-an' && !S.ba.open) rBenhAn();
+}
+/* ---- mở, điền, lưu ---- */
+async function baOpen(id, ngay){
+  const B = S.ba;
+  if (B.open && B.open !== id && B.dirty && !(await baSave(false, true))) return;
+  Object.assign(B, {open: id, ngay, loading: true, dirty: false, err: '', miss: [], v: null, doc: null, form: null});
+  rBenhAn(); window.scrollTo({top: 0});
+  try {
+    const cur = ngay === S.day ? S.visits.find(x => x.id === id) : null;
+    const [vs, ds] = await Promise.all([cur ? null : withRetry(() => S.db.collection(visitPath(ngay)).doc(id).get()), withRetry(() => S.db.collection(BA_COL).doc(id).get())]);
+    if (B.open !== id) return;
+    const v = cur || (vs && vs.exists ? Object.assign({}, vs.data(), {id, ngay: vs.data().ngay || ngay}) : null);
+    const doc = ds.exists ? Object.assign({}, ds.data(), {id}) : null;
+    let f = doc && doc.nd ? Object.assign(baPrefill({}), doc.nd) : null;
+    if (!f){ f = baPrefill(v || doc || {ngay}); const prev = await baPrev(v || doc, id); if (prev) BA_KEEP.forEach(k => { if (String(prev.nd[k] || '').trim()) f[k] = prev.nd[k]; }); }
+    if (B.open !== id) return;
+    Object.assign(B, {v, doc, form: f});
+  } catch(e){ console.error(e); B.err = errMsg(e); }
+  B.loading = false; if (S.route === 'benh-an' && B.open === id) rBenhAn();
+}
+function baEditorHTML(){
+  const B = S.ba;
+  if (B.loading) return '<div class="card empty">Đang mở bệnh án…</div>';
+  if (!B.form) return `<div class="card empty"><h3>Không mở được bệnh án</h3><p>${esc(B.err || '')}</p><button class="btn" data-bx="back">← Danh sách</button></div>`;
+  const v = B.v, doc = B.doc, f = B.form, src = v || doc || {}, st = doc ? doc.trangThai : 'cho', done = st === 'xong';
+  const hc = done && doc.hc ? doc.hc : PINFO(src), age = baAge(hc.namSinh, src.ngay), dis = done ? ' disabled' : '';
+  const miss = new Set(B.miss || []), req = new Set(BA_REQ.map(x => x[0]));
+  const I = (k, label, o = {}) => `<label class="ba-f${o.c ? ' ' + o.c : ''}${miss.has(k) ? ' miss' : ''}"><span>${label}${req.has(k) ? ' <i class="req" title="Bắt buộc">*</i>' : ''}${o.u ? ` <em>(${o.u})</em>` : ''}${o.x ? ' · ' + o.x : ''}</span>${o.rows ? `<textarea data-k="${k}" rows="${o.rows}"${dis}>${esc(f[k] || '')}</textarea>` : `<input type="${o.t || 'text'}" data-k="${k}" value="${esc(f[k] || '')}"${o.ph ? ` placeholder="${esc(o.ph)}"` : ''}${o.im ? ` inputmode="${o.im}"` : ''}${dis}>`}</label>`;
+  const R = (k, label, opts, c) => `<div class="ba-f${c ? ' ' + c : ''}"><span>${label}</span><div class="ba-rd">${opts.map(o => `<label class="check"><input type="radio" name="ba-${k}" data-k="${k}" value="${esc(o)}"${f[k] === o ? ' checked' : ''}${dis}> ${esc(o)}</label>`).join('')}</div></div>`;
+  const RO = (label, val, c) => `<div class="ba-ro${c ? ' ' + c : ''}"><span>${label}</span><b>${esc(val || '')}</b></div>`;
+  const btns = (done ? '<button class="btn" data-bx="print">🖨 In bệnh án</button><button class="btn" data-bx="reopen">Sửa lại</button>'
+    : '<button class="btn" data-bx="print" title="In mẫu 15/BV-01 với nội dung đang điền">🖨 In bệnh án</button><button class="btn" data-bx="save">Lưu nháp</button><button class="btn primary" data-bx="done">Hoàn thành</button>');
+  const den = [hhmm(hc.gioDen || src.gioDen), viDate(src.ngay)].filter(Boolean).join(' ngày ');
+  return `<div class="card ba-ed" id="baEd">
+  <div class="ba-bar"><button class="btn sm" data-bx="back">← Danh sách</button>
+    <div class="ba-who"><span class="stt num">${pad(src.stt, 3)}</span><div><b>${esc(hc.ten)}</b> <span class="sm">${esc([hc.namSinh, age !== '' ? age + ' tuổi' : '', src.maBN].filter(Boolean).join(' · '))}</span><div class="sm">Khám ${viDate(src.ngay)}${src.bacSi ? ' · ' + esc(src.bacSi) : ''}${doc && doc.soNT ? ' · Số ngoại trú ' + esc(doc.soNT) : ''}</div></div></div>
+    ${baChip(st)}<span class="sp"></span>${btns}</div>
+  <div class="sm bad" id="baErr">${esc(B.err || '')}</div>
+  ${!v ? `<div class="banner warn" style="display:block;margin:0 0 10px">Không tìm thấy lượt khám của bệnh án này (có thể đã bị hủy số).${doc && !done ? ' <a href="#" data-bx="del">Xóa bệnh án này</a>' : ''}</div>` : ''}
+  ${done ? `<div class="banner info" style="display:block;margin:0 0 10px">Đã hoàn thành lúc ${hhmm(doc.xongLuc)} ${viDate(isoDay(doc.xongLuc))}${doc.xongBoi ? ' · ' + esc(doc.xongBoi) : ''}. Cần sửa thì bấm “Sửa lại”, lần sửa được ghi vào lịch sử.</div>` : ''}
+  <h3>I. Hành chính</h3>
+  <div class="ba-g">
+    ${RO('1. Họ và tên (in hoa)', String(hc.ten || '').toLocaleUpperCase('vi'), 's2')}${I('ngaySinh', '2. Sinh ngày', {ph: 'dd/mm/yyyy'})}${RO('Tuổi', age === '' ? '' : String(age))}
+    ${R('gioi', '3. Giới', ['Nam', 'Nữ'])}${I('ngheNghiep', '4. Nghề nghiệp')}${I('danToc', '5. Dân tộc')}${I('ngoaiKieu', '6. Ngoại kiều')}
+    ${RO('7. Địa chỉ', hc.diaChi, 's3')}${I('tinh', 'Tỉnh, thành phố')}
+    ${I('noiLamViec', '8. Nơi làm việc', {c: 's2'})}${R('doiTuong', '9. Đối tượng', ['BHYT', 'Thu phí', 'Miễn', 'Khác'], 's2')}
+    ${I('bhytHan', '10. BHYT giá trị đến ngày', {ph: 'dd/mm/yyyy'})}${I('bhytSo', 'Số thẻ BHYT', {c: 's3'})}
+    ${I('nguoiNha', '11. Họ tên, địa chỉ người nhà khi cần báo tin', {c: 's3'})}${I('nguoiNhaDt', 'Điện thoại số', {t: 'tel'})}
+    ${RO('12. Đến khám bệnh lúc', den, 's2')}${I('cdNoiGT', '13. Chẩn đoán của nơi giới thiệu')}${R('noiGT', 'Nơi giới thiệu', ['Y tế', 'Tự đến'])}
+    ${RO('Số ngoại trú', doc && doc.soNT ? doc.soNT : 'App cấp khi bấm Hoàn thành', 's2')}${I('soLuuTru', 'Số lưu trữ')}
+  </div>
+  <h3>II. Lý do vào viện</h3>
+  <div class="ba-g">${I('lyDo', 'Lý do đến khám', {c: 's4', rows: 2})}</div>
+  <h3>III. Hỏi bệnh</h3>
+  <div class="ba-g">${I('benhSu', '1. Quá trình bệnh lý', {c: 's4', rows: 3})}${I('tienSuBT', '2. Tiền sử bệnh: bản thân', {c: 's2', rows: 2})}${I('tienSuGD', 'Tiền sử bệnh: gia đình', {c: 's2', rows: 2})}</div>
+  <h3>IV. Khám bệnh</h3>
+  <div class="ba-kb"><div class="ba-g ba-g1">${I('toanThan', '1. Toàn thân', {rows: 5})}</div>
+    <div class="ba-vit">${I('mach', 'Mạch', {u: 'lần/ph', im: 'numeric'})}${I('nhietDo', 'Nhiệt độ', {u: '°C', im: 'decimal'})}${I('huyetAp', 'Huyết áp', {u: 'mmHg', ph: '120/80'})}${I('nhipTho', 'Nhịp thở', {u: 'lần/ph', im: 'numeric'})}${I('canNang', 'Cân nặng', {u: 'kg', im: 'decimal'})}</div></div>
+  <div class="ba-g" style="margin-top:8px">${I('boPhan', '2. Các bộ phận', {c: 's4', rows: 4})}${I('cls', '3. Tóm tắt kết quả cận lâm sàng', {c: 's4', rows: 2})}${I('cdBanDau', '4. Chẩn đoán ban đầu', {c: 's4'})}${I('daXuLy', '5. Đã xử lý (thuốc, chăm sóc)', {c: 's4', rows: 4, x: !done && v && (v.thuoc || []).length ? '<a href="#" data-bx="rx" title="Ghi lại danh sách thuốc theo toa hiện tại của lượt khám">Lấy lại thuốc từ toa</a>' : ''})}${I('cdRaVien', '6. Chẩn đoán khi ra viện', {c: 's3'})}${I('maICD', 'Mã bệnh (ICD-10)', {ph: 'VD: M17'})}${I('dtTu', '7. Điều trị ngoại trú từ ngày', {t: 'date', c: 's2'})}${I('dtDen', 'đến ngày', {t: 'date', c: 's2'})}</div>
+  <h3>Tổng kết bệnh án <span class="hint">trang 2 của mẫu, không bắt buộc</span></h3>
+  <div class="ba-g">${I('tkBenhSu', '1. Quá trình bệnh lý và diễn biến lâm sàng', {c: 's4', rows: 3})}${I('tkCLS', '2. Tóm tắt kết quả xét nghiệm cận lâm sàng có giá trị chẩn đoán', {c: 's4', rows: 2})}${I('tkBenhChinh', '3. Chẩn đoán ra viện: bệnh chính', {c: 's3'})}${I('tkMaChinh', 'Mã')}${I('tkBenhKem', 'Bệnh kèm theo (nếu có)', {c: 's3'})}${I('tkMaKem', 'Mã')}${I('tkPP', '4. Phương pháp điều trị', {c: 's4', rows: 2})}${I('tkTinhTrang', '5. Tình trạng người bệnh ra viện', {c: 's4', rows: 2})}${I('tkHuong', '6. Hướng điều trị và các chế độ tiếp theo', {c: 's4', rows: 2})}</div>
+  <div class="ba-g ba-hs" style="margin-top:8px">${[['hsXQ', 'X-quang'], ['hsCT', 'CT Scanner'], ['hsSA', 'Siêu âm'], ['hsXN', 'Xét nghiệm'], ['hsKhac', 'Khác'], ['hsTong', 'Toàn bộ hồ sơ']].map(([k, l]) => I(k, l, {u: 'số tờ', im: 'numeric'})).join('')}${I('nguoiGiao', 'Người giao hồ sơ')}${I('nguoiNhan', 'Người nhận hồ sơ')}</div>
+  <div class="actions">${btns}</div>
+  ${doc && (doc.lichSu || []).length ? `<details class="sm ba-ls"><summary>Lịch sử lưu (${doc.lichSu.length})</summary>${doc.lichSu.slice().reverse().map(x => `<div>${hhmm(x.luc)} ${viDate(isoDay(x.luc))} · ${esc(x.viec)}${x.boi ? ' · ' + esc(x.boi) : ''}</div>`).join('')}</details>` : ''}
+</div>`;
+}
+function bindBaEditor(){
+  const ed = $('#baEd');
+  $$('#v-benh-an [data-bx]').forEach(b => b.onclick = e => { e.preventDefault(); ({back: baBack, save: () => baSave(false), done: () => baSave(true), print: baPrint, reopen: baReopen, del: baDelete, rx: baRefillRx})[b.dataset.bx](); });
+  if (!ed) return;
+  const upd = e => { const t = e.target, k = t.dataset && t.dataset.k; if (!k || (t.type === 'radio' && !t.checked)) return; S.ba.form[k] = t.value; S.ba.dirty = true; const w = t.closest('.ba-f.miss'); if (w && String(t.value).trim()) w.classList.remove('miss'); };
+  ed.addEventListener('input', upd); ed.addEventListener('change', upd);
+}
+async function baBack(){
+  if (S.ba.dirty && !(await baSave(false, true)) && !(await confirmBox('Chưa lưu được bệnh án', 'Phần vừa sửa chưa lưu được. Vẫn quay lại danh sách và bỏ phần vừa sửa?', 'Bỏ phần vừa sửa'))) return;
+  Object.assign(S.ba, {open: null, v: null, doc: null, form: null, miss: [], err: '', dirty: false});
+  rBenhAn(); window.scrollTo({top: 0});
+}
+async function baSave(done, quiet){
+  const B = S.ba, id = B.open, f = B.form; if (!id || !f) return false;
+  const v = B.v, doc0 = B.doc || {}, src = v || doc0;
+  const err = t => { B.err = t; const x = $('#baErr'); if (x) x.textContent = t; };
+  if (done){
+    const miss = BA_REQ.filter(([k]) => !String(f[k] || '').trim()); B.miss = miss.map(x => x[0]);
+    $$('#baEd .ba-f').forEach(w => { const i = w.querySelector('[data-k]'); w.classList.toggle('miss', !!i && B.miss.includes(i.dataset.k)); });
+    if (miss.length){ err('Chưa điền: ' + miss.map(x => x[1]).join(', ') + '.'); const first = $(`#baEd [data-k="${miss[0][0]}"]`); if (first){ first.focus(); first.scrollIntoView({block: 'center'}); } return false; }
+  }
+  const now = new Date().toISOString(), who = baWho();
+  const doc = Object.assign({}, doc0, baHead(src), {nd: Object.assign({}, f), trangThai: done ? 'xong' : 'nhap', capNhat: now, capNhatBoi: who});
+  delete doc.id; delete doc.ao; if (!doc.taoLuc) doc.taoLuc = now;
+  if (done) Object.assign(doc, {xongLuc: now, xongBoi: who, hc: Object.assign(PINFO(src), {gioDen: src.gioDen || ''})});
+  doc.lichSu = (Array.isArray(doc0.lichSu) ? doc0.lichSu : []).concat([{luc: now, boi: who, viec: done ? 'Hoàn thành' : 'Lưu nháp'}]).slice(-40);
+  const btns = $$('#v-benh-an [data-bx]'); btns.forEach(b => b.disabled = true); err('');
+  try {
+    if (done && !doc.soNT) doc.soNT = await nextSoNT(src.ngay);
+    await withRetry(() => S.db.collection(BA_COL).doc(id).set(doc));
+    if (B.open === id){ B.doc = Object.assign({}, doc, {id}); B.dirty = false; B.miss = []; }
+    toast(done ? `Đã hoàn thành bệnh án số ${pad(src.stt, 3)} — ${src.ten || ''} · số ngoại trú ${doc.soNT}.` : `Đã lưu nháp bệnh án số ${pad(src.stt, 3)}.`);
+    if (!quiet && S.route === 'benh-an' && B.open === id) rBenhAn();
+    return true;
+  } catch(e){ console.error(e); err(errMsg(e)); return false; }
+  finally { btns.forEach(b => { b.disabled = false; }); }
+}
+async function baReopen(){
+  const B = S.ba, id = B.open, d = B.doc; if (!d) return;
+  if (!(await confirmBox('Sửa lại bệnh án đã hoàn thành?', 'Bệnh án chuyển về Đang điền để sửa, sửa xong bấm Hoàn thành lại. Lần sửa được ghi vào lịch sử của bệnh án.', 'Sửa lại'))) return;
+  const now = new Date().toISOString(), who = baWho();
+  const patch = {trangThai: 'nhap', capNhat: now, capNhatBoi: who, lichSu: (d.lichSu || []).concat([{luc: now, boi: who, viec: 'Mở lại để sửa'}]).slice(-40)};
+  try { await withRetry(() => S.db.collection(BA_COL).doc(id).update(patch)); if (B.open === id){ Object.assign(B.doc, patch); rBenhAn(); } }
+  catch(e){ console.error(e); toast(errMsg(e)); }
+}
+function baRefillRx(){
+  const B = S.ba, v = B.v, t = $('#baEd [data-k="daXuLy"]'); if (!v || !B.form || !t) return;
+  t.value = B.form.daXuLy = baPrefill(v).daXuLy; B.dirty = true; t.focus();
+  const w = t.closest('.ba-f.miss'); if (w && t.value.trim()) w.classList.remove('miss');
+}
+async function baDelete(){
+  const B = S.ba, id = B.open, d = B.doc; if (!d || d.trangThai === 'xong') return;
+  if (!(await confirmBox('Xóa bệnh án này?', 'Lượt khám của bệnh án này không còn (đã hủy số). Bệnh án sẽ bị xóa khỏi danh sách chờ điền.', 'Xóa bệnh án'))) return;
+  try { await withRetry(() => S.db.collection(BA_COL).doc(id).delete()); B.dirty = false; toast('Đã xóa bệnh án.'); baBack(); }
+  catch(e){ console.error(e); toast(errMsg(e)); }
+}
+function baPrint(){ const B = S.ba; if (!B.form) return; printHTML(baDocHTML(Object.assign({}, B.doc || {}, {nd: B.form}), B.v)); }
+// Bản in đúng mẫu Bệnh án ngoại trú MS 15/BV-01 (2 trang A4), điền sẵn nội dung
+function baDocHTML(doc, v, autoPrint){
+  const f = doc.nd || {}, st = S.settings, src = v || doc || {}, done = doc.trangThai === 'xong';
+  const hc = done && doc.hc ? doc.hc : PINFO(src), day = src.ngay || doc.ngay || '', gio = hc.gioDen || src.gioDen || '';
+  const T = s => esc(String(s ?? '').trim());
+  const V = (s, c) => `<span class="v${c ? ' ' + c : ''}">${T(s)}</span>`;
+  const X = on => `<span class="bx">${on ? 'X' : ''}</span>`;
+  const BX = (s, n) => `<span class="bxs">${Array.from({length: n}, (_, i) => `<span class="bx">${esc(String(s || '')[i] || '')}</span>`).join('')}</span>`;
+  const ML = (s, n) => `<div class="ml" style="min-height:${n * 1.38}em">${T(s)}</div>`;
+  const age = baAge(hc.namSinh, day);
+  const ns = String(f.ngaySinh || hc.namSinh || '').trim(), m = ns.match(/^(\d{1,2})\s*[\/.-]\s*(\d{1,2})\s*[\/.-]\s*(\d{4})$/);
+  const dob = m ? pad(+m[1]) + pad(+m[2]) + m[3] : (/^\d{4}$/.test(ns) ? '    ' + ns : '');
+  const t = gio ? new Date(gio) : null, ok = t && !isNaN(t);
+  const dmy = s => { const x = String(s || ''); return /^\d{4}-\d{2}-\d{2}$/.test(x) ? `${x.slice(8, 10)}/${x.slice(5, 7)}/${x.slice(0, 4)}` : x; };
+  const ma = s => String(s || '').replace(/[.\s]/g, '').toUpperCase();
+  const dt = f.doiTuong || '';
+  return `<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8"><title>Bệnh án ngoại trú ${T(hc.ten)} ${viDate(day)}</title><style>
+@page{size:A4;margin:9mm 11mm}
+*{box-sizing:border-box}
+body{font-family:"Times New Roman",Times,serif;color:#000;font-size:11pt;line-height:1.38;margin:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.hd{display:grid;grid-template-columns:1fr auto 1fr;gap:4mm;align-items:start;margin-bottom:1.5mm}
+.hd h1{font-size:16pt;margin:0;text-align:center;white-space:nowrap}.hd .k{text-align:center}.hd .r{font-size:10.5pt}
+.v{border-bottom:1px dotted #000;padding:0 1mm;display:inline-block;min-width:12mm;min-height:1.25em;vertical-align:bottom}
+.ln{display:flex;gap:2mm;align-items:flex-end;margin:.25mm 0;flex-wrap:wrap}.ln .g{display:flex;gap:1.5mm;align-items:flex-end;flex:1 1 0;min-width:0}.ln .g .v{flex:1;min-width:0}
+.bx{display:inline-block;width:4.6mm;height:4.6mm;border:1px solid #000;text-align:center;line-height:4.3mm;font-size:10pt;vertical-align:middle;margin-left:1.2mm}
+.bxs{display:inline-flex;margin-left:1.2mm;vertical-align:middle}.bxs .bx{margin:0;border-right-width:0}.bxs .bx:last-child{border-right-width:1px}
+.ml{line-height:1.38em;white-space:pre-wrap;overflow-wrap:anywhere;background-image:linear-gradient(to right,#fff 55%,transparent 55%),repeating-linear-gradient(to bottom,transparent 0 calc(1.38em - 1.5px),#000 calc(1.38em - 1.5px) calc(1.38em - .5px),transparent calc(1.38em - .5px) 1.38em);background-size:1mm 100%,100% 100%;background-repeat:repeat-x,no-repeat}
+h2{font-size:11.5pt;margin:1.4mm 0 .2mm}h3{font-size:11pt;margin:.5mm 0 0}
+.vit{float:right;width:50mm;border:1px solid #000;padding:.8mm 2.5mm;margin:.5mm 0 1mm 4mm;font-style:italic;font-size:10pt;line-height:1.45;background:#fff}
+.vit .v{min-width:16mm}
+.sig{display:grid;grid-template-columns:1fr 1fr;text-align:center;margin-top:2mm;break-inside:avoid}.sig b{display:block}.sig .nm{margin-top:15mm}
+.p2{break-before:page;page-break-before:always}
+.tk{border:1px solid #000;padding:2mm 3mm}
+.ft{display:grid;grid-template-columns:1.25fr 1fr 1fr;border:1px solid #000;border-top:0;break-inside:avoid}
+.ft > div{border-right:1px solid #000;padding:1.5mm 2mm}.ft > div:last-child{border-right:0;text-align:center}
+.ft table{width:100%;border-collapse:collapse;font-size:10.5pt}.ft td,.ft th{border-bottom:1px dotted #000;padding:.3mm 1mm;text-align:left}.ft td.n,.ft th.n{text-align:center;width:16mm;border-left:1px solid #000}
+.c{text-align:center}.it{font-style:italic}
+</style></head><body>
+<div class="hd"><div>Sở Y tế: ${V(st.soYTe)}<br>Bệnh viện: ${V(st.tenPK)}</div><div class="k"><h1>BỆNH ÁN NGOẠI TRÚ</h1>KHOA: ${V(st.khoaBA)}</div><div class="r">MS: 15/BV-01<br>Số ngoại trú: ${V(doc.soNT)}<br>Số lưu trữ: ${V(f.soLuuTru)}</div></div>
+<h2>I. HÀNH CHÍNH:</h2>
+<div class="ln"><div class="g">1. Họ và tên <i>(In hoa)</i>: ${V(String(hc.ten || '').toLocaleUpperCase('vi'))}</div><div>2. Sinh ngày:${BX(dob, 8)} Tuổi:${BX(age === '' ? '' : String(age), 2)}</div></div>
+<div class="ln"><div class="g">3. Giới: 1. Nam ${X(f.gioi === 'Nam')} &nbsp; 2. Nữ ${X(f.gioi === 'Nữ')}</div><div class="g">4. Nghề nghiệp: ${V(f.ngheNghiep)}${BX('', 2)}</div></div>
+<div class="ln"><div class="g">5. Dân tộc: ${V(f.danToc)}${BX('', 2)}</div><div class="g">6. Ngoại kiều: ${V(f.ngoaiKieu)}${BX('', 2)}</div></div>
+<div class="ln"><div class="g">7. Địa chỉ: ${V(hc.diaChi)}</div></div>
+<div class="ln"><div class="g">Huyện (Q, Tx): ${V('')}${BX('', 2)}</div><div class="g">Tỉnh, thành phố: ${V(f.tinh)}${BX('', 2)}</div></div>
+<div class="ln"><div class="g">8. Nơi làm việc: ${V(f.noiLamViec)}</div><div>9. Đối tượng: <i>1.BHYT</i>${X(dt === 'BHYT')} <i>2.Thu phí</i>${X(dt === 'Thu phí')} <i>3.Miễn</i>${X(dt === 'Miễn')} <i>4.Khác</i>${X(dt === 'Khác')}</div></div>
+<div class="ln"><div class="g">10. BHYT giá trị đến ngày ${V(f.bhytHan)}</div><div class="g">Số thẻ BHYT ${V(f.bhytSo)}</div></div>
+<div class="ln"><div class="g">11. Họ tên, địa chỉ người nhà khi cần báo tin: ${V(f.nguoiNha)}</div><div class="g" style="flex:0 1 62mm">Điện thoại số ${V(f.nguoiNhaDt)}</div></div>
+<div class="ln"><div>12. Đến khám bệnh lúc: ${V(ok ? pad(t.getHours()) : '', 'c')} giờ ${V(ok ? pad(t.getMinutes()) : '', 'c')} phút ngày ${V(day.slice(8, 10), 'c')} tháng ${V(day.slice(5, 7), 'c')} năm ${V(day.slice(0, 4), 'c')}</div></div>
+<div class="ln"><div class="g">13. Chẩn đoán của nơi giới thiệu: ${V(f.cdNoiGT)}</div><div>1. Y tế${X(f.noiGT === 'Y tế')} &nbsp; 2. Tự đến${X(f.noiGT === 'Tự đến')}</div></div>
+<h2>II. LÝ DO VÀO VIỆN: </h2>${ML(f.lyDo, 1)}
+<h2>III. HỎI BỆNH:</h2>
+<h3>1. Quá trình bệnh lý:</h3>${ML(f.benhSu, 2)}
+<h3>2. Tiền sử bệnh:</h3><div class="ln"><div class="g">+ Bản thân: ${V(f.tienSuBT)}</div></div><div class="ln"><div class="g">+ Gia đình: ${V(f.tienSuGD)}</div></div>
+<h2>IV. KHÁM BỆNH:</h2>
+<div class="vit">Mạch ${V(f.mach)} lần/ph<br>Nhiệt độ ${V(f.nhietDo)} <sup>0</sup>C<br>Huyết áp ${V(f.huyetAp)} mmHg<br>Nhịp thở ${V(f.nhipTho)} lần/ph<br>Cân nặng ${V(f.canNang)} kg</div>
+<h3>1. Toàn thân:</h3>${ML(f.toanThan, 2)}
+<h3>2. Các bộ phận:</h3>${ML(f.boPhan, 3)}
+<h3 style="clear:both">3. Tóm tắt kết quả cận lâm sàng:</h3>${ML(f.cls, 1)}
+<div class="ln"><div class="g"><b>4. Chẩn đoán ban đầu:</b> ${V(f.cdBanDau)}</div></div>
+<h3>5. Đã xử lý <i style="font-weight:normal">(thuốc, chăm sóc)</i>:</h3>${ML(f.daXuLy, 2)}
+<div class="ln"><div class="g"><b>6. Chẩn đoán khi ra viện:</b> ${V(f.cdRaVien)}</div><div>Mã${BX(ma(f.maICD), 4)}</div></div>
+<div class="ln"><div><b>7. Điều trị ngoại trú từ ngày</b> ${V(dmy(f.dtTu), 'c')} <b>đến ngày</b> ${V(dmy(f.dtDen), 'c')}</div></div>
+<div class="sig"><div><br><b>Giám đốc bệnh viện</b><div class="nm">Họ và tên ${V(st.giamDocBA)}</div></div><div><i>Ngày ${day.slice(8, 10)} tháng ${day.slice(5, 7)} năm ${day.slice(0, 4)}</i><b>Bác sỹ khám bệnh</b><div class="nm">Họ và tên ${V(src.bacSi)}</div></div></div>
+<div class="p2"><h2>TỔNG KẾT BỆNH ÁN:</h2>
+<div class="tk"><h3>1. Quá trình bệnh lý và diễn biến lâm sàng:</h3>${ML(f.tkBenhSu, 6)}
+<h3>2. Tóm tắt kết quả xét nghiệm cận lâm sàng có giá trị chẩn đoán:</h3>${ML(f.tkCLS, 4)}
+<h3>3. Chẩn đoán ra viện:</h3><div class="ln"><div class="g">- Bệnh chính: ${V(f.tkBenhChinh)}</div><div>${BX(ma(f.tkMaChinh), 4)}</div></div><div class="ln"><div class="g">- Bệnh kèm theo <i>(nếu có)</i>: ${V(f.tkBenhKem)}</div><div>${BX(ma(f.tkMaKem), 4)}</div></div>
+<h3>4. Phương pháp điều trị:</h3>${ML(f.tkPP, 4)}
+<h3>5. Tình trạng người bệnh ra viện:</h3>${ML(f.tkTinhTrang, 3)}
+<h3>6. Hướng điều trị và các chế độ tiếp theo:</h3>${ML(f.tkHuong, 3)}</div>
+<div class="ft"><div><table><tr><th colspan="2" class="c">Hồ sơ, phim, ảnh</th></tr><tr><th class="c">Loại</th><th class="n">Số tờ</th></tr>${[['X - quang', f.hsXQ], ['CT Scanner', f.hsCT], ['Siêu âm', f.hsSA], ['Xét nghiệm', f.hsXN], ['Khác', f.hsKhac], ['Toàn bộ hồ sơ', f.hsTong]].map(([l, n]) => `<tr><td>- ${l}</td><td class="n">${T(n)}</td></tr>`).join('')}</table></div>
+<div><b>Người giao hồ sơ:</b><br><br>Họ tên ${V(f.nguoiGiao)}<br><br><b>Người nhận hồ sơ:</b><br><br>Họ tên ${V(f.nguoiNhan)}</div>
+<div><i>Ngày ${day.slice(8, 10)} tháng ${day.slice(5, 7)} năm ${day.slice(0, 4)}</i><br><b>Bác sỹ điều trị</b><div class="nm" style="margin-top:28mm">Họ tên ${V(src.bacSi)}</div></div></div></div>
+${autoPrint ? '<script>window.onload=function(){setTimeout(function(){window.print()},300)}<\/script>' : ''}</body></html>`;
 }
 
 /* ================= SOẠN THUỐC ================= */
@@ -2141,6 +2525,13 @@ function rCaiDat(){
     <div class="field"><label for="cTemW">Khổ tem dán túi thuốc (rộng × cao)</label><div class="tem-wh"><input type="number" id="cTemW" min="20" max="80" step="any" value="${tz.w}" aria-label="Rộng tem (mm)"><span>×</span><input type="number" id="cTemH" min="10" max="100" step="any" value="${tz.h}" aria-label="Cao tem (mm)"><span>mm</span></div></div>
     <p class="sm" style="margin-top:0">Nút “🏷 In tem” cạnh nút In toa in tên, tuổi và giá tiền ra máy in tem (VD: CLabel CT221B). Cài driver máy in tem trên máy tính và đặt khổ giấy trong driver đúng bằng khổ tem; khi in, chọn máy in tem trong hộp thoại in.</p>
     <div class="actions"><button class="btn" id="cRxTest">🖨 In thử toa mẫu</button><button class="btn" id="cTemTest">🏷 In thử tem</button><button class="btn" id="cNotice">🖨 In thông báo lịch khám</button><button class="btn primary" id="cSave2">Lưu</button></div></div>
+  <div class="card"><h2>Bệnh án ngoại trú <span class="hint">in trên mẫu 15/BV-01</span></h2>
+    <div class="f2"><div class="field"><label for="cSYT">Sở Y tế</label><input type="text" id="cSYT" value="${esc(st.soYTe||'')}" placeholder="VD: Đồng Nai"></div>
+    <div class="field"><label for="cKhoa">Khoa</label><input type="text" id="cKhoa" value="${esc(st.khoaBA||'')}" placeholder="VD: Khám bệnh"></div></div>
+    <div class="f2"><div class="field"><label for="cTinh">Tỉnh, thành phố điền sẵn</label><input type="text" id="cTinh" value="${esc(st.tinhBA||'')}"></div>
+    <div class="field"><label for="cGD">Người ký ô Giám đốc</label><input type="text" id="cGD" value="${esc(st.giamDocBA||'')}" placeholder="Người chịu trách nhiệm chuyên môn"></div></div>
+    <p class="sm" style="margin-top:0">Dòng “Bệnh viện” trên mẫu in là tên phòng khám. Tài khoản nhân viên cần được tích mục “Bệnh án điện tử” ở phần phân quyền mới thấy tab này.</p>
+    <div class="actions"><button class="btn" id="cBaTest">🖨 In thử bệnh án mẫu</button><button class="btn primary" id="cSave3">Lưu</button></div></div>
   <div class="card"><h2>Nhập dữ liệu từ Google Sheets cũ</h2>
     <p class="sm" style="margin-top:-4px">Trên Google Sheets chọn <b>Tệp → Tải xuống → Microsoft Excel (.xlsx)</b>, rồi chọn file đó ở đây. App đọc các trang <b>Danh mục thuốc</b>, <b>Thông tin Bệnh nhân</b>, <b>Toa thuốc cũ</b> và <b>Gộp hồ sơ</b>. File chỉ được đọc trên trình duyệt này; nhập lại lần hai sẽ không tạo bản trùng.</p>
     <input type="file" id="impFile" accept=".xlsx,.xls"${S.imp && S.imp.run && S.imp.run.running ? ' disabled' : ''}>
@@ -2154,12 +2545,15 @@ function rCaiDat(){
   const temBad = () => { const x = [$('#cTemW'), $('#cTemH')].find(i => { const n = temNum(i.value); return !(n >= +i.min && n <= +i.max); }); if (x){ toast('Khổ tem: rộng từ 20 đến 80 mm, cao từ 10 đến 100 mm.'); x.focus(); } return !!x; };
   $('#cSave').onclick = async () => {
     if (temBad()) return;
-    const st2 = Object.assign({}, S.settings, { tenPK: $('#cTen').value.trim() || 'Phòng khám', diaChi: $('#cDC').value.trim(), dienThoai: $('#cDT').value.trim(), phiKham: parseAmount($('#cPhi').value), phuThu: parseAmount($('#cPhu').value), phuThuMacDinh: $('#cPhuOn').checked, bacSi: [...new Set($('#cBS').value.split('\n').map(s=>s.trim()).filter(Boolean))], loiDan: $('#cLD').value.trim() }, rxVals());
+    const st2 = Object.assign({}, S.settings, { tenPK: $('#cTen').value.trim() || 'Phòng khám', diaChi: $('#cDC').value.trim(), dienThoai: $('#cDT').value.trim(), phiKham: parseAmount($('#cPhi').value), phuThu: parseAmount($('#cPhu').value), phuThuMacDinh: $('#cPhuOn').checked, bacSi: [...new Set($('#cBS').value.split('\n').map(s=>s.trim()).filter(Boolean))], loiDan: $('#cLD').value.trim() }, rxVals(), baVals());
     try { await withRetry(()=> S.db.doc('cauhinh/chung').set(st2)); S.settings = st2; toast('Đã lưu cài đặt.'); renderAll(true); } catch(e){ toast(errMsg(e)); }
   };
   const rxVals = () => ({ lichKham: $('#cLK').value.trim(), lienHe: $('#cLH').value.split('\n').map(x => x.trim()).filter(Boolean).join('\n'), khoGiay: $('#cKG').value, inGia: $('#cInGia').checked, temRong: temNum($('#cTemW').value), temCao: temNum($('#cTemH').value) });
+  const baVals = () => ({ soYTe: $('#cSYT').value.trim(), khoaBA: $('#cKhoa').value.trim(), tinhBA: $('#cTinh').value.trim(), giamDocBA: $('#cGD').value.trim() });
   const withForm = fn => { const keep = S.settings; S.settings = Object.assign({}, keep, rxVals()); try { fn(); } finally { S.settings = keep; } };
-  $('#cSave2').onclick = () => $('#cSave').click(); // hai nút Lưu cùng lưu mọi ô trong hai thẻ, không bỏ sót phần đã sửa ở thẻ kia
+  $('#cSave2').onclick = () => $('#cSave').click();
+  $('#cSave3').onclick = () => $('#cSave').click();
+  $('#cBaTest').onclick = () => { const keep = S.settings; S.settings = Object.assign({}, keep, baVals()); try { const v = sampleRx(); printHTML(baDocHTML({nd: baPrefill(v), soNT: 'NT' + v.ngay.slice(0, 4) + '.00000'}, v)); } finally { S.settings = keep; } }; // hai nút Lưu cùng lưu mọi ô trong hai thẻ, không bỏ sót phần đã sửa ở thẻ kia
   $('#cRxTest').onclick = () => withForm(() => printRx(sampleRx()));
   $('#cTemTest').onclick = () => { if (!temBad()) withForm(() => printTem(sampleRx())); };
   $('#cNotice').onclick = () => withForm(() => { if (!S.settings.lichKham){ toast('Nhập lịch khám lần tới trước.'); $('#cLK').focus(); return; } printHTML(noticeHTML()); });
@@ -2206,6 +2600,14 @@ async function exportAll(){
     const wc = XLSX.utils.aoa_to_sheet(ca); numFmt(wc,[5,6,7]); XLSX.utils.book_append_sheet(wb, wc, 'Chi tiết toa');
     const ba = [['Mã BS','Họ và tên','Chuyên khoa','SĐT','Trạng thái']]; (S.settings.bacSi||[]).forEach((b,i) => ba.push(['BS'+(i+1), b, '', '', 'Đang làm việc']));
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(ba), 'Thông tin Bác sĩ');
+    // Bệnh án ngoại trú (để lưu trữ và xem, không nhập lại)
+    if (canTab('benh-an')) try {
+      msg.textContent = 'Đang đọc bệnh án…';
+      const bs = await withRetry(() => S.db.collection(BA_COL).get());
+      const bq = [['Ngày khám','STT','Mã BN','Họ tên','Năm sinh','Bác sĩ','Trạng thái','Số ngoại trú', ...BA_XL.map(x => x[1]), 'Hoàn thành lúc', 'Người hoàn thành']];
+      bs.docs.map(d => d.data()).sort((a, b) => String(a.ngay).localeCompare(String(b.ngay)) || (a.stt||0) - (b.stt||0)).forEach(d => { const f = d.nd || {}, hc = d.hc || d; bq.push([viDate(d.ngay), pad(d.stt||0, 3), d.maBN||'', hc.ten||'', hc.namSinh||'', d.bacSi||'', BA_ST[d.trangThai]||'', d.soNT||'', ...BA_XL.map(([k]) => /^dt(Tu|Den)$/.test(k) ? viDate(f[k]||'') : (f[k]||'')), d.xongLuc ? hhmm(d.xongLuc) + ' ' + viDate(isoDay(d.xongLuc)) : '', d.xongBoi||'']); });
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(bq), 'Bệnh án ngoại trú');
+    } catch(e){ console.warn(e); }
     msg.textContent = `${fmt(S.patients.size)} bệnh nhân · ${fmt(visits.length)} lượt khám · ${fmt(S.drugs.length)} mẫu thuốc`;
     await saveWb(`Sao-luu-phong-kham-${todayStr()}.xlsx`, wb);
   } catch(e){ console.error(e); msg.textContent = 'Sao lưu lỗi: ' + errMsg(e); }
