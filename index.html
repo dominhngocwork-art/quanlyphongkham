@@ -59,7 +59,7 @@ body{font-family:"Be Vietnam Pro",system-ui,-apple-system,"Segoe UI",sans-serif;
 .num{font-variant-numeric:tabular-nums}
 button,input,select,textarea{font:inherit;color:inherit}
 a{color:var(--accent)}
-.wrap{max-width:1280px;margin:0 auto;padding:0 16px}
+.wrap{max-width:1600px;margin:0 auto;padding:0 16px}
 [hidden]{display:none!important}
 
 header.top{background:var(--surface);border-bottom:1px solid var(--border);position:sticky;top:0;z-index:20}
@@ -134,6 +134,8 @@ tr.click:hover{background:var(--surface-2)}
 .tall{max-height:62vh;overflow:auto}
 .tall thead th{position:sticky;top:0;z-index:1}
 #tdList tr.on td{background:var(--surface-2)}
+#tdList .td-dc{max-width:240px;overflow-wrap:break-word}
+#tdList .nw{white-space:nowrap}
 #tdList tr.on td:first-child{box-shadow:inset 3px 0 0 var(--accent)}
 .card.td-edit{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent) inset}
 .td-top{display:flex;gap:12px;align-items:flex-start;flex-wrap:wrap}
@@ -826,7 +828,7 @@ function rTiepDon(){
     </div>
     <div class="card">
       <h2>Danh sách trong ngày <span class="sp"></span>
-        <div class="seg" id="tdSeg"><button data-v="all">Tất cả</button><button data-v="cho-kham">Chờ khám</button><button data-v="cho-soan">Chờ soạn</button><button data-v="xong">Đã xong</button></div></h2>
+        <div class="seg" id="tdSeg"><button data-v="all">Tất cả</button><button data-v="cho-kham">Chờ khám</button><button data-v="dang-kham">Đang khám</button><button data-v="cho-soan">Chờ soạn</button><button data-v="xong">Đã xong</button></div></h2>
       <div id="tdList">${tdListHTML()}</div>
     </div></div>`;
   const tagDay = p => { const sd = tdSameDay(p.ma, S.tdEdit); return sd.length ? ` <span class="tag red">đã có số ${sd.map(v => pad(v.stt,3)).join(', ')}</span>` : ''; };
@@ -881,14 +883,17 @@ const lyTd = (s, hot) => `<td class="c-ly${hot && String(s||'').trim() ? ' ly-on
 const bsNgan = s => String(s||'').trim().split(/\s+/).slice(-2).join(' '); // "Đặng Nguyễn Minh Hải" -> "Minh Hải"
 const bsTen = s => 'BS ' + bsNgan(String(s||'').replace(/^\s*(bs|bác sĩ)\.?\s+/i, '')); // "Đặng Nguyễn Minh Hải" -> "BS Minh Hải"
 const TD_MAX = 999; // "Tất cả" luôn hiện sẵn các số 001 đến 999
+// Quản trị viên: lượt khám đã có toa thì có nút Xem toa (cửa sổ giống Quản lý trong ngày)
+const tdHasToa = v => (v.thuoc || []).length > 0 || v.trangThai === 'cho-soan' || v.trangThai === 'xong';
 function tdListHTML(){
   const all = S.tdFilter === 'all';
-  const list = S.visits.filter(v => all || v.trangThai===S.tdFilter || (S.tdFilter==='cho-kham' && v.trangThai==='dang-kham'));
+  const list = S.visits.filter(v => all || v.trangThai === S.tdFilter);
   if (!S.dayLoaded && S.db && !S.db._local) return '<div class="empty">Đang tải…</div>';
-  if (!all && !list.length) return `<div class="empty"><h3>Chưa có bệnh nhân</h3><p>Phát số cho bệnh nhân đầu tiên ở khung bên trái.</p></div>`;
+  if (!all && !list.length) return S.visits.length ? `<div class="empty"><h3>Không có bệnh nhân ${esc((STATUS[S.tdFilter] || '').toLowerCase())}</h3></div>` : `<div class="empty"><h3>Chưa có bệnh nhân</h3><p>Phát số cho bệnh nhân đầu tiên ở khung bên trái.</p></div>`;
   const bs0 = (S.settings.bacSi || [])[0] || ''; // số đang chờ chưa có ai khám: ghi bác sĩ đầu tiên trong danh sách ở Cài đặt
+  const adm = isAdmin(), nCol = adm ? 9 : 8; // quản trị viên có thêm cột Toa thuốc
   const row = v => { const bs = v.bacSi || (v.trangThai === 'cho-kham' ? bs0 : '');
-    return `<tr data-v="${esc(v.id)}" class="${v.trangThai==='cho-kham'?'click':''}${v.id===S.tdEdit?' on':''}"><td class="num"><b>${pad(v.stt,3)}</b></td><td>${chip(v.trangThai)}</td><td><b>${esc(v.ten)}</b><div class="sm">${esc(v.maBN||'')}</div></td><td class="num">${esc(v.namSinh)}</td><td class="hide-s sm">${esc(v.diaChi)}</td><td class="r num">${v.mienPhi ? '<span class="sm">Miễn phí</span>' : v.tongTien ? fmt(v.tongTien) : ''}</td><td class="sm" style="white-space:nowrap" title="${esc(bs)}">${bs?esc(bsTen(bs)):''}</td>
+    return `<tr data-v="${esc(v.id)}" class="${v.trangThai==='cho-kham'?'click':''}${v.id===S.tdEdit?' on':''}"><td class="num"><b>${pad(v.stt,3)}</b></td><td>${chip(v.trangThai)}</td><td${String(v.ten||'').length <= 28 ? ' class="nw"' : ''}><b>${esc(v.ten)}</b><div class="sm">${esc(v.maBN||'')}</div></td><td class="num">${esc(v.namSinh)}</td><td class="hide-s sm"><div class="td-dc">${esc(v.diaChi)}</div></td><td class="r num" style="white-space:nowrap">${v.mienPhi ? '<span class="sm">Miễn phí</span>' : v.tongTien ? fmt(v.tongTien) : ''}</td><td class="sm" style="white-space:nowrap" title="${esc(bs)}">${bs?esc(bsTen(bs)):''}</td>${adm ? `<td>${tdHasToa(v) ? `<button class="btn sm" data-toa="${esc(v.id)}" title="Xem toa thuốc của ${esc(v.ten)}">Xem toa</button>` : ''}</td>` : ''}
     <td class="r">${v.trangThai==='cho-kham'?`<div class="td-btns"><button class="btn sm" data-edit="${esc(v.id)}">Sửa</button><button class="btn sm danger" data-del="${esc(v.id)}">Hủy số</button></div>`:''}</td></tr>`; };
   let body;
   if (all){ // mọi số từ 001 đến 999 (và số lớn hơn nếu có), số chưa phát để trống
@@ -896,9 +901,9 @@ function tdListHTML(){
     const nums = new Set(by.keys());
     for (let n = 1; n <= TD_MAX; n++) nums.add(n);
     body = [...nums].sort((a,b) => a-b).map(n => by.has(n) ? by.get(n).map(row).join('')
-      : `<tr class="click" data-stt="${n}" title="Bấm để phát số này"><td class="num"><b>${pad(n,3)}</b></td><td colspan="7"></td></tr>`).join('');
+      : `<tr class="click" data-stt="${n}" title="Bấm để phát số này"><td class="num"><b>${pad(n,3)}</b></td><td colspan="${nCol - 1}"></td></tr>`).join('');
   } else body = list.map(row).join('');
-  return `<div class="scroll tall"><table><thead><tr><th>STT</th><th>Trạng thái</th><th>Họ tên</th><th>Năm sinh</th><th class="hide-s">Địa chỉ</th><th class="r">Tổng tiền</th><th>Bác sĩ</th><th></th></tr></thead><tbody>
+  return `<div class="scroll tall"><table><thead><tr><th>STT</th><th>Trạng thái</th><th>Họ tên</th><th>Năm sinh</th><th class="hide-s">Địa chỉ</th><th class="r">Số tiền</th><th>Bác sĩ</th>${adm ? '<th>Toa thuốc</th>' : ''}<th></th></tr></thead><tbody>
     ${body}
   </tbody></table></div>`;
 }
@@ -915,6 +920,7 @@ function bindTdList(){
     } catch(e){ toast(errMsg(e)); }
   });
   $$('#tdList [data-edit]').forEach(b => b.onclick = () => tdStartEdit(b.dataset.edit));
+  $$('#tdList [data-toa]').forEach(b => b.onclick = () => showVisitModal(S.visits.find(v => v.id === b.dataset.toa)));
   $$('#tdList tr[data-v]').forEach(r => r.onclick = e => { if (!e.target.closest('button')) tdStartEdit(r.dataset.v); });
   $$('#tdList [data-stt]').forEach(r => r.onclick = () => {
     const n = pad(r.dataset.stt,3);
