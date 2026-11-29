@@ -468,11 +468,14 @@ function confirmBox(title, msg, yes){
     m.querySelector('[data-a=yes]').onclick = () => { closeModal(); res(true); };
   });
 }
+// Gói miễn phí (Spark) của Firebase đặt lại hạn mức đọc/ghi lúc 0 giờ giờ Thái Bình Dương (15:00 giờ Việt Nam, mùa hè 14:00)
+function quotaReset(now = new Date()){ try { const la = new Date(now.toLocaleString('en-US', {timeZone: 'America/Los_Angeles'})); const left = 86400000 - ((la.getHours() * 60 + la.getMinutes()) * 60 + la.getSeconds()) * 1000; return hhmm(new Date(now.getTime() + left).toISOString()); } catch { return ''; } }
+const quotaBanner = e => { if (e && e.code === 'resource-exhausted') setBanner(errMsg(e), 'warn'); };
 function errMsg(e){
   const c = e && e.code;
   if (c === 'permission-denied') return 'Tài khoản không có quyền thực hiện thao tác này.';
   if (c === 'unavailable') return 'Mất kết nối mạng, vui lòng thử lại.';
-  if (c === 'resource-exhausted') return 'Vượt hạn mức sử dụng Firebase trong ngày.';
+  if (c === 'resource-exhausted'){ const t = quotaReset(); return 'Đã hết hạn mức miễn phí của Firebase hôm nay' + (t ? ', tự mở lại lúc ' + t : '') + '. Muốn dùng ngay: chủ dự án nâng Firebase lên gói Blaze rồi tải lại trang.'; }
   if (c === 'quota_exceeded') return 'Kho dữ liệu đã đầy.';
   if (c === 'invalid_argument') return 'Bạn không có quyền ghi dữ liệu (hoặc dữ liệu không hợp lệ).';
   if (c === 'resource_exhausted') return 'Thao tác quá nhanh, thử lại sau giây lát.';
@@ -534,7 +537,7 @@ async function withRetry(fn, tries=3){
   }
 }
 function subscribeStatic(){
-  S.db.doc('cauhinh/chung').onSnapshot(s => { if (s.exists) S.settings = Object.assign({}, DEFAULT_SETTINGS, s.data()); scheduleRender(); }, e => console.error(e));
+  S.db.doc('cauhinh/chung').onSnapshot(s => { if (s.exists) S.settings = Object.assign({}, DEFAULT_SETTINGS, s.data()); scheduleRender(); }, e => { console.error(e); quotaBanner(e); });
   S.db.doc('cauhinh/trung').onSnapshot(s => { S.dupHidden = new Set((s.exists && s.data().an) || []); S._dupFor = null; if (S.route === 'benh-nhan') scheduleRender(); }, e => console.error(e));
   S.db.collection('thuoc').onSnapshot(s => { S.drugs = s.docs.map(d => Object.assign({}, d.data(), {id:d.id})).sort((a,b) => (a.thuTu??9999)-(b.thuTu??9999) || String(a.ten).localeCompare(String(b.ten),'vi')); scheduleRender(); }, e => console.error(e));
   for (let i=0;i<10;i++){
@@ -543,7 +546,7 @@ function subscribeStatic(){
       S.patShards[sh] = s.docs.map(d => Object.assign({}, d.data(), {ma:d.id}));
       const m = new Map(); Object.values(S.patShards).forEach(arr => arr.forEach(p => m.set(p.ma, p))); S.patients = m;
       scheduleRender();
-    }, e => console.error(e));
+    }, e => { console.error(e); quotaBanner(e); });
   }
 }
 function subscribeDay(){
@@ -557,7 +560,7 @@ function subscribeDay(){
     if (!s.metadata.fromCache && !S.dayLoaded){ S.dayLoaded = true; clearTimeout(S.dayTimer); if ($('#banner').classList.contains('warn')) setBanner(''); }
     scheduleRender();
   };
-  const onErr = e => { console.error(e); clearTimeout(S.dayTimer); setBanner('Lỗi tải dữ liệu: ' + (e && e.code), 'warn'); };
+  const onErr = e => { console.error(e); clearTimeout(S.dayTimer); setBanner(e && e.code === 'resource-exhausted' ? errMsg(e) : 'Lỗi tải dữ liệu: ' + (e && e.code), 'warn'); };
   const q = S.db.collection(visitPath(S.day));
   // Firebase: báo cả khi chỉ có "đã xác nhận với máy chủ" (dữ liệu không đổi, ví dụ ngày chưa có lượt khám)
   S.unsubDay = S.db._fire ? q.onSnapshot({includeMetadataChanges: true}, onData, onErr) : q.onSnapshot(onData, onErr);
@@ -1901,16 +1904,21 @@ function drugModal(t){
 }
 
 /* ================= THỐNG KÊ ================= */
-async function loadStats(){
+// Mỗi lượt khám đọc từ máy chủ tính 1 lượt vào hạn mức Firebase, nên dữ liệu từng ngày đã tải được nhớ trong phiên làm việc:
+// đổi tháng/năm qua lại không đọc lại; ngày đang mở lấy luôn danh sách đang có; nút "Tải lại" đọc mới kỳ đang xem
+const tkCache = new Map(); let tkDays = null;
+async function loadStats(force){
   const key = S.tkMode==='nam' ? `${S.tkYear}` : `${S.tkYear}-${pad(S.tkMonth)}`;
   S.tkData = {key, loading:true}; rThongKe();
   try {
-    const ds = await withRetry(()=> S.db.collection('ngay').get());
-    const days = ds.docs.map(d => d.id).filter(d => d.startsWith(key)).sort();
-    const out = [];
-    for (let i=0;i<days.length;i+=6){ const parts = await Promise.all(days.slice(i,i+6).map(d => withRetry(()=> S.db.collection(visitPath(d)).get()))); parts.forEach((p,j) => out.push({day:days[i+j], visits:p.docs.map(x => Object.assign({ngay:days[i+j]}, x.data(), {id:x.id}))})); }
+    if (force || !tkDays){ const ds = await withRetry(()=> S.db.collection('ngay').get()); tkDays = ds.docs.map(d => d.id); }
+    const live = d => d === S.day && S.dayLoaded;
+    const days = [...new Set(tkDays.concat(S.dayLoaded && S.visits.length ? [S.day] : []))].filter(d => d.startsWith(key)).sort();
+    const need = days.filter(d => !live(d) && (force || !tkCache.has(d)));
+    for (let i=0;i<need.length;i+=6){ const parts = await Promise.all(need.slice(i,i+6).map(d => withRetry(()=> S.db.collection(visitPath(d)).get()))); parts.forEach((p,j) => tkCache.set(need[i+j], p.docs.map(x => Object.assign({ngay:need[i+j]}, x.data(), {id:x.id})))); }
+    const out = days.map(d => ({day:d, visits: live(d) ? S.visits.map(v => Object.assign({ngay:d}, v)) : tkCache.get(d)}));
     if (S.tkData.key === key) { S.tkData = {key, days:out}; rThongKe(); }
-  } catch(e){ console.error(e); S.tkData = {key, error:true}; rThongKe(); }
+  } catch(e){ console.error(e); S.tkData = {key, error: errMsg(e)}; rThongKe(); }
 }
 function rThongKe(){
   const el = $('#v-thong-ke');
@@ -1923,7 +1931,7 @@ function rThongKe(){
     <span class="grow"></span><button class="btn sm" id="tkRe">Tải lại</button><button class="btn sm" id="tkEx" ${S.dl?'':'disabled'}>⬇ Xuất Excel</button></div>`;
   let body;
   if (S.tkData.loading) body = '<div class="card empty">Đang tổng hợp…</div>';
-  else if (S.tkData.error) body = '<div class="card empty">Không tải được dữ liệu thống kê.</div>';
+  else if (S.tkData.error) body = `<div class="card empty">Không tải được dữ liệu thống kê.${S.tkData.error === true ? '' : ' ' + esc(S.tkData.error)}</div>`;
   else {
     const days = S.tkData.days.map(d => { const b = d.visits.filter(v => v.trangThai==='cho-soan'||v.trangThai==='xong'); return {day:d.day, n:d.visits.length, tien:b.reduce((a,v)=>a+(+v.tongTien||0),0), visits:b}; });
     const allV = days.flatMap(d => d.visits); const tot = days.reduce((a,d)=>a+d.tien,0); const n = days.reduce((a,d)=>a+d.n,0);
@@ -1949,7 +1957,7 @@ function rThongKe(){
   $$('#tkSeg button').forEach(b => b.onclick = () => { S.tkMode = b.dataset.v; rThongKe(); });
   $('#tkY').onchange = e => { S.tkYear = +e.target.value; rThongKe(); };
   const tm = $('#tkM'); if (tm) tm.onchange = e => { S.tkMonth = +e.target.value; rThongKe(); };
-  $('#tkRe').onclick = () => { S.tkData = null; rThongKe(); };
+  $('#tkRe').onclick = () => loadStats(true);
   $('#tkEx').onclick = () => { if (!S.dl || !needX() || !S._tk) return; const a = [['Ngày','Thứ','Lượt khám','Doanh thu']]; S._tk.days.forEach(d => a.push([viDate(d.day), dayName(d.day), d.n, d.tien])); const b = [['Tên thuốc','SL','Số toa','Tiền']]; S._tk.usage.forEach(u => b.push([u.ten,u.sl,u.n,u.tien])); const wb = XLSX.utils.book_new(); const w1 = XLSX.utils.aoa_to_sheet(a); numFmt(w1,[3]); const w2 = XLSX.utils.aoa_to_sheet(b); numFmt(w2,[1,3]); XLSX.utils.book_append_sheet(wb, w1, 'Theo ngay'); XLSX.utils.book_append_sheet(wb, w2, 'Thuoc');
     const names = S._tk.usage.map(u => u.ten); const mtx = [['Ngày'].concat(names)]; S._tk.days.forEach(d => { const u = new Map(drugUsage(d.visits).map(x => [x.ten, x.sl])); mtx.push([viDate(d.day)].concat(names.map(n => u.get(n) || ''))); });
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(mtx), 'Thuoc theo ngay');
