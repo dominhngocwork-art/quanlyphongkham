@@ -56,7 +56,7 @@ Cần làm 3 phần, mỗi phần chỉ làm một lần: **Firebase** → **Git
    - **Người dùng & phân quyền:** thêm từng người (bác sĩ, quầy thuốc, tiếp đón) theo một trong hai cách:
      - **Đăng nhập bằng tên (không cần email):** gõ tên đăng nhập (ví dụ `bacsi1`, `tiepdon1`), mật khẩu, họ tên, chọn vai trò → **Thêm**. App tạo luôn tài khoản; người đó mở web, gõ đúng tên đăng nhập và mật khẩu là vào. Mỗi người tự đổi mật khẩu bằng nút **Đổi mật khẩu** ở góc trên.
      - **Bằng email:** gõ email → **Thêm**; người đó tự mở web, bấm **Tạo tài khoản** bằng đúng email đó và xác nhận email.
-   - Tài khoản bác sĩ: chọn vai trò **Bác sĩ** và chọn **Tên bác sĩ (ký bệnh án)** trên dòng của người đó (tên lấy từ danh sách bác sĩ ở Cài đặt). Mỗi tên bác sĩ chỉ gắn với một tài khoản.
+   - Tài khoản bác sĩ: chọn vai trò **Bác sĩ** trên dòng của người đó, rồi chọn **tên bác sĩ** ở ô hiện ngay dưới ô vai trò (tên lấy từ danh sách bác sĩ ở Cài đặt). Mỗi tên bác sĩ chỉ gắn với một tài khoản.
 
 ## Phân quyền
 
@@ -75,7 +75,7 @@ Cần làm 3 phần, mỗi phần chỉ làm một lần: **Firebase** → **Git
 - Một web dùng chung cho các chi nhánh: **Đồng Nai** (chi nhánh 1, dữ liệu đang có), **Tiền Giang** (chi nhánh 2), *Chi nhánh 3* (dự phòng).
 - Mỗi chi nhánh có **dữ liệu riêng**: bệnh nhân, số thứ tự, lượt khám, soạn thuốc, bảng giá thuốc, cài đặt (tên, địa chỉ, phí khám, bác sĩ, bệnh án điện tử), thống kê. Mã bệnh nhân mỗi nơi một tiền tố: Đồng Nai `DN.00001`, Tiền Giang `TG.00001` (sửa ở **Cài đặt → Thông tin phòng khám** của chi nhánh đó).
 - Dùng chung: tài khoản đăng nhập, hồ sơ và chữ ký điện tử của bác sĩ.
-- **Cài đặt → Người dùng & phân quyền**, cột **Chi nhánh**: tích chi nhánh mỗi tài khoản được vào. Tài khoản cũ chưa tích là Đồng Nai; quản trị viên vào mọi chi nhánh.
+- **Cài đặt → Người dùng & phân quyền**, cột **Chi nhánh** (cột cuối): bấm ô để sổ xuống rồi tích chi nhánh mỗi tài khoản được vào. Tài khoản cũ chưa tích là Đồng Nai; quản trị viên vào mọi chi nhánh.
 - Tài khoản có từ hai chi nhánh trở lên: ô chọn chi nhánh ở **bên phải nút Hôm nay**; lần sau mở web vào lại chi nhánh đã chọn lần trước.
 - **Danh mục thuốc**: ô chọn chi nhánh để xem và sửa bảng giá của chi nhánh đó (chỉ các chi nhánh tài khoản có quyền).
 - **Thống kê** (chỉ quản trị viên): ô chọn chi nhánh bên trái nút **Tải lại**.
