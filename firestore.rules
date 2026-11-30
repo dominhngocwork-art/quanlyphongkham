@@ -1,6 +1,7 @@
 rules_version = '2';
 // Luật bảo vệ dữ liệu phòng khám.
-// - Chỉ tài khoản đã xác nhận email VÀ có tên trong bộ sưu tập "nhanvien" mới đọc/ghi được.
+// - Chỉ tài khoản đã xác nhận email (hoặc tài khoản đăng nhập bằng tên do quản trị viên tạo, đuôi @noibo.example.com)
+//   VÀ có tên trong bộ sưu tập "nhanvien" mới đọc/ghi được.
 // - Chỉ quản trị viên (quyen == 'admin') được sửa cài đặt và phân quyền.
 // - Danh mục thuốc: mọi nhân viên được đọc (để kê đơn); chỉ quản trị viên hoặc người được cấp mục "Danh mục thuốc" được sửa.
 // Dán toàn bộ nội dung này vào Firebase Console → Firestore Database → Rules → Publish.
@@ -13,10 +14,14 @@ service cloud.firestore {
     function me() {
       return get(/databases/$(database)/documents/nhanvien/$(email())).data;
     }
-    function isStaff() {
+    // Tài khoản đăng nhập bằng tên: quản trị viên tạo trong app rồi mới thêm vào danh sách nhân viên, nên không cần xác nhận email
+    function verified() {
       return request.auth != null
-        && request.auth.token.email_verified == true
-        && exists(/databases/$(database)/documents/nhanvien/$(email()));
+        && (request.auth.token.email_verified == true
+            || request.auth.token.email.lower().matches('^[a-z0-9._-]+@noibo[.]example[.]com$'));
+    }
+    function isStaff() {
+      return verified() && exists(/databases/$(database)/documents/nhanvien/$(email()));
     }
     function isAdmin() {
       return isStaff() && me().quyen == 'admin';
@@ -24,16 +29,41 @@ service cloud.firestore {
     function hasTab(t) {
       return isStaff() && (me().quyen == 'admin' || me().get('tabs', []).hasAny([t]));
     }
+    // Tên bác sĩ gắn với tài khoản (vai trò Quản trị hoặc Bác sĩ); tài khoản khác: rỗng
+    function myBS() {
+      return me().quyen in ['admin', 'bacsi'] ? me().get('bacSi', '') : '';
+    }
+    // Hồ sơ bác sĩ (chữ ký điện tử) của tài khoản đang đăng nhập
+    function myProf() {
+      return get(/databases/$(database)/documents/bacsi/$(email())).data;
+    }
+    // Bệnh án ở trạng thái Đã xong phải mang chữ ký của chính bác sĩ đang đăng nhập (tên, ảnh chữ ký lấy đúng từ hồ sơ của bác sĩ đó),
+    // và đúng bác sĩ của bệnh án
+    function signedByMe(d) {
+      return d.trangThai != 'xong'
+        || (myBS() != '' && d.get('kyBS', '') == myBS() && d.get('bacSi', '') == myBS()
+            && d.get('kyAnh', '') != '' && d.get('kyAnh', '') == myProf().get('chuKy', '')
+            && d.get('kyHoTen', '') in [myProf().get('hoTen', ''), myBS()]);
+    }
+    // Bệnh án đã ký: chỉ bác sĩ đã ký (bệnh án cũ: bác sĩ của bệnh án) hoặc quản trị viên được sửa, mở lại
+    function mayEdit(d) {
+      return d.trangThai != 'xong' || isAdmin() || (myBS() != '' && d.get('kyBS', d.get('bacSi', '')) == myBS());
+    }
 
     // Người dùng & phân quyền: ai cũng tự đọc được hồ sơ của mình để app kiểm tra quyền;
     // chỉ quản trị viên xem danh sách, thêm, sửa, xóa.
     match /nhanvien/{em} {
-      allow get: if request.auth != null && request.auth.token.email_verified == true && em == email();
+      allow get: if verified() && em == email();
       allow read, write: if isAdmin();
     }
 
     match /cauhinh/{id} { allow read: if isStaff(); allow write: if isAdmin(); }
     match /thuoc/{id}   { allow read: if isStaff(); allow write: if hasTab('thuoc'); }
+
+    // Hồ sơ bác sĩ và chữ ký điện tử (tab "Bác sĩ"): chính bác sĩ đó xem, sửa của mình; quản trị viên xem, sửa mọi hồ sơ
+    match /bacsi/{em} {
+      allow read, write: if isStaff() && ((em == email() && myBS() != '') || isAdmin());
+    }
 
     // Bộ đếm mã BN / số thứ tự / số ngoại trú, hồ sơ bệnh nhân, lượt khám: nhân viên dùng hằng ngày
     match /meta/{id}    { allow read, write: if isStaff(); }
@@ -44,9 +74,12 @@ service cloud.firestore {
       // Bệnh án ngoại trú (kham/benhan/ds/{mã lượt khám}), mục "Bệnh án điện tử":
       // - máy gửi toa tạo bệnh án "chờ điền", nhân viên nào gửi toa cũng tạo được;
       // - chỉ quản trị viên và người được cấp mục "Bệnh án điện tử" đọc, điền, sửa;
-      // - bệnh án chưa ai điền xóa được khi hủy số; bệnh án đã hoàn thành không ai xóa được.
+      // - bệnh án chưa ai điền xóa được khi hủy số; bệnh án đã hoàn thành không ai xóa được;
+      // - ký tên (Đã xong): chỉ tài khoản gắn đúng tên bác sĩ của bệnh án; bệnh án đã ký chỉ bác sĩ đã ký hoặc quản trị viên sửa, mở lại.
       allow create: if ngay == 'benhan' && isStaff() && request.resource.data.trangThai == 'cho';
-      allow read, create, update: if ngay == 'benhan' && hasTab('benh-an');
+      allow read: if ngay == 'benhan' && hasTab('benh-an');
+      allow create: if ngay == 'benhan' && hasTab('benh-an') && signedByMe(request.resource.data);
+      allow update: if ngay == 'benhan' && hasTab('benh-an') && mayEdit(resource.data) && signedByMe(request.resource.data);
       allow delete: if ngay == 'benhan' && isStaff() && resource.data.trangThai == 'cho';
       allow delete: if ngay == 'benhan' && hasTab('benh-an') && resource.data.trangThai != 'xong';
     }
