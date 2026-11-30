@@ -276,6 +276,23 @@ details > summary.qh > span:first-child::before{content:'▸';display:inline-blo
 .td-btns{display:inline-flex;flex-direction:column;align-items:stretch;gap:5px}
 .bp-pop input{width:17px;height:17px;margin:0}
 .total{display:flex;justify-content:flex-end;align-items:baseline;gap:12px;padding:12px 4px 0;font-size:14px}
+/* Tư vấn / Vật lí trị liệu: hai ô tích dưới bảng toa, bên trái phần tiền */
+.kh-bot{display:flex;gap:12px 20px;align-items:flex-start;flex-wrap:wrap;margin-top:12px}
+.kh-dv{display:flex;gap:12px;flex:1 1 380px;flex-wrap:wrap;align-items:flex-start}
+.kh-tot{flex:0 1 auto;margin-left:auto}
+.dv-box{flex:1 1 190px;max-width:320px;border:1px solid var(--border);border-radius:10px;background:var(--surface);overflow:hidden}
+.dv-h{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:36px;padding:4px 6px 4px 12px;background:var(--surface-3);font-weight:600}
+.dv-add{width:28px;height:28px;border:1px solid var(--border);border-radius:6px;background:var(--surface);cursor:pointer;font-size:17px;line-height:1;padding:0;color:var(--text-2)}
+.dv-add:hover{background:var(--surface-2);color:var(--text)}
+.dv-b{display:flex;flex-direction:column;gap:7px;padding:9px 12px 11px}
+.dv-it{display:flex;align-items:center;gap:6px 10px;flex-wrap:wrap}
+.dv-it .check{white-space:nowrap}
+.dv-it input[type=text]{flex:1 1 70px;width:auto;min-width:0;min-height:30px;padding:4px 8px}
+.dv-b > input[type=text]{min-height:32px;padding:5px 9px}
+.dv-er{display:grid;grid-template-columns:1.4fr 1fr auto;gap:6px;margin-bottom:6px}
+.dv-lines{margin-top:12px;display:flex;flex-direction:column;gap:4px;color:var(--info-ink);font-size:14px}
+.dv-lines b{font-weight:600}
+.hc .dv-lines{font-size:12px;margin:4px 0 8px;gap:2px}
 .total b{font-size:24px;letter-spacing:-.02em}
 
 /* autocomplete */
@@ -1268,6 +1285,58 @@ function bindKhDm(){
 }
 function khDmMark(){ const box = $('#khDm'); if (!box) return; const ids = new Set((S.draft ? S.draft.thuoc : []).map(l => l.thuocId).filter(Boolean)); $$('[data-dm]', box).forEach(x => x.classList.toggle('on', ids.has(x.dataset.dm))); }
 function bindKhQueue(){ $$('#khQueue [data-v]').forEach(d => d.onclick = () => openExam(d.dataset.v)); }
+/* ---- Tư vấn / Vật lí trị liệu: ô tích dưới bảng toa ở Khám bệnh (có ô gõ thêm; quản trị viên bấm + để thêm, bớt mục);
+   lượt khám lưu {ds: [{ten, ghi}], khac} và hiện thành dòng ở Soạn thuốc, khung xem lượt khám */
+const DV_GROUPS = [
+  {k: 'tuVan', ten: 'Tư vấn', def: [{ten: 'Đau lưng', ghi: ''}, {ten: 'Nẹp', ghi: 'vị trí'}]},
+  {k: 'vltl', ten: 'Vật lí trị liệu', def: [{ten: 'Chạy điện', ghi: ''}, {ten: 'Bóp chân', ghi: ''}, {ten: 'Siêu âm trị liệu', ghi: ''}]}];
+const dvOpts = g => { const a = S.settings[g.k + 'Ds']; return Array.isArray(a) ? a.filter(o => o && String(o.ten || '').trim()).map(o => ({ten: String(o.ten).trim(), ghi: String(o.ghi || '').trim()})) : g.def; };
+const dvClean = x => { if (!x || typeof x !== 'object') return null; const ds = (Array.isArray(x.ds) ? x.ds : []).map(o => ({ten: String(o && o.ten || '').trim(), ghi: String(o && o.ghi || '').trim()})).filter(o => o.ten); const khac = String(x.khac || '').trim(); return ds.length || khac ? {ds, khac} : null; };
+const dvText = x => { const c = dvClean(x); return c ? [...c.ds.map(o => o.ghi ? `${o.ten} (${o.ghi})` : o.ten), c.khac].filter(Boolean).join(', ') : ''; };
+const dvLinesHTML = v => { const L = DV_GROUPS.map(g => [g.ten, dvText(v && v[g.k])]).filter(x => x[1]); return L.length ? `<div class="dv-lines">${L.map(([t, x]) => `<div><b>${t}:</b> ${esc(x)}</div>`).join('')}</div>` : ''; };
+// Mục đã tích ở lượt khám này mà đã bị bỏ khỏi danh sách vẫn hiện, để không mất khi lưu lại
+const dvList = (g, cur) => { const o = dvOpts(g); return [...o, ...cur.ds.filter(x => !o.some(y => y.ten === x.ten)).map(x => ({ten: x.ten, ghi: x.ghi ? 'ghi thêm' : ''}))]; };
+function dvBoxHTML(g, cur){
+  const on = new Map(cur.ds.map(o => [o.ten, o]));
+  return `<div class="dv-box" data-g="${g.k}"><div class="dv-h"><span>${g.ten}</span>${isAdmin() ? `<button type="button" class="dv-add" data-dvadd title="Thêm, bớt mục tích của ô ${g.ten}" aria-label="Thêm mục ${g.ten}">+</button>` : ''}</div>
+    <div class="dv-b">${dvList(g, cur).map((o, i) => { const c = on.get(o.ten); return `<div class="dv-it"><label class="check"><input type="checkbox" data-dvi="${i}"${c ? ' checked' : ''}> ${esc(o.ten)}</label>${o.ghi ? `<input type="text" data-dvg="${i}" placeholder="${esc(o.ghi)}" value="${esc(c ? c.ghi : '')}" aria-label="${esc(o.ten)}: ${esc(o.ghi)}">` : ''}</div>`; }).join('')}
+    <input type="text" data-dvk placeholder="Gõ thêm…" value="${esc(cur.khac)}" aria-label="${g.ten}: gõ thêm"></div></div>`;
+}
+function bindDv(d){
+  DV_GROUPS.forEach(g => {
+    const box = $(`#khMain .dv-box[data-g="${g.k}"]`); if (!box) return;
+    const cur = d[g.k], list = dvList(g, cur);
+    const sync = () => { cur.ds = list.map((o, i) => { const c = $(`[data-dvi="${i}"]`, box); if (!c || !c.checked) return null; const t = $(`[data-dvg="${i}"]`, box); return {ten: o.ten, ghi: t ? t.value : ''}; }).filter(Boolean); cur.khac = $('[data-dvk]', box).value; };
+    box.oninput = e => { const t = e.target; if (t.dataset.dvg != null && t.value.trim()){ const c = $(`[data-dvi="${t.dataset.dvg}"]`, box); if (c) c.checked = true; } sync(); };
+    box.onchange = sync;
+    const ad = $('[data-dvadd]', box); if (ad) ad.onclick = () => dvEdit(g);
+  });
+}
+// Nút + (quản trị viên): thêm, sửa, bỏ các mục tích của một ô, lưu vào Cài đặt của chi nhánh
+function dvEdit(g){
+  const items = dvOpts(g).map(o => ({ten: o.ten, ghi: o.ghi}));
+  const m = openModal(`<h3>${g.ten}: các mục tích</h3>
+    <p class="sm" style="margin:0 0 10px">Các mục này hiện ở ô ${g.ten} khi khám, cho mọi bác sĩ của chi nhánh. Ô <b>Ghi thêm</b> không bắt buộc: gõ gợi ý (ví dụ “vị trí”) thì mục đó có thêm ô để điền.</p>
+    <div id="dvRows"></div><button class="btn sm" id="dvNew" style="margin-top:4px">+ Thêm mục</button>
+    <div class="sm bad" id="dvErr" style="min-height:1.2em;margin-top:6px"></div>
+    <div class="actions"><button class="btn" data-a="no">Hủy</button><button class="btn primary" data-a="ok">Lưu</button></div>`);
+  const rows = $('#dvRows', m);
+  const draw = () => { rows.innerHTML = items.map((o, i) => `<div class="dv-er"><input type="text" data-et="${i}" value="${esc(o.ten)}" placeholder="Tên mục" aria-label="Tên mục" maxlength="60"><input type="text" data-eg="${i}" value="${esc(o.ghi)}" placeholder="Ghi thêm (không bắt buộc)" aria-label="Gợi ý ô ghi thêm" maxlength="30"><button class="btn sm danger" data-ex="${i}" title="Bỏ mục này" aria-label="Bỏ mục">✕</button></div>`).join(''); };
+  const add = () => { items.push({ten: '', ghi: ''}); draw(); const t = $$('[data-et]', rows); t[t.length - 1].focus(); };
+  rows.oninput = e => { const t = e.target; if (t.dataset.et != null) items[+t.dataset.et].ten = t.value; if (t.dataset.eg != null) items[+t.dataset.eg].ghi = t.value; };
+  rows.onclick = e => { const x = e.target.closest('[data-ex]'); if (x){ items.splice(+x.dataset.ex, 1); draw(); } };
+  rows.onkeydown = e => { if (e.key === 'Enter'){ e.preventDefault(); add(); } };
+  $('#dvNew', m).onclick = add;
+  $('[data-a=no]', m).onclick = closeModal;
+  $('[data-a=ok]', m).onclick = async e => {
+    const list = items.map(o => ({ten: o.ten.trim().replace(/\s+/g, ' '), ghi: o.ghi.trim()})).filter(o => o.ten), seen = new Set();
+    for (const o of list){ const k = norm(o.ten); if (seen.has(k)){ $('#dvErr', m).textContent = `“${o.ten}” bị trùng.`; return; } seen.add(k); }
+    const st2 = Object.assign({}, S.settings, {[g.k + 'Ds']: list}); e.target.disabled = true;
+    try { await withRetry(() => S.db.doc('cauhinh/chung').set(st2)); S.settings = st2; closeModal(); toast(`Đã lưu các mục ${g.ten}.`); if (S.draft && $('#khMain')) rKham(); }
+    catch(err){ e.target.disabled = false; $('#dvErr', m).textContent = errMsg(err); }
+  };
+  draw(); add();
+}
 function rKham(){
   const el = $('#v-kham-benh');
   const docs = S.settings.bacSi || [];
@@ -1295,10 +1364,12 @@ function khMainHTML(){
     <div class="rx-top"><div class="field ac"><label for="khAdd">Thêm thuốc / dịch vụ</label><input type="search" id="khAdd" autocomplete="off"><div class="ac-list" id="khAc"></div></div><label class="check w2${d.haiTuan ? ' on' : ''}" title="Tích: mọi thuốc uống thành 14 ngày, số lượng và tiền tự tính lại. Bỏ tích: trở lại số ngày cũ."><input type="checkbox" id="kh2w"${d.haiTuan ? ' checked' : ''}> Lấy thuốc 2 tuần</label></div>
     <div class="scroll"><table class="rx"><thead><tr><th></th><th>Tên thuốc / dịch vụ</th><th>Số lượng</th><th>Đơn giá</th><th class="r">Tiền</th><th>Cách dùng</th><th>Buổi</th><th>Mỗi lần</th><th>Số ngày</th><th>Lưu ý</th></tr></thead>
     <tbody id="rxBody">${rxRowsHTML()}</tbody></table></div>
-    <div class="total" style="flex-wrap:wrap;padding-top:10px"><label class="check"><input type="checkbox" id="ptOn" ${d.ptOn?'checked':''}> Cộng thêm</label><input type="text" id="ptTien" class="num" inputmode="numeric" value="${fmt(d.ptTien)}" style="width:110px;text-align:right" ${d.ptOn?'':'disabled'}><input type="text" id="ptLyDo" placeholder="Lý do (không bắt buộc)" value="${esc(d.ptLyDo)}" style="width:200px" ${d.ptOn?'':'disabled'}></div>
+    <div class="kh-bot"><div class="kh-dv">${DV_GROUPS.map(g => dvBoxHTML(g, d[g.k])).join('')}</div><div class="kh-tot">
+    <div class="total" style="flex-wrap:wrap;padding-top:0"><label class="check"><input type="checkbox" id="ptOn" ${d.ptOn?'checked':''}> Cộng thêm</label><input type="text" id="ptTien" class="num" inputmode="numeric" value="${fmt(d.ptTien)}" style="width:110px;text-align:right" ${d.ptOn?'':'disabled'}><input type="text" id="ptLyDo" placeholder="Lý do (không bắt buộc)" value="${esc(d.ptLyDo)}" style="width:200px" ${d.ptOn?'':'disabled'}></div>
     <div class="total" style="flex-wrap:wrap;padding-top:6px"><label class="check"><input type="checkbox" id="gtOn" ${d.gtOn?'checked':''}> Giảm tiền</label><input type="text" id="gtTien" class="num" inputmode="numeric" placeholder="0" value="${d.gtTien ? fmt(d.gtTien) : ''}" style="width:110px;text-align:right" ${d.gtOn?'':'disabled'}><input type="text" id="gtLyDo" placeholder="Lý do giảm" value="${esc(d.gtLyDo)}" style="width:200px" ${d.gtOn?'':'disabled'}></div>
     <div class="total" style="padding-top:4px"><label class="check" style="margin-right:8px"><input type="checkbox" id="mpOn" ${d.mienPhi?'checked':''}> Miễn phí</label><span class="muted">Tổng tiền</span><b class="num" id="rxTotal">${money(total)}</b></div>
     <div class="sm muted" id="rxFree" style="text-align:right;min-height:1.2em">${d.mienPhi ? esc(freeNote(d)) : ''}</div>
+    </div></div>
   </div>`;
 }
 // Khung thông tin bệnh nhân: xem, hoặc sửa ngay trong khung (kể cả STT; chọn lại hồ sơ ở ô chọn nhanh, Mã BN chỉ để xem)
@@ -1463,6 +1534,7 @@ function bindKhMain(){
   $('#gtTien').onblur = e => { e.target.value = d.gtTien ? fmt(d.gtTien) : ''; };
   $('#gtLyDo').oninput = e => { d.gtLyDo = e.target.value; };
   $('#mpOn').onchange = e => { d.mienPhi = e.target.checked; updTotal(); };
+  bindDv(d);
   $('#kh2w').onchange = e => {
     d.haiTuan = e.target.checked; e.target.closest('label').classList.toggle('on', d.haiTuan);
     if (d.haiTuan){ const r = w2Apply(d.thuoc); redrawRx();
@@ -1581,8 +1653,8 @@ async function loadHistory(ma, curId){
     if (!$('#khHist') || !S.draft || S.draft.maBN !== ma) return;
     $('#khHist').innerHTML = `<div class="hist">${vs.map((v,i) => `<div class="hc"><div class="row"><span class="d">${viDate(v.ngay)}</span><span class="sm grow">${esc(v.bacSi||'')}</span><b class="num">${fmt(v.tongTien)}</b></div>
       <div><b>CĐ:</b> ${esc(v.chanDoan||'—')}</div><div><b>Ghi chú:</b> ${esc(v.ghiChu||'')}</div>
-      <ul>${(v.thuoc||[]).filter(l=>!/^kham benh$/.test(norm(l.ten))).map(l => `<li>${esc(l.ten)} — <span class="num">${fmtQ(l.sl)}</span>${l.buoi?` <span class="sm">(${esc(l.buoi)})</span>`:''}${l.luuY?` <span class="sm">${esc(l.luuY)}</span>`:''}</li>`).join('')}</ul>
-      <button class="btn sm" data-reuse="${i}">Dùng lại toa này</button></div>`).join('')}</div>`;
+      <ul>${(v.thuoc||[]).filter(l=>!/^kham benh$/.test(norm(l.ten))).map(l => `<li>${esc(l.ten)} — <span class="num">${fmtQ(l.sl)}</span>${String(l.cachDung||'').trim()?` <span class="sm">· ${esc(String(l.cachDung).trim())}</span>`:''}${l.buoi?` <span class="sm">(${esc(l.buoi)})</span>`:''}${l.luuY?` <span class="sm">${esc(l.luuY)}</span>`:''}</li>`).join('')}</ul>
+      ${dvLinesHTML(v)}<button class="btn sm" data-reuse="${i}">Dùng lại toa này</button></div>`).join('')}</div>`;
     $$('#khHist [data-reuse]').forEach(b => b.onclick = () => {
       const v = vs[+b.dataset.reuse]; const d = S.draft;
       const keepFee = d.thuoc.filter(l => /^kham benh$/.test(norm(l.ten)));
@@ -1608,6 +1680,7 @@ async function openExam(id){
   const thuoc = (v.thuoc && v.thuoc.length) ? JSON.parse(JSON.stringify(v.thuoc)) : [];
   const feeAdded = ensureFee(thuoc) && thuoc.length > 1; // toa đã kê mà chưa có dòng Khám bệnh: thêm ở đầu toa và báo
   S.draft = { id:v.id, ngay:v.ngay, maBN:v.maBN, chanDoan:v.chanDoan||'', ghiChu:v.ghiChu||'', thuoc, prevStatus:v.trangThai, haiTuan: !!v.haiTuan };
+  DV_GROUPS.forEach(g => { S.draft[g.k] = dvClean(v[g.k]) || {ds: [], khac: ''}; });
   if (v.thuoc && v.thuoc.length){ S.draft.ptOn = +v.phuThu > 0; S.draft.ptTien = +v.phuThu || +S.settings.phuThu || 0; S.draft.ptLyDo = v.phuThuLyDo || ''; }
   else { const last = lsGet('pk-phuthu-on'); S.draft.ptOn = last == null ? !!S.settings.phuThuMacDinh : last === '1'; S.draft.ptTien = +S.settings.phuThu || 0; S.draft.ptLyDo = ''; }
   S.draft.phuThu = S.draft.ptOn ? S.draft.ptTien : 0;
@@ -1623,7 +1696,7 @@ async function cancelExam(){
   if (v && v.trangThai === 'dang-kham'){ try { await patchVisit(v, {trangThai:'cho-kham'}); } catch(e){} }
   S.draft = null; S.selKham = null; khEndEdit(); rKham();
 }
-const rxSig = x => JSON.stringify([(x.thuoc||[]).map(l => [String(l.ten||'').trim(), +l.sl||0, +l.tien||0, l.cachDung||'', l.buoi||'', l.moiLan||'', String(l.soNgay??''), l.luuY||'']), +x.phuThu||0, +x.giamTien||0, !!x.mienPhi, String(x.chanDoan||'').trim(), String(x.ghiChu||'').trim()]);
+const rxSig = x => JSON.stringify([(x.thuoc||[]).map(l => [String(l.ten||'').trim(), +l.sl||0, +l.tien||0, l.cachDung||'', l.buoi||'', l.moiLan||'', String(l.soNgay??''), l.luuY||'']), +x.phuThu||0, +x.giamTien||0, !!x.mienPhi, String(x.chanDoan||'').trim(), String(x.ghiChu||'').trim(), ...DV_GROUPS.map(g => dvText(x[g.k]))]);
 // Tên mẫu kê để so trùng: bỏ dấu, nhãn [Chích] / [Thủ thuật]… ở đầu hay cuối đều như nhau
 const drugKey = s => { const tags = []; const rest = String(s||'').replace(/\[([^\]]*)\]/g, (_, t) => { tags.push(norm(t)); return ' '; }); return [...tags.sort(), norm(rest)].join(' ').replace(/\s+/g, ' ').trim(); };
 // Thuốc / thủ thuật bác sĩ gõ thêm khi kê (chưa có trong danh mục): thêm vào Danh mục thuốc với số lượng, giá và cách dùng của dòng đó
@@ -1645,7 +1718,7 @@ async function saveExam(send){
   d.thuoc = d.thuoc.filter(l => String(l.ten).trim());
   if (send && !d.thuoc.length){ $('#khErr').textContent = 'Toa chưa có dòng nào.'; return; }
   const tongTien = rxTotalOf(d);
-  const patch = { phuThu: +d.phuThu||0, phuThuLyDo: d.phuThu ? String(d.ptLyDo||'').trim() : '', giamTien: +d.giamTien||0, giamTienLyDo: d.giamTien ? String(d.gtLyDo||'').trim() : '', mienPhi: !!d.mienPhi, chanDoan:d.chanDoan.trim(), ghiChu:d.ghiChu.trim(), thuoc:d.thuoc, tongTien, haiTuan: !!d.haiTuan, bacSi:S.bacSi || v.bacSi || '', gioKham: v.gioKham || new Date().toISOString() };
+  const patch = { phuThu: +d.phuThu||0, phuThuLyDo: d.phuThu ? String(d.ptLyDo||'').trim() : '', giamTien: +d.giamTien||0, giamTienLyDo: d.giamTien ? String(d.gtLyDo||'').trim() : '', mienPhi: !!d.mienPhi, chanDoan:d.chanDoan.trim(), ghiChu:d.ghiChu.trim(), thuoc:d.thuoc, tongTien, haiTuan: !!d.haiTuan, tuVan: dvClean(d.tuVan), vltl: dvClean(d.vltl), bacSi:S.bacSi || v.bacSi || '', gioKham: v.gioKham || new Date().toISOString() };
   if (send){
     // Toa đã gửi rồi mà bác sĩ sửa và gửi lại -> báo quầy thuốc "đã sửa lần 2, 3…" (như trạng thái "Soạn thuốc, đã sửa lần 2" của Sheets cũ)
     const now = new Date().toISOString(); const resend = !!(v.gioGui || v.trangThai === 'cho-soan' || v.trangThai === 'xong');
@@ -2363,6 +2436,7 @@ function rSoan(){
       <div class="scroll" style="margin-top:12px"><table class="rx-view"><thead><tr><th>Tên thuốc / dịch vụ</th><th class="r">SL</th><th class="r">Tiền</th><th>Cách dùng</th><th>Buổi</th><th>Mỗi lần</th><th>Ngày</th><th>Lưu ý</th></tr></thead><tbody>
       ${(v.thuoc||[]).map(l => `<tr>${tenTd(l.ten, true)}<td class="r num nw"><b>${fmtQ(l.sl)}</b></td><td class="r num nw">${fmt(l.tien)}</td><td>${esc(l.cachDung)}</td><td class="c-buoi">${buoiTd(l.buoi)}</td><td class="nw">${esc(l.moiLan)}</td><td class="num nw">${esc(l.soNgay)}</td>${lyTd(l.luuY, true)}</tr>`).join('')}
       </tbody>${extraRows(v).length ? `<tfoot>${extraRowsHTML(v)}</tfoot>` : ''}</table></div>
+      ${dvLinesHTML(v)}
       <div class="actions" style="margin-top:14px">
         <button class="btn left" id="soBack">Trả về bác sĩ</button>
         ${dxBox(v)}<button class="btn" id="soPrint" title="In toa thuốc theo mẫu (mở hộp thoại in)">🖨 In toa</button>${S.dl?'<button class="btn sm" id="soDl" title="Tải file đơn thuốc nếu máy không in thẳng được">⬇ Tải file</button>':''}<button class="btn" id="soTem" title="${TEM_TIP}">🏷 In tem</button>
@@ -2617,7 +2691,7 @@ function visitDetailHTML(v){
   return `<div class="row" style="margin-bottom:6px"><b>${viDate(v.ngay)}</b> ${chip(v.trangThai||'xong')}<span class="sm grow">${esc(v.bacSi||'')}</span><b class="num">${money(v.tongTien)}</b></div>
     <div><b>Chẩn đoán:</b> ${esc(v.chanDoan||'—')}</div>${v.ghiChu?`<div class="sm">${esc(v.ghiChu)}</div>`:''}
     <div class="scroll"><table class="rx-view" style="margin-top:6px"><thead><tr><th>Tên</th><th class="r">SL</th><th class="r">Tiền</th><th>Cách dùng</th><th>Buổi</th><th>Mỗi lần</th><th>Ngày</th><th>Lưu ý</th></tr></thead><tbody>
-    ${(v.thuoc||[]).map(l => `<tr>${tenTd(l.ten)}<td class="r num nw">${fmtQ(l.sl)}</td><td class="r num nw">${fmt(l.tien)}</td><td>${esc(l.cachDung)}</td><td class="c-buoi">${buoiTd(l.buoi)}</td><td class="nw">${esc(l.moiLan)}</td><td class="nw">${esc(l.soNgay)}</td>${lyTd(l.luuY, true)}</tr>`).join('')}${extraRowsHTML(v)}</tbody></table></div>`;
+    ${(v.thuoc||[]).map(l => `<tr>${tenTd(l.ten)}<td class="r num nw">${fmtQ(l.sl)}</td><td class="r num nw">${fmt(l.tien)}</td><td>${esc(l.cachDung)}</td><td class="c-buoi">${buoiTd(l.buoi)}</td><td class="nw">${esc(l.moiLan)}</td><td class="nw">${esc(l.soNgay)}</td>${lyTd(l.luuY, true)}</tr>`).join('')}${extraRowsHTML(v)}</tbody></table></div>${dvLinesHTML(v)}`;
 }
 function showVisitModal(v){ if (!v) return; const m = openModal(`<h3>${pad(v.stt,3)} — ${esc(v.ten)} <span class="sm">${esc(v.maBN||'')}</span></h3>${visitDetailHTML(v)}<div class="actions">${dxBox(v)}<button class="btn" data-a="p">🖨 In toa</button><button class="btn" data-a="t" title="${TEM_TIP}">🏷 In tem</button>${v.trangThai === 'cho-soan' ? '<button class="btn primary" data-a="x" title="Đã soạn thuốc xong và thu tiền (như nút Đã xong ở Soạn thuốc)">✓ Đã xong</button>' : ''}<button class="btn" data-a="c">Đóng</button></div>`, true); m.querySelector('[data-a=c]').onclick = closeModal; m.querySelector('[data-a=p]').onclick = () => printRx(v); m.querySelector('[data-a=t]').onclick = () => printTem(v);
   const x = m.querySelector('[data-a=x]'); if (x) x.onclick = async () => { x.disabled = true; try { await patchVisit(v, {trangThai:'xong', gioXong:new Date().toISOString()}); closeModal(); toast(`Xong: ${pad(v.stt,3)} ${v.ten}`); } catch(e){ x.disabled = false; toast(errMsg(e)); } }; }
@@ -2626,8 +2700,8 @@ function numFmt(ws, cols){ const rg = XLSX.utils.decode_range(ws['!ref']); for (
 async function saveWb(name, wb){ const buf = XLSX.write(wb, {bookType:'xlsx', type:'array'}); try { await S.dl.save({filename:name, data:buf}); toast('Đã tải file.'); } catch(e){ if (!(e && e.code==='declined')) toast('Không tải được file (' + (e && e.code || 'lỗi') + ').'); } }
 function exportDay(vs, usage){
   if (!S.dl || !needX()) return;
-  const a = [['STT','Mã BN','Tên','Năm sinh','Tổng tiền','Địa chỉ','Điện thoại','Lưu ý','Bác sĩ','Tiền sử','Dị ứng','Ngày','Chẩn đoán','Ghi chú (CLS)','Trạng thái','Lần khám thứ','Tái khám tuần trước']];
-  vs.forEach(v => { const pv = prevVisits(v.maBN, v.ngay); a.push([pad(v.stt,3), v.maBN, v.ten, v.namSinh, +v.tongTien||0, v.diaChi, v.dienThoai, v.luuY, v.bacSi, v.tienSu, v.diUng, viDate(v.ngay), v.chanDoan, v.ghiChu, STATUS[v.trangThai], pv.n+1, taiKham7(pv)?'Có':'Không']); });
+  const a = [['STT','Mã BN','Tên','Năm sinh','Tổng tiền','Địa chỉ','Điện thoại','Lưu ý','Bác sĩ','Tiền sử','Dị ứng','Ngày','Chẩn đoán','Ghi chú (CLS)','Trạng thái','Lần khám thứ','Tái khám tuần trước','Tư vấn','Vật lí trị liệu']];
+  vs.forEach(v => { const pv = prevVisits(v.maBN, v.ngay); a.push([pad(v.stt,3), v.maBN, v.ten, v.namSinh, +v.tongTien||0, v.diaChi, v.dienThoai, v.luuY, v.bacSi, v.tienSu, v.diUng, viDate(v.ngay), v.chanDoan, v.ghiChu, STATUS[v.trangThai], pv.n+1, taiKham7(pv)?'Có':'Không', dvText(v.tuVan), dvText(v.vltl)]); });
   const ws1 = XLSX.utils.aoa_to_sheet(a); numFmt(ws1,[4]);
   const b = [['Tên thuốc','SL đã dùng','Tiền']]; usage.forEach(u => b.push([u.ten, u.sl, u.tien])); const ws2 = XLSX.utils.aoa_to_sheet(b); numFmt(ws2,[1,2]);
   const c = [['STT','Mã BN','Tên','Ngày','Bác sĩ','Tên thuốc','Số lượng','Đơn giá','Tiền','Cách dùng','Buổi','Mỗi lần uống','Số ngày','Lưu ý']];
@@ -3038,8 +3112,8 @@ async function exportAll(){
     });
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(ta), 'Toa thuốc cũ');
     // Bảng phẳng để xem/tính toán
-    const la = [['Ngày','STT','Mã BN','Tên','Năm sinh','Bác sĩ','Chẩn đoán','Ghi chú','Cộng thêm','Giảm tiền','Lý do giảm','Miễn phí','Tổng tiền','Trạng thái','Lần khám thứ','Tái khám tuần trước']];
-    visits.forEach(v => { const pv = prevVisits(v.maBN, v.ngay); la.push([viDate(v.ngay), pad(v.stt||0,3), v.maBN, v.ten, v.namSinh, v.bacSi, v.chanDoan, v.ghiChu, +v.phuThu||0, +v.giamTien||0, v.giamTienLyDo||'', v.mienPhi?'Có':'', +v.tongTien||0, STATUS[v.trangThai]||'', pv.n+1, taiKham7(pv)?'Có':'Không']); });
+    const la = [['Ngày','STT','Mã BN','Tên','Năm sinh','Bác sĩ','Chẩn đoán','Ghi chú','Cộng thêm','Giảm tiền','Lý do giảm','Miễn phí','Tổng tiền','Trạng thái','Lần khám thứ','Tái khám tuần trước','Tư vấn','Vật lí trị liệu']];
+    visits.forEach(v => { const pv = prevVisits(v.maBN, v.ngay); la.push([viDate(v.ngay), pad(v.stt||0,3), v.maBN, v.ten, v.namSinh, v.bacSi, v.chanDoan, v.ghiChu, +v.phuThu||0, +v.giamTien||0, v.giamTienLyDo||'', v.mienPhi?'Có':'', +v.tongTien||0, STATUS[v.trangThai]||'', pv.n+1, taiKham7(pv)?'Có':'Không', dvText(v.tuVan), dvText(v.vltl)]); });
     const wl = XLSX.utils.aoa_to_sheet(la); numFmt(wl,[8,9,12]); XLSX.utils.book_append_sheet(wb, wl, 'Lượt khám');
     const ca = [['Ngày','STT','Mã BN','Tên','Tên thuốc','Số lượng','Đơn giá','Tiền','Cách dùng','Buổi','Mỗi lần uống','Số ngày','Lưu ý']];
     visits.forEach(v => (v.thuoc||[]).forEach(l => ca.push([viDate(v.ngay), pad(v.stt||0,3), v.maBN, v.ten, l.ten, +l.sl||0, +l.donGia||0, +l.tien||0, l.cachDung, l.buoi, l.moiLan, l.soNgay, l.luuY])));
