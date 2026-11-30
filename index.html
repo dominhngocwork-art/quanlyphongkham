@@ -39,8 +39,11 @@ a{color:var(--accent)}
 [hidden]{display:none!important}
 
 #cnBox select{width:auto;font-weight:600}
-.cn-ck{display:inline-flex;align-items:center;gap:4px;margin-right:6px;font-size:13px;white-space:nowrap}
-.cn-td .cn-ck{display:flex;margin:0 0 2px}
+.cn-pick{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-width:170px;min-height:36px;padding:6px 10px;border:1px solid var(--border);border-radius:8px;background:var(--surface);cursor:pointer;text-align:left;white-space:nowrap}
+.cn-pick:hover:not(:disabled){background:var(--surface-2)}
+.cn-pick:disabled{color:var(--muted);cursor:default}
+.cn-pick i{font-style:normal;color:var(--muted);font-size:11px}
+.nv-bs{display:block;margin-top:6px;width:100%}
 header.top{background:var(--surface);border-bottom:1px solid var(--border);position:sticky;top:0;z-index:20}
 .brand{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 0 4px;flex-wrap:wrap}
 .brand h1{font-size:16px;margin:0;font-weight:700}
@@ -3278,33 +3281,63 @@ async function nvCreateLogin(email, pw){
   try { await au.setPersistence(firebase.auth.Auth.Persistence.NONE); } catch { /* không đổi được thì vẫn đăng xuất ngay sau khi tạo */ }
   try { await au.createUserWithEmailAndPassword(email, pw); } finally { try { await au.signOut(); } catch { /* phiên phụ */ } }
 }
-const cnChecks = (on, dis) => CN_IDS.map(c => `<label class="cn-ck"><input type="checkbox" data-cn="${c}" ${on.includes(c) ? 'checked' : ''} ${dis ? 'disabled' : ''}> ${CN_NAME[c]}</label>`).join(' ');
+// Ô "Chi nhánh" (bảng Người dùng, Thêm người dùng): bấm để sổ xuống các ô tích chi nhánh
+const cnLabel = on => on.length === CN_IDS.length ? 'Tất cả chi nhánh' : on.length ? on.map(c => CN_NAME[c]).join(', ') : 'Chưa chọn';
+const cnPick = (on, dis, attr = '') => `<button type="button" class="cn-pick" data-cnv="${on.join(',')}" ${attr} ${dis ? 'disabled' : ''} aria-haspopup="true"><span>${esc(cnLabel(on))}</span><i>▾</i></button>`;
+const cnList = v => String(v || '').split(',').filter(x => CN_IDS.includes(x));
+const cnVal = b => b ? cnList(b.dataset.cnv) : [];
+function cnPut(b, on){ b.dataset.cnv = on.join(','); $('span', b).textContent = cnLabel(on); }
+// Đổi vai trò: Quản trị thì khóa ở "Tất cả chi nhánh"; đổi lại vai trò khác thì trả về chi nhánh đã chọn trước đó
+function cnRole(b, ad){
+  if (!b) return;
+  if (ad){ if (!b.disabled) b.dataset.was = b.dataset.cnv; b.disabled = true; cnPut(b, CN_IDS); const p = $('#cnPop'); if (p && p._btn === b) cnClose(); return; }
+  b.disabled = false; if (b.dataset.was != null){ cnPut(b, cnList(b.dataset.was)); b.removeAttribute('data-was'); }
+}
+function cnClose(){ const p = $('#cnPop'); if (p) p.remove(); }
+function cnOpen(b){
+  cnClose(); const on = cnVal(b), p = document.createElement('div');
+  p.id = 'cnPop'; p.className = 'bp-pop'; p._btn = b; p.setAttribute('role', 'group'); p.setAttribute('aria-label', 'Chi nhánh');
+  p.innerHTML = CN_IDS.map(c => `<label><input type="checkbox" data-cn="${c}"${on.includes(c) ? ' checked' : ''}> ${esc(CN_NAME[c])}</label>`).join('');
+  const r = b.getBoundingClientRect(); p.style.minWidth = Math.max(180, Math.round(r.width)) + 'px';
+  document.body.appendChild(p);
+  const w = p.offsetWidth, h = p.offsetHeight; p._at = [r.left, r.top];
+  p.style.left = Math.max(8, Math.min(r.left, window.innerWidth - w - 8)) + 'px';
+  p.style.top = (r.bottom + 4 + h > window.innerHeight - 8 ? Math.max(8, r.top - h - 4) : r.bottom + 4) + 'px';
+  p.onchange = () => cnPut(b, $$('[data-cn]', p).filter(c => c.checked).map(c => c.dataset.cn));
+  p.onkeydown = e => { if (e.key === 'Escape'){ e.preventDefault(); cnClose(); b.focus(); } };
+  $('input', p).focus();
+}
+document.addEventListener('pointerdown', e => { const p = $('#cnPop'); if (p && !p.contains(e.target) && !(p._btn && p._btn.contains(e.target))) cnClose(); }, true);
+window.addEventListener('scroll', e => { const p = $('#cnPop'); if (!p || p.contains(e.target)) return;
+  const r = p._btn && p._btn.isConnected ? p._btn.getBoundingClientRect() : null;
+  if (!r || Math.abs(r.left - p._at[0]) > 2 || Math.abs(r.top - p._at[1]) > 2) cnClose(); }, true);
 async function loadStaff(){
   const box = $('#nvBox'); if (!box) return; const admin = isAdmin();
   try {
     const snap = await S.db.collection('nhanvien').get(); const list = snap.docs.map(d => Object.assign({email:d.id}, d.data())).sort((a,b)=> (a.quyen==='admin'?0:1)-(b.quyen==='admin'?0:1) || a.email.localeCompare(b.email));
     if (!$('#nvBox')) return;
+    cnClose();
     const nAdmin = list.filter(n => n.quyen === 'admin').length;
-    const bsSel = (n, attr) => `<select ${attr} style="width:auto" aria-label="Tên bác sĩ của tài khoản"><option value="">—</option>${[...new Set([...(S.settings.bacSi || []), n && n.bacSi].filter(Boolean))].map(b => `<option ${n && b === n.bacSi ? 'selected' : ''}>${esc(b)}</option>`).join('')}</select>`;
+    const bsSel = (n, attr) => `<select ${attr} class="nv-bs" aria-label="Tên bác sĩ của tài khoản (ký bệnh án)" title="Tên bác sĩ (ký bệnh án)"><option value="">Chọn tên bác sĩ</option>${[...new Set([...(S.settings.bacSi || []), n && n.bacSi].filter(Boolean))].map(b => `<option ${n && b === n.bacSi ? 'selected' : ''}>${esc(b)}</option>`).join('')}</select>`;
+    const bsShow = (q, v) => q === 'bacsi' || (q === 'admin' && !!v);
     const row = n => { const q = ROLE_NAME[n.quyen] ? n.quyen : 'nhanvien', ad = q === 'admin'; const tabs = staffTabs(n); const self = n.email === (S.me && S.me.email);
       return `<tr data-em="${esc(n.email)}"><td><b>${esc(userName(n.email))}</b>${self?' <span class="tag">bạn</span>':''}${isInternal(n.email) ? ' <span class="tag" title="Đăng nhập bằng tên, không cần email">tên đăng nhập</span>' : ''}<div class="sm">${esc(n.ten||'')}</div></td>
-      <td><select data-q ${!admin || self ? 'disabled' : ''} style="width:auto">${ROLES.map(([k, t]) => `<option value="${k}" ${k === q ? 'selected' : ''}>${t}</option>`).join('')}</select></td>
-      <td class="cn-td">${cnChecks(ad ? CN_IDS : cnOf(n), ad || !admin)}</td>
-      <td>${bsSel(n, `data-bs ${!admin || !DOC_ROLES.includes(q) ? 'disabled' : ''}`)}</td>
+      <td><select data-q ${!admin || self ? 'disabled' : ''} style="width:auto">${ROLES.map(([k, t]) => `<option value="${k}" ${k === q ? 'selected' : ''}>${t}</option>`).join('')}</select>${bsSel(n, `data-bs ${!admin ? 'disabled' : ''} ${bsShow(q, n.bacSi) ? '' : 'hidden'}`)}</td>
       ${PERM_TABS.map(r => `<td style="text-align:center"><input type="checkbox" data-t="${r}" ${ad || tabs.includes(r) ? 'checked' : ''} ${ad || !admin ? 'disabled' : ''} aria-label="${esc(TAB_LABELS[r])}"></td>`).join('')}
       <td style="text-align:center"><input type="checkbox" checked disabled title="Chỉ quản trị viên" ${ad?'':'style="visibility:hidden"'}></td>
+      <td>${cnPick(ad ? CN_IDS : cnOf(n), ad || !admin)}</td>
       <td class="r" style="white-space:nowrap">${admin ? `<button class="btn sm" data-save>Lưu</button>${self ? '' : ` <button class="btn sm danger" data-rm>Xóa</button>`}` : ''}</td></tr>`; };
-    box.innerHTML = `<p class="sm" style="margin-top:-4px"><b>Quản trị</b>: mọi mục, thống kê, cài đặt và phân quyền. <b>Bác sĩ</b>: mọi mục trừ Quản lý trong ngày; có tab Bác sĩ và ký bệnh án. <b>Nhân viên quản lý</b>: mọi mục trừ phần của bác sĩ (tab Bác sĩ, ký bệnh án). <b>Nhân viên</b>: Tiếp đón, Khám bệnh, Soạn thuốc. <b>Nhân viên tiếp đón</b>: chỉ Tiếp đón. Trừ nhân viên tiếp đón, mọi vai trò xem được toa ở Tiếp đón. Chọn vai trò thì các mục được tích sẵn, vẫn sửa từng ô được; bấm <b>Lưu</b> trên dòng, có hiệu lực ngay trên máy của người đó. Tài khoản bác sĩ phải chọn đúng <b>tên bác sĩ</b> thì mới thấy tab Bác sĩ và chỉ ký được bệnh án của bác sĩ đó. Cột <b>Chi nhánh</b>: tích chi nhánh tài khoản được vào (quản trị viên vào mọi chi nhánh); có từ hai chi nhánh trở lên thì chọn chi nhánh ở ô bên phải nút Hôm nay, lần sau đăng nhập vào lại chi nhánh đã chọn.</p>
-      <div class="scroll"><table><thead><tr><th>Tài khoản</th><th>Vai trò</th><th title="Chi nhánh tài khoản được vào; quản trị viên vào mọi chi nhánh">Chi nhánh</th><th style="white-space:normal;min-width:110px">Tên bác sĩ (ký bệnh án)</th>${PERM_TABS.map(r => `<th style="text-align:center;white-space:normal;min-width:70px">${esc(TAB_LABELS[r])}</th>`).join('')}<th style="text-align:center;white-space:normal;min-width:70px">Thống kê, Cài đặt</th><th></th></tr></thead><tbody>${list.map(row).join('')}</tbody></table></div>
-      ${admin ? `<h3 style="font-size:13px;margin:16px 0 8px">Thêm người dùng</h3><div class="f3" style="grid-template-columns:1.5fr 1.2fr 1.4fr 1.2fr 1.3fr auto auto;align-items:end"><div class="field"><label for="nvEmail">Tên đăng nhập hoặc email</label><input type="text" id="nvEmail" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="VD: bacsi1, tiepdon1"></div><div class="field"><label for="nvPass">Mật khẩu</label><input type="text" id="nvPass" autocomplete="off" spellcheck="false" placeholder="ít nhất 6 ký tự"></div><div class="field"><label for="nvTen">Họ tên</label><input type="text" id="nvTen"></div><div class="field"><label for="nvQ">Vai trò</label><select id="nvQ">${ROLES.map(([k, t]) => `<option value="${k}" ${k === 'nhanvien' ? 'selected' : ''}>${t}</option>`).join('')}</select></div><div class="field"><label for="nvBS">Tên bác sĩ</label>${bsSel(null, 'id="nvBS" disabled')}</div><div class="field cn-td" id="nvCN"><label>Chi nhánh</label><div>${cnChecks([S.cn], false)}</div></div><div class="field"><button class="btn primary" id="nvAdd">Thêm</button></div></div>
+    box.innerHTML = `<p class="sm" style="margin-top:-4px"><b>Quản trị</b>: mọi mục, thống kê, cài đặt và phân quyền. <b>Bác sĩ</b>: mọi mục trừ Quản lý trong ngày; có tab Bác sĩ và ký bệnh án. <b>Nhân viên quản lý</b>: mọi mục trừ phần của bác sĩ (tab Bác sĩ, ký bệnh án). <b>Nhân viên</b>: Tiếp đón, Khám bệnh, Soạn thuốc. <b>Nhân viên tiếp đón</b>: chỉ Tiếp đón. Trừ nhân viên tiếp đón, mọi vai trò xem được toa ở Tiếp đón. Chọn vai trò thì các mục được tích sẵn, vẫn sửa từng ô được; bấm <b>Lưu</b> trên dòng, có hiệu lực ngay trên máy của người đó. Chọn vai trò <b>Bác sĩ</b> thì ô <b>tên bác sĩ</b> hiện ngay dưới ô vai trò: phải chọn đúng tên thì mới thấy tab Bác sĩ và chỉ ký được bệnh án của bác sĩ đó. Cột <b>Chi nhánh</b> (cuối bảng): bấm vào ô để sổ xuống rồi tích chi nhánh tài khoản được vào (quản trị viên vào mọi chi nhánh); có từ hai chi nhánh trở lên thì chọn chi nhánh ở ô bên phải nút Hôm nay, lần sau đăng nhập vào lại chi nhánh đã chọn.</p>
+      <div class="scroll"><table><thead><tr><th>Tài khoản</th><th>Vai trò</th>${PERM_TABS.map(r => `<th style="text-align:center;white-space:normal;min-width:70px">${esc(TAB_LABELS[r])}</th>`).join('')}<th style="text-align:center;white-space:normal;min-width:70px">Thống kê, Cài đặt</th><th title="Chi nhánh tài khoản được vào; quản trị viên vào mọi chi nhánh">Chi nhánh</th><th></th></tr></thead><tbody>${list.map(row).join('')}</tbody></table></div>
+      ${admin ? `<h3 style="font-size:13px;margin:16px 0 8px">Thêm người dùng</h3><div class="f3" style="grid-template-columns:1.5fr 1.2fr 1.4fr 1.3fr auto auto;align-items:start"><div class="field"><label for="nvEmail">Tên đăng nhập hoặc email</label><input type="text" id="nvEmail" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="VD: bacsi1, tiepdon1"></div><div class="field"><label for="nvPass">Mật khẩu</label><input type="text" id="nvPass" autocomplete="off" spellcheck="false" placeholder="ít nhất 6 ký tự"></div><div class="field"><label for="nvTen">Họ tên</label><input type="text" id="nvTen"></div><div class="field"><label for="nvQ">Vai trò</label><select id="nvQ">${ROLES.map(([k, t]) => `<option value="${k}" ${k === 'nhanvien' ? 'selected' : ''}>${t}</option>`).join('')}</select>${bsSel(null, 'id="nvBS" hidden')}</div><div class="field"><label for="nvCN">Chi nhánh</label>${cnPick([S.cn], false, 'id="nvCN"')}</div><div class="field"><label aria-hidden="true">&nbsp;</label><button class="btn primary" id="nvAdd">Thêm</button></div></div>
       <p class="sm" style="margin:0">Gõ <b>tên đăng nhập</b> (chữ không dấu, số, dấu chấm) và mật khẩu: app tạo tài khoản ngay, người đó đăng nhập bằng tên và mật khẩu này, không cần email, vào rồi tự bấm “Đổi mật khẩu”. Quên mật khẩu thì xóa tài khoản ở Firebase Console → Authentication rồi thêm lại. Gõ <b>email</b> thì để trống mật khẩu: người đó tự bấm “Tạo tài khoản” ở màn hình đăng nhập bằng đúng email đó và xác nhận email.</p>` : '<p class="sm">Chỉ quản trị viên được phân quyền.</p>'}`;
     $$('#nvBox tr[data-em]').forEach(tr => {
       const em = tr.dataset.em; const q = $('[data-q]', tr), bs = $('[data-bs]', tr);
-      q && (q.onchange = () => { const r = q.value, ad = r === 'admin', t = roleTabs(r); $$('[data-t]', tr).forEach(c => { c.disabled = ad; c.checked = t.includes(c.dataset.t); }); $$('[data-cn]', tr).forEach(c => { c.disabled = ad; if (ad) c.checked = true; }); if (bs && admin){ bs.disabled = !DOC_ROLES.includes(r); if (bs.disabled) bs.value = ''; } });
+      q && (q.onchange = () => { const r = q.value, ad = r === 'admin', t = roleTabs(r); $$('[data-t]', tr).forEach(c => { c.disabled = ad; c.checked = t.includes(c.dataset.t); }); cnRole($('[data-cnv]', tr), ad); if (bs && admin){ if (!DOC_ROLES.includes(r)) bs.value = ''; bs.hidden = !bsShow(r, bs.value); } });
       const sv = $('[data-save]', tr); if (sv) sv.onclick = async () => {
         const cur = list.find(n => n.email === em); const quyen = q.value; const tabs = $$('[data-t]', tr).filter(c => c.checked).map(c => c.dataset.t);
         const bacSi = DOC_ROLES.includes(quyen) && bs ? bs.value : '';
-        const cn = quyen === 'admin' ? CN_IDS.slice() : $$('[data-cn]', tr).filter(c => c.checked).map(c => c.dataset.cn);
+        const cn = quyen === 'admin' ? CN_IDS.slice() : cnVal($('[data-cnv]', tr));
         if (!cn.length){ toast('Tích ít nhất một chi nhánh cho ' + userName(em) + '.'); return; }
         if (cur.quyen === 'admin' && quyen !== 'admin' && nAdmin <= 1){ toast('Phải còn ít nhất một quản trị viên.'); return; }
         if (bacSi && list.some(n => n.email !== em && n.bacSi === bacSi)){ toast(`${bacSi} đã gắn với tài khoản khác.`); return; }
@@ -3316,15 +3349,16 @@ async function loadStaff(){
         try { await S.db.doc('nhanvien/' + em).delete(); loadStaff(); } catch(e){ toast(errMsg(e)); }
       };
     });
-    const nq = $('#nvQ'), nb = $('#nvBS'); if (nq && nb) nq.onchange = () => { nb.disabled = !DOC_ROLES.includes(nq.value); if (nb.disabled) nb.value = ''; const ad = nq.value === 'admin'; $$('#nvCN [data-cn]').forEach(c => { c.disabled = ad; if (ad) c.checked = true; }); };
+    $$('#nvBox [data-cnv]').forEach(b => b.onclick = () => { const p = $('#cnPop'); if (p && p._btn === b) cnClose(); else cnOpen(b); });
+    const nq = $('#nvQ'), nb = $('#nvBS'); if (nq && nb) nq.onchange = () => { nb.hidden = nq.value !== 'bacsi'; if (nb.hidden) nb.value = ''; cnRole($('#nvCN'), nq.value === 'admin'); };
     const add = $('#nvAdd'); if (add) add.onclick = async () => {
-      const raw = $('#nvEmail').value.trim(), pw = $('#nvPass').value, quyen = $('#nvQ').value, ten = $('#nvTen').value.trim(), bacSi = DOC_ROLES.includes(quyen) ? $('#nvBS').value : '';
+      const raw = $('#nvEmail').value.trim(), pw = $('#nvPass').value, quyen = $('#nvQ').value, ten = $('#nvTen').value.trim(), bacSi = quyen === 'bacsi' ? $('#nvBS').value : '';
       let em;
       if (raw.includes('@')){ em = raw.toLowerCase(); if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(em)){ toast('Email không hợp lệ.'); return; } if (isInternal(em)){ toast('Gõ tên đăng nhập, không kèm phần @.'); return; } }
       else { const u = userSlug(raw); if (!u){ toast('Tên đăng nhập gồm 2–30 ký tự: chữ không dấu, số, dấu chấm, gạch dưới.'); return; } if (pw.length < 6){ toast('Mật khẩu cần ít nhất 6 ký tự.'); return; } em = u + '@' + USER_DOMAIN; }
       if (list.some(n => n.email === em)){ toast(userName(em) + ' đã có trong danh sách.'); return; }
       if (bacSi && list.some(n => n.bacSi === bacSi)){ toast(`${bacSi} đã gắn với tài khoản khác.`); return; }
-      const cn = quyen === 'admin' ? CN_IDS.slice() : $$('#nvCN [data-cn]').filter(c => c.checked).map(c => c.dataset.cn);
+      const cn = quyen === 'admin' ? CN_IDS.slice() : cnVal($('#nvCN'));
       if (!cn.length){ toast('Tích ít nhất một chi nhánh cho tài khoản mới.'); return; }
       add.disabled = true;
       try {
