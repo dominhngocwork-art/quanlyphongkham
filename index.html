@@ -2608,7 +2608,7 @@ function rTrongNgay(){
       </tbody><tfoot><tr><td colspan="4"><b>Tổng</b></td><td class="r num"><b>${fmt(total)}</b></td><td colspan="3"></td></tr></tfoot></table></div>` : '<div class="empty">Chưa có lượt khám trong ngày này.</div>'}
     </div>
     <div class="card"><h2>Thuốc đã dùng trong ngày <span class="hint">tổng số lượng</span></h2>
-      ${usage.length ? `<div class="scroll tall"><table><thead><tr><th>Tên thuốc</th><th class="r">SL</th><th class="r">Tiền</th></tr></thead><tbody>${usage.map(u => `<tr><td>${esc(u.ten)}</td><td class="r num"><b>${fmtQ(u.sl)}</b></td><td class="r num sm">${fmt(u.tien)}</td></tr>`).join('')}</tbody></table></div>` : '<div class="sm">Chưa có toa nào.</div>'}
+      ${usage.length ? `<div class="scroll tall"><table><thead><tr><th>Tên thuốc</th><th class="r">SL</th></tr></thead><tbody>${usage.map(u => `<tr><td>${esc(u.ten)}</td><td class="r num"><b>${fmtQ(u.sl)}</b></td></tr>`).join('')}</tbody></table></div>` : '<div class="sm">Chưa có toa nào.</div>'}
     </div></div>`;
   $$('#v-trong-ngay tr[data-v]').forEach(tr => tr.onclick = () => showVisitModal(S.visits.find(v => v.id === tr.dataset.v)));
   $('#tnEx').onclick = () => exportDay(vs, usage);
