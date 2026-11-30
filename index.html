@@ -329,6 +329,9 @@ details > summary.qh > span:first-child::before{content:'▸';display:inline-blo
 .banner{border-radius:10px;padding:10px 14px;font-size:12.5px;margin-top:12px;display:none}
 .banner.info{display:block;background:var(--info-bg);color:var(--info-ink)}
 .banner.warn{display:block;background:var(--warn-bg);color:var(--warn-ink)}
+.banner.bk-nag{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.banner.bk-nag[hidden]{display:none}
+.bk-nag .sp{flex:1}
 .toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:var(--text);color:var(--surface);padding:11px 18px;border-radius:10px;font-size:13px;z-index:80;display:none;max-width:92vw;text-align:center}
 .toast.big{font-size:18px;font-weight:600;padding:16px 26px}
 .empty{text-align:center;padding:36px 16px;color:var(--text-2)}
@@ -453,6 +456,7 @@ tr.ba-lk td{color:var(--muted)}
 </header>
 <main class="wrap">
   <div class="banner" id="banner"></div>
+  <div class="banner info bk-nag" id="bkNag" hidden></div>
   <section class="page" id="v-tiep-don"></section>
   <section class="page" id="v-kham-benh" hidden></section>
   <section class="page" id="v-soan-thuoc" hidden></section>
@@ -546,7 +550,8 @@ function lanTag(v){ const pv = prevVisits(v.maBN, v.ngay); return pv.n ? `<span 
 /* ================= UI primitives ================= */
 let toastT;
 function toast(msg, big){ const t = $('#toast'); t.textContent = msg; t.className = 'toast' + (big?' big':''); t.style.display = 'block'; clearTimeout(toastT); toastT = setTimeout(()=> t.style.display='none', big?4500:3000); }
-function setBanner(msg, kind){ const b = $('#banner'); if(!msg){ b.className='banner'; b.textContent=''; return; } b.className='banner '+(kind||'info'); b.textContent = msg; }
+const OFF_MSG = 'Mất mạng. Web vẫn chạy bằng dữ liệu đã lưu trên máy này, việc bấm sẽ tự gửi lên khi có mạng lại (máy khác chưa thấy cho tới lúc đó). Chưa tạo được mã bệnh nhân mới.';
+function setBanner(msg, kind){ const b = $('#banner'); if (!msg && !navigator.onLine && b.textContent === OFF_MSG) return; if(!msg){ b.className='banner'; b.textContent=''; return; } b.className='banner '+(kind||'info'); b.textContent = msg; }
 function openModal(html, wide){ const m = $('#modal'); m.className = 'modal' + (wide?' wide':''); m.innerHTML = html; $('#ov').classList.add('show'); return m; }
 function closeModal(){ $('#ov').classList.remove('show'); $('#modal').innerHTML=''; }
 $('#ov').addEventListener('mousedown', e => { if (e.target.id === 'ov') closeModal(); });
@@ -763,7 +768,7 @@ function subscribeDay(){
   clearTimeout(S.dayTimer);
   S.visits = []; S.dayLoaded = false; S.tdStt = ''; if (S.tdEdit){ S.tdEdit = null; tdSetPick(null); } syncDayBtn(); S.selKham = null; S.selSoan = null; S.draft = null;
   if ($('#banner').classList.contains('warn')) setBanner('');
-  S.dayTimer = setTimeout(()=>{ if(!S.dayLoaded) setBanner('Chưa tải được dữ liệu ngày này từ máy chủ. Kiểm tra kết nối mạng.', 'warn'); }, 15000);
+  S.dayTimer = setTimeout(()=>{ if(!S.dayLoaded) setBanner(navigator.onLine ? 'Chưa tải được dữ liệu ngày này từ máy chủ. Kiểm tra kết nối mạng.' : OFF_MSG, 'warn'); }, 15000);
   const onData = s => {
     S.visits = s.docs.map(d => Object.assign({}, d.data(), {id:d.id})).sort((a,b) => (a.stt||0)-(b.stt||0));
     if (!s.metadata.fromCache && !S.dayLoaded){ S.dayLoaded = true; clearTimeout(S.dayTimer); if ($('#banner').classList.contains('warn')) setBanner(''); }
@@ -892,7 +897,25 @@ window.addEventListener('hashchange', applyRoute);
 
 /* ================= render dispatcher ================= */
 let lastRoute = null;
+// Nhắc quản trị sao lưu ra Excel khi quá 7 ngày chưa sao lưu (bấm "Để sau" thì ẩn tới lần mở web sau)
+const BK_DAYS = 7;
+const bkAge = () => { const t = Date.parse(S.settings.saoLuuLuc || ''); return isNaN(t) ? null : Math.floor((Date.now() - t) / 864e5); };
+function bkNag(){
+  const b = $('#bkNag'); if (!b) return;
+  const a = bkAge();
+  const show = !!(S.db && S.db._fire && S.setOk && isAdmin() && canTab('cai-dat')) && !S.bkLater && (a === null || a >= BK_DAYS);
+  if (!show){ if (!b.hidden){ b.hidden = true; b.innerHTML = ''; } return; }
+  const t = a === null ? 'Chưa sao lưu dữ liệu ra Excel lần nào.' : `Đã ${a} ngày chưa sao lưu dữ liệu ra Excel.`;
+  if (b.dataset.t === t && !b.hidden) return;
+  b.dataset.t = t; b.hidden = false;
+  b.innerHTML = `<span>${t} Nên sao lưu mỗi tuần và cất vào Google Drive riêng.</span><span class="sp"></span><button class="btn sm primary" id="bkNow">Sao lưu ngay</button><button class="btn sm" id="bkLater">Để sau</button>`;
+  $('#bkNow').onclick = () => { S.bkRun = true; if (location.hash === '#cai-dat') applyRoute(); else location.hash = 'cai-dat'; };
+  $('#bkLater').onclick = () => { S.bkLater = true; bkNag(); };
+}
+function bkLastHTML(){ const a = bkAge(); if (a === null) return 'Chưa sao lưu lần nào.'; const d = new Date(S.settings.saoLuuLuc); return `Lần gần nhất: ${pad(d.getHours())}:${pad(d.getMinutes())} ${viDate(dStr(d))}${a ? ` (${a} ngày trước)` : ' (hôm nay)'}.`; }
+
 function renderAll(force){
+  bkNag();
   $('#hName').textContent = S.settings.tenPK || 'Phòng khám';
   const nk = S.visits.filter(v => v.trangThai==='cho-kham').length, ns = S.visits.filter(v => v.trangThai==='cho-soan').length;
   const ck = $('#cnt-kham'), cs = $('#cnt-soan'); ck.hidden = !nk; ck.textContent = nk; cs.hidden = !ns; cs.textContent = ns; baBadge();
@@ -1053,7 +1076,7 @@ const tdHasToa = v => (v.thuoc || []).length > 0 || v.trangThai === 'cho-soan' |
 function tdListHTML(){
   const all = S.tdFilter === 'all';
   const list = S.visits.filter(v => all || v.trangThai === S.tdFilter);
-  if (!S.dayLoaded && S.db && !S.db._local) return '<div class="empty">Đang tải…</div>';
+  if (!S.dayLoaded && S.db && !S.db._local && navigator.onLine) return '<div class="empty">Đang tải…</div>'; // mất mạng: hiện danh sách đã lưu trên máy
   if (!all && !list.length) return S.visits.length ? `<div class="empty"><h3>Không có bệnh nhân ${esc((STATUS[S.tdFilter] || '').toLowerCase())}</h3></div>` : `<div class="empty"><h3>Chưa có bệnh nhân</h3><p>Phát số cho bệnh nhân đầu tiên ở khung bên trái.</p></div>`;
   const bs0 = (S.settings.bacSi || [])[0] || ''; // số đang chờ chưa có ai khám: ghi bác sĩ đầu tiên trong danh sách ở Cài đặt
   const adm = canSeeToa(), nCol = adm ? 8 : 7; // có thêm cột Toa thuốc
@@ -2662,6 +2685,37 @@ body{font-family:${TEM_FONT};color:#000}
 function printTem(v){ printHTML(temHTML(v)); }
 const TEM_TIP = 'In tem dán túi thuốc: tên, tuổi, giá tiền (khổ tem đặt trong Cài đặt)';
 // Tờ thông báo lịch khám (như các ô "LỊCH KHÁM BỆNH TUẦN TIẾP THEO" trong Google Sheets cũ)
+// Phiếu khám giấy dùng khi web lỗi: in sẵn, ghi tay, nhập bù vào web khi web chạy lại
+function paperFormHTML(){
+  const st = S.settings, a5 = st.khoGiay !== 'A4', n = a5 ? 9 : 14;
+  const box = '<span class="bx"></span>';
+  const dv = g => { const o = dvOpts(g); return `<div class="dv"><b>${esc(g.ten)}:</b> ${o.map(x => `<span>${box}${esc(x.ten)}${x.ghi ? ` (${esc(x.ghi)} ……)` : ''}</span>`).join(' ')} <span>${box}Khác ……………</span></div>`; };
+  return `<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8"><title>Phiếu khám dự phòng</title><style>
+@page{size:${a5 ? 'A5' : 'A4'} portrait;margin:${a5 ? '8mm 10mm' : '12mm 14mm'}}html,body{margin:0}
+body{font-family:"Times New Roman",Times,serif;color:#000;font-size:${a5 ? '11.5pt' : '13pt'};line-height:1.3}
+.hd{display:flex;justify-content:space-between;gap:8mm}.pk{font-weight:bold;font-size:1.1em}.dc{font-size:.9em}
+h1{text-align:center;font-size:1.45em;margin:3mm 0 1mm;letter-spacing:.02em}.nt{text-align:center;font-style:italic;font-size:.85em;margin-bottom:3mm}
+.ln{margin:2.4mm 0;display:flex;align-items:flex-end;gap:1.5mm}.ln b{font-weight:bold;white-space:nowrap}
+.f{flex:1 1 auto;min-width:8mm;border-bottom:1px dotted #000;height:1.05em}.w{flex:0 0 24mm}
+.dv{margin:2.4mm 0;line-height:1.6}.dv span{white-space:nowrap;margin-right:3mm}
+.bx{display:inline-block;width:3.2mm;height:3.2mm;border:1px solid #000;margin-right:1.2mm;vertical-align:-.3mm}
+table{width:100%;border-collapse:collapse;margin-top:2mm}th,td{border:1px solid #000;padding:0 2mm;height:${a5 ? '6.6mm' : '8mm'};text-align:left}th{font-weight:bold;height:auto;padding:1mm 2mm}
+.c1{width:8mm;text-align:center}.c3{width:16mm}.c4{width:42%}
+.ft{margin-top:4mm;display:flex;justify-content:space-between;font-size:.9em}
+</style></head><body>
+<div class="hd"><div><div class="pk">${esc(st.tenPK || '')}</div>${st.diaChi ? `<div class="dc">${esc(st.diaChi)}</div>` : ''}</div><div style="text-align:right">Số thứ tự: ……………<br>Ngày ……/……/20……</div></div>
+<h1>PHIẾU KHÁM BỆNH</h1><div class="nt">Dùng khi web lỗi. Web chạy lại thì nhập bù vào web.</div>
+<div class="ln"><b>Họ tên:</b><span class="f"></span><b>Năm sinh:</b><span class="f w"></span></div>
+<div class="ln"><b>Điện thoại:</b><span class="f"></span><b>Mã bệnh nhân:</b><span class="f w"></span></div>
+<div class="ln"><b>Bác sĩ khám:</b><span class="f"></span></div>
+<div class="ln"><b>Chẩn đoán:</b><span class="f"></span></div>
+<div class="ln"><span class="f"></span></div>
+${DV_GROUPS.map(dv).join('')}
+<table><thead><tr><th class="c1">TT</th><th>Tên thuốc</th><th class="c3">SL</th><th class="c4">Cách dùng</th></tr></thead><tbody>${Array.from({length: n}, (_, i) => `<tr><td class="c1">${i + 1}</td><td></td><td></td><td></td></tr>`).join('')}</tbody></table>
+<div class="ln" style="margin-top:3mm"><b>Tiền khám:</b><span class="f"></span><b>Tiền thuốc:</b><span class="f"></span><b>Tổng cộng:</b><span class="f"></span></div>
+<div class="ft"><span>${box}Đã nhập lại vào web</span><span class="ln" style="margin:0;flex:0 0 55%">Người nhập:<span class="f"></span></span></div>
+</body></html>`;
+}
 function noticeHTML(){
   const st = S.settings;
   return `<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8"><title>Lịch khám bệnh tuần tiếp theo</title><style>
@@ -2715,7 +2769,7 @@ function showVisitModal(v){ if (!v) return; const m = openModal(`<h3>${pad(v.stt
   const x = m.querySelector('[data-a=x]'); if (x) x.onclick = async () => { x.disabled = true; try { await patchVisit(v, {trangThai:'xong', gioXong:new Date().toISOString()}); closeModal(); toast(`Xong: ${pad(v.stt,3)} ${v.ten}`); } catch(e){ x.disabled = false; toast(errMsg(e)); } }; }
 function needX(){ if (!window.XLSX){ toast('Thư viện Excel đang tải, thử lại sau giây lát.'); return false; } return true; }
 function numFmt(ws, cols){ const rg = XLSX.utils.decode_range(ws['!ref']); for (let r=rg.s.r; r<=rg.e.r; r++) for (const c of cols){ const cell = ws[XLSX.utils.encode_cell({r,c})]; if (cell && cell.t==='n') cell.z = '#,##0.##'; } }
-async function saveWb(name, wb){ const buf = XLSX.write(wb, {bookType:'xlsx', type:'array'}); try { await S.dl.save({filename:name, data:buf}); toast('Đã tải file.'); } catch(e){ if (!(e && e.code==='declined')) toast('Không tải được file (' + (e && e.code || 'lỗi') + ').'); } }
+async function saveWb(name, wb){ const buf = XLSX.write(wb, {bookType:'xlsx', type:'array'}); try { await S.dl.save({filename:name, data:buf}); toast('Đã tải file.'); return true; } catch(e){ if (!(e && e.code==='declined')) toast('Không tải được file (' + (e && e.code || 'lỗi') + ').'); return false; } }
 function exportDay(vs, usage){
   if (!S.dl || !needX()) return;
   const a = [['STT','Mã BN','Tên','Năm sinh','Tổng tiền','Địa chỉ','Điện thoại','Lưu ý','Bác sĩ','Tiền sử','Dị ứng','Ngày','Chẩn đoán','Ghi chú (CLS)','Trạng thái','Lần khám thứ','Tái khám tuần trước','Tư vấn','Vật lí trị liệu']];
@@ -3129,7 +3183,11 @@ function rCaiDat(){
     <div id="impBox" style="margin-top:12px">${impHTML()}</div></div>
   <div class="card"><h2>Sao lưu dữ liệu</h2>
     <p class="sm" style="margin-top:-4px">Tải toàn bộ dữ liệu ra một file Excel: bệnh nhân, mọi lượt khám và toa thuốc, danh mục thuốc, bác sĩ. File dùng cùng cấu trúc với Google Sheets cũ nên <b>nhập lại được</b> bằng mục “Nhập dữ liệu” bên cạnh. Nên sao lưu mỗi tuần và cất vào Google Drive.</p>
-    <button class="btn primary" id="bkGo" ${S.dl?'':'disabled'}>⬇ Sao lưu toàn bộ ra Excel</button> <span class="sm" id="bkMsg"></span></div></div>
+    <p class="sm" id="bkLast" style="margin:-2px 0 10px">${bkLastHTML()}</p>
+    <button class="btn primary" id="bkGo" ${S.dl?'':'disabled'}>⬇ Sao lưu toàn bộ ra Excel</button> <span class="sm" id="bkMsg"></span></div>
+  <div class="card" id="dpCard"><h2>Dự phòng khi web lỗi</h2>
+    <p class="sm" style="margin-top:-4px">In sẵn khoảng 50 phiếu, cất ở quầy tiếp đón và phòng khám. Web lỗi quá 10 phút thì bác sĩ ghi toa trên phiếu, quầy thuốc soạn theo phiếu. Web chạy lại thì nhập bù vào web rồi tích ô “Đã nhập lại vào web”.</p>
+    <button class="btn" id="dpPrint">🖨 In phiếu khám dự phòng</button></div></div>
   ${S.db && S.db._fire ? `<div class="card" style="margin-top:14px"><h2>Người dùng & phân quyền <span class="hint">đăng nhập bằng tên hoặc email</span></h2><div id="nvBox"><div class="sm">Đang tải…</div></div></div>` : ''}
   <p class="sm" style="margin-top:12px">${S.db && S.db._fire ? 'Dữ liệu lưu trên Firebase (Google Cloud) của phòng khám. Chỉ tài khoản có trong danh sách nhân viên mới đọc/ghi được.' : S.db && S.db._local ? 'Chế độ thử: dữ liệu chỉ lưu trên trình duyệt này.' : 'Dữ liệu lưu trên máy chủ Claude của trang này; mọi người được chia sẻ trang (quyền chỉnh sửa trở lên) đều thấy và cập nhật theo thời gian thực.'}</p>`;
   // Khổ tem ngoài khoảng máy in tem làm được thì báo và không lưu
@@ -3160,6 +3218,8 @@ function rCaiDat(){
   $('#cNotice').onclick = () => withForm(() => { if (!S.settings.lichKham){ toast('Nhập lịch khám lần tới trước.'); $('#cLK').focus(); return; } printHTML(noticeHTML()); });
   $('#impFile').onchange = e => { const f = e.target.files[0]; if (f) readImport(f); };
   $('#bkGo').onclick = exportAll;
+  $('#dpPrint').onclick = () => printHTML(paperFormHTML());
+  if (S.bkRun){ S.bkRun = false; const c = $('#bkGo'); if (c){ c.closest('.card').scrollIntoView({block: 'center'}); if (!c.disabled) exportAll(); } }
   if (S.db && S.db._fire) loadStaff();
   bindImp();
 }
@@ -3210,7 +3270,11 @@ async function exportAll(){
       XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(bq), 'Bệnh án ngoại trú');
     } catch(e){ console.warn(e); }
     msg.textContent = `${fmt(S.patients.size)} bệnh nhân · ${fmt(visits.length)} lượt khám · ${fmt(S.drugs.length)} mẫu thuốc`;
-    await saveWb(`Sao-luu-phong-kham-${S.cn && S.cn !== 'cn1' ? S.cn + '-' : ''}${todayStr()}.xlsx`, wb);
+    if (await saveWb(`Sao-luu-phong-kham-${S.cn && S.cn !== 'cn1' ? S.cn + '-' : ''}${todayStr()}.xlsx`, wb)){
+      const st2 = Object.assign({}, S.settings, {saoLuuLuc: new Date().toISOString()});
+      try { await withRetry(() => S.db.doc('cauhinh/chung').set(st2)); S.settings = st2; } catch(e){ console.warn(e); }
+      const l = $('#bkLast'); if (l) l.textContent = bkLastHTML(); bkNag();
+    }
   } catch(e){ console.error(e); msg.textContent = 'Sao lưu lỗi: ' + errMsg(e); }
   finally { btn.disabled = false; }
 }
@@ -3528,8 +3592,29 @@ async function loadStaff(){
 function blobDownloader(){ return { save: async ({filename, data}) => { const blob = data instanceof Blob ? data : new Blob([data], {type: /\.html$/.test(filename) ? 'text/html' : 'application/octet-stream'}); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = filename; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000); return {status:'saved'}; } }; }
 function fbConfigured(){ const c = window.FIREBASE_CONFIG; return !!(c && c.apiKey && !/^YOUR_|^DIEN_/.test(c.apiKey) && window.firebase); }
 function showLogin(msg){ $('#login').classList.add('show'); $('#lgMsg').textContent = msg || ''; }
+// Ghi dữ liệu lúc mất mạng: Firestore đã giữ thay đổi trên máy (và tự gửi khi có mạng lại) nhưng chỉ báo xong khi máy chủ trả lời.
+// Không bắt người dùng chờ: mất mạng thì coi như đã lưu trên máy; lỗi đến sau (khi có mạng lại) thì báo trên thanh thông báo.
+function softWrites(){
+  const late = e => { console.error(e); setBanner('Có thay đổi làm lúc mất mạng không gửi lên được: ' + errMsg(e) + '. Kiểm tra lại mục vừa sửa.', 'warn'); };
+  const soft = p => {
+    let done = false; p.then(() => { done = true; }, () => { done = true; });
+    return Promise.race([p, sleep(navigator.onLine ? 8000 : 400).then(() => { if (done) return p; p.catch(late); S.offQueued = true; })]);
+  };
+  const wrap = (C, ks) => { const pr = C && C.prototype; if (!pr) return; ks.forEach(k => { const f = pr[k]; if (typeof f === 'function') pr[k] = function(...a){ return soft(f.apply(this, a)); }; }); };
+  wrap(firebase.firestore.DocumentReference, ['set', 'update', 'delete']);
+  wrap(firebase.firestore.CollectionReference, ['add']);
+  wrap(firebase.firestore.WriteBatch, ['commit']);
+  const net = () => {
+    if (!navigator.onLine){ setBanner(OFF_MSG, 'warn'); return; }
+    if ($('#banner').textContent === OFF_MSG) setBanner('');
+    if (S.offQueued){ S.offQueued = false; toast('Đã có mạng lại, đang gửi những việc làm lúc mất mạng.'); }
+  };
+  window.addEventListener('offline', net); window.addEventListener('online', net);
+  if (!navigator.onLine) setTimeout(net, 0);
+}
 function bootFirebase(){
   firebase.initializeApp(window.FIREBASE_CONFIG);
+  softWrites();
   const fs = firebase.firestore();
   try { fs.settings({ignoreUndefinedProperties:true, cacheSizeBytes: firebase.firestore.CACHE_SIZE_UNLIMITED}); } catch(e){}
   try { S.persistP = fs.enablePersistence({synchronizeTabs:true}).then(() => true, () => false); } catch(e){ S.persistP = Promise.resolve(false); }
@@ -3565,7 +3650,11 @@ function bootFirebase(){
       try { await u.getIdToken(true); } catch(e){}
       let me;
       try { me = await fs.doc('nhanvien/' + email).get({source:'server'}); }
-      catch(e){ if (e && e.code === 'permission-denied'){ await sleep(1500); await u.getIdToken(true); me = await fs.doc('nhanvien/' + email).get({source:'server'}); } else throw e; }
+      catch(e){
+        if (e && e.code === 'permission-denied'){ await sleep(1500); await u.getIdToken(true); me = await fs.doc('nhanvien/' + email).get({source:'server'}); }
+        else if (e && e.code === 'unavailable'){ me = await fs.doc('nhanvien/' + email).get({source:'cache'}).catch(() => { throw e; }); } // mất mạng: dùng quyền đã lưu trên máy này
+        else throw e;
+      }
       if (!me.exists){ showLogin('Tài khoản ' + userName(email) + ' chưa được cấp quyền. Nhờ quản trị viên thêm ' + (isInternal(email) ? 'tên đăng nhập' : 'email') + ' này ở Cài đặt → Người dùng & phân quyền, rồi tải lại trang.'); $('#btnOut').hidden = false; return; }
       S.me = Object.assign({email}, me.data());
       if (!S._meSub) S._meSub = fs.doc('nhanvien/' + email).onSnapshot(sn => {
@@ -3586,7 +3675,11 @@ function bootFirebase(){
 async function getCap(n){ try { return (window.claude && typeof window.claude.use === 'function') ? await window.claude.use(n) : null; } catch(e){ return null; } }
 async function boot(){
   bindHeader(); applyRoute();
-  if (fbConfigured()) return bootFirebase();
+  if (fbConfigured()){
+    // Lưu sẵn trang và thư viện trên máy để mất mạng vẫn mở lại được web (có mạng thì luôn lấy bản mới nhất)
+    if ('serviceWorker' in navigator && window.isSecureContext) navigator.serviceWorker.register('sw.js').catch(e => console.warn(e));
+    return bootFirebase();
+  }
   if (!(window.claude && window.claude.use)) await sleep(1500);
   const [db, dl] = await Promise.all([getCap('db'), getCap('downloads')]);
   S.dl = dl;

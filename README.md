@@ -10,6 +10,7 @@ Web app quản lý phòng khám: **Tiếp đón (phát số) → Khám bệnh (k
 |---|---|
 | `index.html` | Toàn bộ ứng dụng |
 | `config.js` | Cấu hình Firebase của phòng khám (bước 1.5 phải điền) |
+| `sw.js` | Lưu sẵn trang trên máy để mất mạng vẫn mở lại được web (có mạng thì luôn lấy bản mới nhất) |
 | `firestore.rules` | Luật bảo vệ dữ liệu (bước 1.6 dán vào Firebase) |
 
 Cần làm 3 phần, mỗi phần chỉ làm một lần: **Firebase** → **GitHub** → **Tài khoản quản trị**. Tổng cộng khoảng 20–30 phút.
@@ -119,6 +120,13 @@ Cần làm 3 phần, mỗi phần chỉ làm một lần: **Firebase** → **Git
 
 - Hằng tuần/tháng: **Xuất Excel** ở tab Bệnh nhân, Quản lý trong ngày, Thống kê; lưu vào Google Drive. Nút **Sao lưu toàn bộ ra Excel** ở **Cài đặt** có thêm trang *Bệnh án ngoại trú*.
 - Firebase gói Blaze có thể bật **sao lưu tự động** (Firestore → Disaster recovery / Backups).
+- Quá 7 ngày chưa bấm **Sao lưu toàn bộ ra Excel** thì web nhắc quản trị ngay dưới đầu trang (nút **Sao lưu ngay** / **Để sau**). Mục Sao lưu ghi lần sao lưu gần nhất.
+
+## Khi web lỗi hoặc mất mạng
+
+- **Mất mạng:** web báo rõ trên thanh vàng. Máy đang mở vẫn xem được danh sách, hồ sơ đã tải và vẫn bấm Lưu, Gửi soạn thuốc bình thường; mọi việc được giữ trên máy đó và tự gửi lên khi có mạng lại (máy khác chưa thấy cho tới lúc đó). Lỡ tải lại trang lúc mất mạng thì web vẫn mở được bằng bản đã lưu trên máy. Lúc mất mạng chưa tạo được mã bệnh nhân mới.
+- **Web lỗi lâu:** **Cài đặt → Dự phòng khi web lỗi → In phiếu khám dự phòng** in phiếu khám giấy (theo khổ giấy in toa). In sẵn, cất ở quầy; web chạy lại thì nhập bù rồi tích ô “Đã nhập lại vào web”.
+- **Địa chỉ dự phòng:** giao diện có ở cả Firebase Hosting và GitHub Pages, dùng chung dữ liệu.
 
 ## Bảo mật dữ liệu bệnh nhân
 
