@@ -3,7 +3,11 @@ rules_version = '2';
 // - Chỉ tài khoản đã xác nhận email (hoặc tài khoản đăng nhập bằng tên do quản trị viên tạo, đuôi @noibo.example.com)
 //   VÀ có tên trong bộ sưu tập "nhanvien" mới đọc/ghi được.
 // - Chỉ quản trị viên (quyen == 'admin') được sửa cài đặt và phân quyền.
-// - Danh mục thuốc: mọi nhân viên được đọc (để kê đơn); chỉ quản trị viên hoặc người được cấp mục "Danh mục thuốc" được sửa.
+// - Chi nhánh: dữ liệu chi nhánh 1 nằm ở gốc (như trước), chi nhánh 2, 3 nằm dưới cn/cn2, cn/cn3.
+//   Mỗi tài khoản chỉ đọc/ghi được chi nhánh được tích ở Cài đặt → Người dùng (trường cn); tài khoản chưa tích là chi nhánh 1;
+//   quản trị viên vào mọi chi nhánh. Tài khoản (nhanvien) và hồ sơ, chữ ký bác sĩ (bacsi) dùng chung.
+// - Danh mục thuốc: nhân viên của chi nhánh được đọc (để kê đơn); chỉ quản trị viên hoặc người được cấp mục "Danh mục thuốc"
+//   VÀ có quyền chi nhánh đó được sửa bảng giá của chi nhánh đó.
 // Dán toàn bộ nội dung này vào Firebase Console → Firestore Database → Rules → Publish.
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -28,6 +32,13 @@ service cloud.firestore {
     }
     function hasTab(t) {
       return isStaff() && (me().quyen == 'admin' || me().get('tabs', []).hasAny([t]));
+    }
+    // Có quyền chi nhánh b (cn1, cn2, cn3)
+    function inCN(b) {
+      return isStaff() && b in ['cn1', 'cn2', 'cn3']
+        && (me().quyen == 'admin'
+            || me().get('cn', []).hasAny([b])
+            || (b == 'cn1' && me().get('cn', []).size() == 0));
     }
     // Tên bác sĩ gắn với tài khoản (vai trò Quản trị hoặc Bác sĩ); tài khoản khác: rỗng
     function myBS() {
@@ -57,31 +68,50 @@ service cloud.firestore {
       allow read, write: if isAdmin();
     }
 
-    match /cauhinh/{id} { allow read: if isStaff(); allow write: if isAdmin(); }
-    match /thuoc/{id}   { allow read: if isStaff(); allow write: if hasTab('thuoc'); }
-
-    // Hồ sơ bác sĩ và chữ ký điện tử (tab "Bác sĩ"): chính bác sĩ đó xem, sửa của mình; quản trị viên xem, sửa mọi hồ sơ
+    // Hồ sơ bác sĩ và chữ ký điện tử (tab "Bác sĩ"), dùng chung mọi chi nhánh:
+    // chính bác sĩ đó xem, sửa của mình; quản trị viên xem, sửa mọi hồ sơ
     match /bacsi/{em} {
       allow read, write: if isStaff() && ((em == email() && myBS() != '') || isAdmin());
     }
 
+    // ===== Chi nhánh 1 (dữ liệu ở gốc, như trước khi có chi nhánh)
+    match /cauhinh/{id} { allow read: if inCN('cn1'); allow write: if isAdmin(); }
+    match /thuoc/{id}   { allow read: if inCN('cn1'); allow write: if hasTab('thuoc') && inCN('cn1'); }
     // Bộ đếm mã BN / số thứ tự / số ngoại trú, hồ sơ bệnh nhân, lượt khám: nhân viên dùng hằng ngày
-    match /meta/{id}    { allow read, write: if isStaff(); }
-    match /ngay/{id}    { allow read, write: if isStaff(); }
-    match /bn/{shard}/ds/{ma}  { allow read, write: if isStaff(); }
+    match /meta/{id}    { allow read, write: if inCN('cn1'); }
+    match /ngay/{id}    { allow read, write: if inCN('cn1'); }
+    match /bn/{shard}/ds/{ma}  { allow read, write: if inCN('cn1'); }
     match /kham/{ngay}/ds/{id} {
-      allow read, write: if ngay != 'benhan' && isStaff();
+      allow read, write: if ngay != 'benhan' && inCN('cn1');
       // Bệnh án ngoại trú (kham/benhan/ds/{mã lượt khám}), mục "Bệnh án điện tử":
       // - máy gửi toa tạo bệnh án "chờ điền", nhân viên nào gửi toa cũng tạo được;
       // - chỉ quản trị viên và người được cấp mục "Bệnh án điện tử" đọc, điền, sửa;
       // - bệnh án chưa ai điền xóa được khi hủy số; bệnh án đã hoàn thành không ai xóa được;
       // - ký tên (Đã xong): chỉ tài khoản gắn đúng tên bác sĩ của bệnh án; bệnh án đã ký chỉ bác sĩ đã ký hoặc quản trị viên sửa, mở lại.
-      allow create: if ngay == 'benhan' && isStaff() && request.resource.data.trangThai == 'cho';
-      allow read: if ngay == 'benhan' && hasTab('benh-an');
-      allow create: if ngay == 'benhan' && hasTab('benh-an') && signedByMe(request.resource.data);
-      allow update: if ngay == 'benhan' && hasTab('benh-an') && mayEdit(resource.data) && signedByMe(request.resource.data);
-      allow delete: if ngay == 'benhan' && isStaff() && resource.data.trangThai == 'cho';
-      allow delete: if ngay == 'benhan' && hasTab('benh-an') && resource.data.trangThai != 'xong';
+      allow create: if ngay == 'benhan' && inCN('cn1') && request.resource.data.trangThai == 'cho';
+      allow read: if ngay == 'benhan' && hasTab('benh-an') && inCN('cn1');
+      allow create: if ngay == 'benhan' && hasTab('benh-an') && inCN('cn1') && signedByMe(request.resource.data);
+      allow update: if ngay == 'benhan' && hasTab('benh-an') && inCN('cn1') && mayEdit(resource.data) && signedByMe(request.resource.data);
+      allow delete: if ngay == 'benhan' && inCN('cn1') && resource.data.trangThai == 'cho';
+      allow delete: if ngay == 'benhan' && hasTab('benh-an') && inCN('cn1') && resource.data.trangThai != 'xong';
+    }
+
+    // ===== Chi nhánh 2, 3 (cn/cn2/…, cn/cn3/…): cùng quy tắc như chi nhánh 1, theo quyền chi nhánh đó
+    match /cn/{b} {
+      match /cauhinh/{id} { allow read: if inCN(b) && b != 'cn1'; allow write: if isAdmin() && b in ['cn2', 'cn3']; }
+      match /thuoc/{id}   { allow read: if inCN(b) && b != 'cn1'; allow write: if hasTab('thuoc') && inCN(b) && b != 'cn1'; }
+      match /meta/{id}    { allow read, write: if inCN(b) && b != 'cn1'; }
+      match /ngay/{id}    { allow read, write: if inCN(b) && b != 'cn1'; }
+      match /bn/{shard}/ds/{ma}  { allow read, write: if inCN(b) && b != 'cn1'; }
+      match /kham/{ngay}/ds/{id} {
+        allow read, write: if ngay != 'benhan' && inCN(b) && b != 'cn1';
+        allow create: if ngay == 'benhan' && inCN(b) && b != 'cn1' && request.resource.data.trangThai == 'cho';
+        allow read: if ngay == 'benhan' && hasTab('benh-an') && inCN(b) && b != 'cn1';
+        allow create: if ngay == 'benhan' && hasTab('benh-an') && inCN(b) && b != 'cn1' && signedByMe(request.resource.data);
+        allow update: if ngay == 'benhan' && hasTab('benh-an') && inCN(b) && b != 'cn1' && mayEdit(resource.data) && signedByMe(request.resource.data);
+        allow delete: if ngay == 'benhan' && inCN(b) && b != 'cn1' && resource.data.trangThai == 'cho';
+        allow delete: if ngay == 'benhan' && hasTab('benh-an') && inCN(b) && b != 'cn1' && resource.data.trangThai != 'xong';
+      }
     }
   }
 }

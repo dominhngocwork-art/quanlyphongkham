@@ -62,13 +62,24 @@ Cần làm 3 phần, mỗi phần chỉ làm một lần: **Firebase** → **Git
 
 | Vai trò | Được dùng |
 |---|---|
-| **Quản trị** (nên có 1–2 người) | Mọi mục, kể cả Cài đặt, nhập/sao lưu dữ liệu và phân quyền. Gắn tên bác sĩ thì ký được bệnh án của bác sĩ đó. |
-| **Bác sĩ** | Mọi mục trừ *Quản lý trong ngày* và *Thống kê*; có tab **Bác sĩ**; xem được toa thuốc ở Tiếp đón; chỉ ký bệnh án mang tên mình. |
-| **Nhân viên quản lý** | Mọi mục trừ phần của bác sĩ: không có tab *Bác sĩ*, xem và điền nháp được bệnh án nhưng không ký, không mở lại bệnh án đã ký. |
+| **Quản trị** (nên có 1–2 người) | Mọi mục và mọi chi nhánh, kể cả Thống kê, Cài đặt, nhập/sao lưu dữ liệu và phân quyền. Gắn tên bác sĩ thì ký được bệnh án của bác sĩ đó. |
+| **Bác sĩ** | Mọi mục trừ *Quản lý trong ngày*, *Thống kê* và *Cài đặt*; có tab **Bác sĩ**; xem được toa thuốc ở Tiếp đón; chỉ ký bệnh án mang tên mình. |
+| **Nhân viên quản lý** | Mọi mục trừ *Thống kê*, *Cài đặt* và phần của bác sĩ: không có tab *Bác sĩ*, xem và điền nháp được bệnh án nhưng không ký, không mở lại bệnh án đã ký. |
 | **Nhân viên** | Tiếp đón, Khám bệnh, Soạn thuốc; xem được toa thuốc ở Tiếp đón. |
 | **Nhân viên tiếp đón** | Chỉ Tiếp đón (không thấy cột toa thuốc). |
 
-- Chọn vai trò thì app tích sẵn các mục tương ứng; quản trị viên vẫn bỏ tích hoặc tích thêm từng mục được. Mục *Cài đặt* chỉ dành cho quản trị viên.
+- Chọn vai trò thì app tích sẵn các mục tương ứng; quản trị viên vẫn bỏ tích hoặc tích thêm từng mục được. Mục *Thống kê* và *Cài đặt* chỉ dành cho quản trị viên.
+
+## Chi nhánh
+
+- Một web dùng chung cho các chi nhánh: **Đồng Nai** (chi nhánh 1, dữ liệu đang có), **Tiền Giang** (chi nhánh 2), *Chi nhánh 3* (dự phòng).
+- Mỗi chi nhánh có **dữ liệu riêng**: bệnh nhân, số thứ tự, lượt khám, soạn thuốc, bảng giá thuốc, cài đặt (tên, địa chỉ, phí khám, bác sĩ, bệnh án điện tử), thống kê. Mã bệnh nhân mỗi nơi một tiền tố: Đồng Nai `DN.00001`, Tiền Giang `TG.00001` (sửa ở **Cài đặt → Thông tin phòng khám** của chi nhánh đó).
+- Dùng chung: tài khoản đăng nhập, hồ sơ và chữ ký điện tử của bác sĩ.
+- **Cài đặt → Người dùng & phân quyền**, cột **Chi nhánh**: tích chi nhánh mỗi tài khoản được vào. Tài khoản cũ chưa tích là Đồng Nai; quản trị viên vào mọi chi nhánh.
+- Tài khoản có từ hai chi nhánh trở lên: ô chọn chi nhánh ở **bên phải nút Hôm nay**; lần sau mở web vào lại chi nhánh đã chọn lần trước.
+- **Danh mục thuốc**: ô chọn chi nhánh để xem và sửa bảng giá của chi nhánh đó (chỉ các chi nhánh tài khoản có quyền).
+- **Thống kê** (chỉ quản trị viên): ô chọn chi nhánh bên trái nút **Tải lại**.
+- **Phải dán lại `firestore.rules` (bước 1.6) sau bản cập nhật có chi nhánh** thì chi nhánh Tiền Giang mới đọc, ghi được; Đồng Nai vẫn chạy bình thường cả trước khi dán.
 - **Phải dán lại `firestore.rules` (bước 1.6) sau bản cập nhật có vai trò Bác sĩ, đăng nhập bằng tên và chữ ký điện tử.** Chưa dán lại thì tài khoản đăng nhập bằng tên chưa vào được, tab Bác sĩ chưa lưu được chữ ký và chưa ký được bệnh án. Luật mới cũng bắt máy chủ kiểm tra: chỉ tài khoản gắn đúng tên bác sĩ, dùng đúng chữ ký và họ tên trong hồ sơ của chính mình mới ký được bệnh án; bệnh án đã ký không ai xóa được.
 - Quên mật khẩu tài khoản đăng nhập bằng tên: quản trị viên xóa người đó ở **Cài đặt → Người dùng & phân quyền**, xóa tài khoản `<tên>@noibo.example.com` ở Firebase → **Authentication → Users**, rồi thêm lại với mật khẩu mới.
 - Đổi vai trò/quyền rồi bấm **Lưu** trên dòng của người đó; có hiệu lực ngay trên máy của họ. Luôn phải còn ít nhất một quản trị viên.
