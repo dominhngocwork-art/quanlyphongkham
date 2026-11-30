@@ -81,6 +81,7 @@ Cần làm 3 phần, mỗi phần chỉ làm một lần: **Firebase** → **Git
 - Mỗi người mở cùng một địa chỉ web trên máy của mình, đăng nhập một lần (trình duyệt nhớ).
 - Trên điện thoại: mở web bằng Chrome/Safari → **Thêm vào màn hình chính** để dùng như app.
 - Cần có mạng Internet để phát số và gửi toa.
+- **Bệnh án điện tử và chữ ký bác sĩ mặc định tắt.** Quản trị viên bật ở **Cài đặt → Bệnh án ngoại trú** (ô *Bật bệnh án điện tử và chữ ký bác sĩ*, bấm là lưu ngay cho mọi máy). Khi tắt: ẩn tab **Bệnh án điện tử** và tab **Bác sĩ** với mọi tài khoản, gửi toa không tạo yêu cầu bệnh án; bệnh án, hồ sơ và chữ ký đã lưu vẫn giữ nguyên, bật lại là dùng tiếp.
 - Bệnh án ngoại trú: mỗi lượt khám **đã soạn thuốc xong** có một bệnh án chờ điền ở tab **Bệnh án điện tử** và ở tab **Bác sĩ** của bác sĩ khám (lượt còn chờ soạn thuốc thì chưa điền được). App điền sẵn phần hành chính, tiền sử, sinh hiệu, chẩn đoán, thuốc uống đã kê (hướng dẫn mua thuốc) và phần tổng kết; bấm mẫu theo lý do đến khám (đau gối, vai, lưng, cổ, …) để ghi sẵn bệnh sử, khám và cận lâm sàng, sửa lại cho đúng người bệnh. Cuối bệnh án có **Xem lại**, **Lưu**, **Ký tên** (app cấp số ngoại trú, gắn chữ ký điện tử vào bản in).
 - **Tab Bác sĩ** (chỉ hiện với tài khoản bác sĩ): mỗi bác sĩ điền họ tên đầy đủ, chức danh, số giấy phép hành nghề, ký mẫu vào khung (hoặc tải ảnh chữ ký) rồi bấm **Lưu hồ sơ và chữ ký**. Tab này cũng liệt kê bệnh án mình cần hoàn thành.
 
@@ -91,7 +92,7 @@ Cần làm 3 phần, mỗi phần chỉ làm một lần: **Firebase** → **Git
 | Giá thuốc, thêm thuốc, đánh dấu hết thuốc | Tab **Danh mục thuốc** |
 | Hồ sơ bệnh nhân | Tab **Bệnh nhân** |
 | Phí khám, khoản cộng thêm, bác sĩ, tên phòng khám, lời dặn | Tab **Cài đặt** |
-| Sở Y tế, khoa, người ký ô Giám đốc trên bệnh án in | **Cài đặt → Bệnh án ngoại trú** |
+| Bật/tắt bệnh án điện tử và chữ ký bác sĩ; Sở Y tế, khoa, người ký ô Giám đốc trên bệnh án in | **Cài đặt → Bệnh án ngoại trú** |
 | Thêm/xóa người dùng, phân quyền | **Cài đặt → Người dùng & phân quyền** (chỉ quản trị viên) |
 | Chức năng, giao diện | Sửa `index.html` (nhờ Claude sửa), rồi trên GitHub mở file → biểu tượng ✏️ hoặc *Add file → Upload files* để thay file mới → Commit. Web cập nhật sau 1–2 phút, **dữ liệu giữ nguyên**. |
 
