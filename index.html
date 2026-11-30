@@ -266,6 +266,8 @@ details > summary.qh > span:first-child::before{content:'▸';display:inline-blo
 .rx .edited{outline:1.5px dashed var(--warn-line)}
 /* dòng Khám bệnh luôn có trong toa; giá để trống hoặc thấp hơn phí khám mặc định thì tô đỏ nhạt */
 #rxTotal{min-width:7em;text-align:right} /* tổng tiền giữ bề rộng để ô Miễn phí không nhảy chỗ khi tích */
+.rx input.cd-need{background:var(--warn-bg);border-color:var(--warn-line);box-shadow:0 0 0 1px var(--warn-line) inset}
+.rx input.cd-need::placeholder{color:var(--warn-ink);opacity:.85}
 .rx input.kb-low,.total input.kb-low{background:color-mix(in srgb,var(--danger) 13%,var(--surface));border-color:color-mix(in srgb,var(--danger) 45%,var(--surface))}
 .rx tr.kb-row input[data-f=ten]{font-weight:600;cursor:default}
 .rx-top{display:flex;align-items:flex-end;gap:10px 16px;flex-wrap:wrap;margin-bottom:10px}
@@ -373,6 +375,10 @@ nav.tabs a .cnt.due{background:var(--warn-bg);color:var(--warn-ink)}
 .ba-vit{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:10px;border:1px solid var(--border);border-radius:10px;background:var(--surface-2)}
 .ba-ed textarea[disabled],.ba-ed input[disabled]{background:var(--surface-2);color:var(--text);opacity:1}
 .ba-ls{margin-top:10px}.ba-ls summary{cursor:pointer}
+.ba-qk{display:flex;flex-wrap:wrap;gap:4px;margin-top:2px}
+.ba-qk button{font:inherit;font-size:11.5px;font-weight:500;line-height:1.5;padding:1px 9px;border:1px solid var(--border);border-radius:999px;background:var(--surface);color:var(--text-2);cursor:pointer}
+.ba-qk button:hover{border-color:var(--accent)}
+.ba-qk button.on{background:var(--info-bg);border-color:var(--accent);color:var(--info-ink)}
 @media (max-width:860px){.ba-g{grid-template-columns:1fr 1fr}.ba-g .s3{grid-column:1/-1}.ba-kb{grid-template-columns:1fr}}
 </style>
 </head>
@@ -791,7 +797,7 @@ function renderAll(force){
   ({ 'tiep-don':rTiepDon, 'kham-benh':rKham, 'soan-thuoc':rSoan, 'trong-ngay':rTrongNgay, 'benh-nhan':rBenhNhan, 'benh-an':rBenhAn, 'thuoc':rThuoc, 'thong-ke':rThongKe, 'cai-dat':rCaiDat })[S.route]();
 }
 function softUpdate(){ // refresh only list parts while the user is typing
-  if (S.route === 'tiep-don'){ const el = $('#tdList'); if (el) el.innerHTML = tdListHTML(); bindTdList(); }
+  if (S.route === 'tiep-don'){ const el = $('#tdList'); if (el) el.innerHTML = tdListHTML(); bindTdList(); tdSegUpd(); }
   if (S.route === 'kham-benh'){ const el = $('#khQueue'); if (el){ el.innerHTML = khQueueHTML(); bindKhQueue(); } }
   if (S.route === 'benh-an' && !S.ba.open){ const el = $('#baRows'); if (el){ el.innerHTML = baRowsHTML(); bindBaRows(); } }
 }
@@ -874,7 +880,7 @@ function rTiepDon(){
     </div>
     <div class="card">
       <h2>Danh sách trong ngày <span class="sp"></span>
-        <div class="seg" id="tdSeg"><button data-v="all">Tất cả</button><button data-v="cho-kham">Chờ khám</button><button data-v="dang-kham">Đang khám</button><button data-v="cho-soan">Chờ soạn</button><button data-v="xong">Đã xong</button></div></h2>
+        <div class="seg" id="tdSeg">${TD_SEG.map(x => `<button data-v="${x[0]}">${tdSegLabel(x)}</button>`).join('')}</div></h2>
       <div id="tdList">${tdListHTML()}</div>
     </div></div>`;
   const tagDay = p => { const sd = tdSameDay(p.ma, S.tdEdit); return sd.length ? ` <span class="tag red">đã có số ${sd.map(v => pad(v.stt,3)).join(', ')}</span>` : ''; };
@@ -929,6 +935,10 @@ const lyTd = (s, hot) => `<td class="c-ly${hot && String(s||'').trim() ? ' ly-on
 const bsNgan = s => String(s||'').trim().split(/\s+/).slice(-2).join(' '); // "Đặng Nguyễn Minh Hải" -> "Minh Hải"
 const bsTen = s => 'BS ' + bsNgan(String(s||'').replace(/^\s*(bs|bác sĩ)\.?\s+/i, '')); // "Đặng Nguyễn Minh Hải" -> "BS Minh Hải"
 const TD_MAX = 999; // "Tất cả" luôn hiện sẵn các số 001 đến 999
+// Ô lọc Danh sách trong ngày kèm số lượt: Tất cả (8), Chờ khám (2)…
+const TD_SEG = [['all','Tất cả'],['cho-kham','Chờ khám'],['dang-kham','Đang khám'],['cho-soan','Chờ soạn'],['xong','Đã xong']];
+const tdSegLabel = ([k, t]) => `${t} (${k === 'all' ? S.visits.length : S.visits.filter(v => v.trangThai === k).length})`;
+function tdSegUpd(){ $$('#tdSeg button').forEach(b => { const x = TD_SEG.find(y => y[0] === b.dataset.v); if (x) b.textContent = tdSegLabel(x); }); }
 // Quản trị viên: lượt khám đã có toa thì có nút Xem toa (cửa sổ giống Quản lý trong ngày)
 const tdHasToa = v => (v.thuoc || []).length > 0 || v.trangThai === 'cho-soan' || v.trangThai === 'xong';
 function tdListHTML(){
@@ -1338,7 +1348,7 @@ function rxRowsHTML(){
     <td><input type="text" class="w-sl num" data-f="sl" inputmode="decimal" value="${fmtQ(l.sl)}"></td>
     <td><input type="text" class="w-gia num${lw.g ? ' kb-low' : ''}" data-f="donGia" inputmode="numeric" value="${fmt(l.donGia)}"${lw.g ? ` title="${esc(feeLowTip())}"` : ''}></td>
     <td class="tien"><input type="text" class="w-tien num ${l.tienSua?'edited':''}${lw.t ? ' kb-low' : ''}" data-f="tien" inputmode="numeric" value="${fmt(l.tien)}" title="${esc(tienTip(l, lw.t))}" style="text-align:right"></td>
-    <td><input type="text" data-f="cachDung" value="${esc(l.cachDung)}" style="min-width:150px"></td>
+    <td><input type="text" data-f="cachDung" value="${esc(l.cachDung)}" style="min-width:150px"${cdNeed(l) ? ` class="cd-need" placeholder="Ghi cách dùng…" title="${esc(CD_TIP)}"` : ''}></td>
     <td><button type="button" class="bpick" data-bp="${i}" aria-haspopup="true" title="Tích buổi uống">${buoiBtn(l)}</button></td>
     <td>${mlSelect(l)}</td>
     <td><input type="text" class="w-nd num" data-f="soNgay" inputmode="numeric" value="${esc(l.soNgay)}"></td>
@@ -1413,8 +1423,12 @@ function updTotal(){
   const f = $('#rxFree'); if (f) f.textContent = d.mienPhi ? freeNote(d) : '';
 }
 // Sau khi sửa một ô: tính lại số lượng (buổi × mỗi lần × số ngày), tiền và tổng
+// Depo Medrol: bác sĩ ghi cách dùng (tiêm ở đâu, liều); ô Cách dùng còn trống thì tô nổi để nhắc
+const cdNeed = l => /depo ?-?medrol/.test(norm(l.ten)) && !String(l.cachDung || '').trim();
+const CD_TIP = 'Depo Medrol: ghi cách dùng, ví dụ tiêm khớp gối phải';
+function cdMark(tr, l){ const c = $('input[data-f=cachDung]', tr); if (!c) return; const on = cdNeed(l); c.classList.toggle('cd-need', on); c.placeholder = on ? 'Ghi cách dùng…' : ''; c.title = on ? CD_TIP : ''; }
 function rxAfter(tr, l, f){
-  recalcLine(l, f);
+  recalcLine(l, f); cdMark(tr, l);
   const ti = $('input[data-f=tien]', tr);
   if (f !== 'tien') ti.value = fmt(l.tien);
   ti.classList.toggle('edited', !!l.tienSua);
@@ -1591,6 +1605,8 @@ const BA_REQ = [['lyDo','II. Lý do vào viện'],['benhSu','III.1 Quá trình b
 const BA_XL = [['ngaySinh','Sinh ngày'],['gioi','Giới'],['ngheNghiep','Nghề nghiệp'],['danToc','Dân tộc'],['ngoaiKieu','Ngoại kiều'],['tinh','Tỉnh, thành phố'],['noiLamViec','Nơi làm việc'],['doiTuong','Đối tượng'],['bhytHan','BHYT đến ngày'],['bhytSo','Số thẻ BHYT'],['nguoiNha','Người nhà'],['nguoiNhaDt','ĐT người nhà'],['cdNoiGT','Chẩn đoán nơi giới thiệu'],['noiGT','Nơi giới thiệu'],['soLuuTru','Số lưu trữ'],['lyDo','Lý do vào viện'],['benhSu','Quá trình bệnh lý'],['tienSuBT','Tiền sử bản thân'],['tienSuGD','Tiền sử gia đình'],['toanThan','Toàn thân'],['mach','Mạch'],['nhietDo','Nhiệt độ'],['huyetAp','Huyết áp'],['nhipTho','Nhịp thở'],['canNang','Cân nặng'],['boPhan','Các bộ phận'],['cls','Cận lâm sàng'],['cdBanDau','Chẩn đoán ban đầu'],['daXuLy','Đã xử lý'],['cdRaVien','Chẩn đoán khi ra viện'],['maICD','Mã ICD'],['dtTu','Điều trị từ ngày'],['dtDen','Điều trị đến ngày'],['tkBenhSu','Tổng kết: diễn biến'],['tkCLS','Tổng kết: cận lâm sàng'],['tkBenhChinh','Tổng kết: bệnh chính'],['tkMaChinh','Mã bệnh chính'],['tkBenhKem','Tổng kết: bệnh kèm theo'],['tkMaKem','Mã bệnh kèm theo'],['tkPP','Phương pháp điều trị'],['tkTinhTrang','Tình trạng ra viện'],['tkHuong','Hướng điều trị tiếp'],['hsXQ','Số tờ X-quang'],['hsCT','Số tờ CT'],['hsSA','Số tờ siêu âm'],['hsXN','Số tờ xét nghiệm'],['hsKhac','Số tờ khác'],['hsTong','Số tờ toàn bộ hồ sơ'],['nguoiGiao','Người giao hồ sơ'],['nguoiNhan','Người nhận hồ sơ']];
 const BA_KEEP = ['ngaySinh','gioi','ngheNghiep','danToc','ngoaiKieu','noiLamViec','tinh','bhytHan','bhytSo','nguoiNha','nguoiNhaDt','tienSuGD'];
 const baSent = v => !!v && (v.trangThai === 'cho-soan' || v.trangThai === 'xong');
+// Nút chọn nhanh dưới ô (vẫn gõ tay được)
+const BA_QK = { ngheNghiep: ['Tự do', 'Nông dân', 'Công nhân', 'Trí thức', 'Giáo viên', 'Buôn bán', 'Hưu trí', 'Nội trợ', 'Học sinh'], danToc: ['Kinh', 'Hoa'], ngoaiKieu: ['Không'] };
 const baChip = st => `<span class="chip ba-${esc(st)}">${esc(BA_ST[st] || st)}</span>`;
 const baHead = (v, extra) => Object.assign({ngay: v.ngay || '', stt: +v.stt || 0, maBN: v.maBN || '', ten: v.ten || '', namSinh: v.namSinh || '', bacSi: v.bacSi || '', chanDoan: v.chanDoan || ''}, extra || {});
 const baWho = () => (S.me && (S.me.ten || S.me.email)) || '';
@@ -1657,7 +1673,7 @@ function baPrefill(v){
   const ts = [g('tienSu'), g('diUng') ? 'Dị ứng: ' + g('diUng') : ''].filter(Boolean).join('. ');
   const lines = (v.thuoc || []).filter(l => String(l.ten || '').trim() && !isFeeLine(l));
   const nd = Math.max(0, ...lines.map(l => parseQty(l.soNgay) || 0));
-  return { ngaySinh: v.namSinh || '', gioi: '', ngheNghiep: '', danToc: 'Kinh', ngoaiKieu: '', noiLamViec: '', tinh: S.settings.tinhBA || '', doiTuong: v.mienPhi ? 'Miễn' : 'Thu phí', bhytHan: '', bhytSo: '', nguoiNha: '', nguoiNhaDt: '', noiGT: 'Tự đến', cdNoiGT: '', soLuuTru: '',
+  return { ngaySinh: v.namSinh || '', gioi: '', ngheNghiep: '', danToc: 'Kinh', ngoaiKieu: 'Không', noiLamViec: '', tinh: S.settings.tinhBA || '', doiTuong: v.mienPhi ? 'Miễn' : 'Thu phí', bhytHan: '', bhytSo: '', nguoiNha: '', nguoiNhaDt: '', noiGT: 'Tự đến', cdNoiGT: '', soLuuTru: '',
     lyDo: '', benhSu: '', tienSuBT: ts, tienSuGD: '', toanThan: '', mach: '', nhietDo: '', huyetAp: '', nhipTho: '', canNang: '', boPhan: '', cls: '',
     cdBanDau: v.chanDoan || '', daXuLy: lines.map(baRxText).join('\n'), cdRaVien: v.chanDoan || '', maICD: '', dtTu: v.ngay || '', dtDen: v.ngay ? isoAdd(v.ngay, nd > 1 ? nd - 1 : 0) : '',
     tkBenhSu: '', tkCLS: '', tkBenhChinh: '', tkMaChinh: '', tkBenhKem: '', tkMaKem: '', tkPP: '', tkTinhTrang: '', tkHuong: '', hsXQ: '', hsCT: '', hsSA: '', hsXN: '', hsKhac: '', hsTong: '', nguoiGiao: '', nguoiNhan: '' };
@@ -1732,6 +1748,7 @@ async function baOpen(id, ngay){
     const v = cur || (vs && vs.exists ? Object.assign({}, vs.data(), {id, ngay: vs.data().ngay || ngay}) : null);
     const doc = ds.exists ? Object.assign({}, ds.data(), {id}) : null;
     let f = doc && doc.nd ? Object.assign(baPrefill({}), doc.nd) : null;
+    if (f && doc.trangThai !== 'xong') ['danToc', 'ngoaiKieu'].forEach(k => { if (!String(f[k] || '').trim()) f[k] = baPrefill({})[k]; }); // nháp cũ để trống: ghi sẵn Kinh, Không
     if (!f){ f = baPrefill(v || doc || {ngay}); const prev = await baPrev(v || doc, id); if (prev) BA_KEEP.forEach(k => { if (String(prev.nd[k] || '').trim()) f[k] = prev.nd[k]; }); }
     if (B.open !== id) return;
     Object.assign(B, {v, doc, form: f});
@@ -1745,7 +1762,7 @@ function baEditorHTML(){
   const v = B.v, doc = B.doc, f = B.form, src = v || doc || {}, st = doc ? doc.trangThai : 'cho', done = st === 'xong';
   const hc = done && doc.hc ? doc.hc : PINFO(src), age = baAge(hc.namSinh, src.ngay), dis = done ? ' disabled' : '';
   const miss = new Set(B.miss || []), req = new Set(BA_REQ.map(x => x[0]));
-  const I = (k, label, o = {}) => `<label class="ba-f${o.c ? ' ' + o.c : ''}${miss.has(k) ? ' miss' : ''}"><span>${label}${req.has(k) ? ' <i class="req" title="Bắt buộc">*</i>' : ''}${o.u ? ` <em>(${o.u})</em>` : ''}${o.x ? ' · ' + o.x : ''}</span>${o.rows ? `<textarea data-k="${k}" rows="${o.rows}"${dis}>${esc(f[k] || '')}</textarea>` : `<input type="${o.t || 'text'}" data-k="${k}" value="${esc(f[k] || '')}"${o.ph ? ` placeholder="${esc(o.ph)}"` : ''}${o.im ? ` inputmode="${o.im}"` : ''}${dis}>`}</label>`;
+  const I = (k, label, o = {}) => `<label class="ba-f${o.c ? ' ' + o.c : ''}${miss.has(k) ? ' miss' : ''}"><span>${label}${req.has(k) ? ' <i class="req" title="Bắt buộc">*</i>' : ''}${o.u ? ` <em>(${o.u})</em>` : ''}${o.x ? ' · ' + o.x : ''}</span>${o.rows ? `<textarea data-k="${k}" rows="${o.rows}"${dis}>${esc(f[k] || '')}</textarea>` : `<input type="${o.t || 'text'}" data-k="${k}" value="${esc(f[k] || '')}"${o.ph ? ` placeholder="${esc(o.ph)}"` : ''}${o.im ? ` inputmode="${o.im}"` : ''}${dis}>`}${BA_QK[k] && !done ? `<span class="ba-qk">${BA_QK[k].map(x => `<button type="button" data-qk="${k}" data-qv="${esc(x)}"${norm(f[k]) === norm(x) ? ' class="on"' : ''}>${esc(x)}</button>`).join('')}</span>` : ''}</label>`;
   const R = (k, label, opts, c) => `<div class="ba-f${c ? ' ' + c : ''}"><span>${label}</span><div class="ba-rd">${opts.map(o => `<label class="check"><input type="radio" name="ba-${k}" data-k="${k}" value="${esc(o)}"${f[k] === o ? ' checked' : ''}${dis}> ${esc(o)}</label>`).join('')}</div></div>`;
   const RO = (label, val, c) => `<div class="ba-ro${c ? ' ' + c : ''}"><span>${label}</span><b>${esc(val || '')}</b></div>`;
   const btns = (done ? '<button class="btn" data-bx="print">🖨 In bệnh án</button><button class="btn" data-bx="reopen">Sửa lại</button>'
@@ -1788,8 +1805,14 @@ function bindBaEditor(){
   const ed = $('#baEd');
   $$('#v-benh-an [data-bx]').forEach(b => b.onclick = e => { e.preventDefault(); ({back: baBack, save: () => baSave(false), done: () => baSave(true), print: baPrint, reopen: baReopen, del: baDelete, rx: baRefillRx})[b.dataset.bx](); });
   if (!ed) return;
-  const upd = e => { const t = e.target, k = t.dataset && t.dataset.k; if (!k || (t.type === 'radio' && !t.checked)) return; S.ba.form[k] = t.value; S.ba.dirty = true; const w = t.closest('.ba-f.miss'); if (w && String(t.value).trim()) w.classList.remove('miss'); };
+  const qkMark = k => $$(`#baEd [data-qk="${k}"]`).forEach(b => b.classList.toggle('on', norm(b.dataset.qv) === norm(S.ba.form[k])));
+  const upd = e => { const t = e.target, k = t.dataset && t.dataset.k; if (!k || (t.type === 'radio' && !t.checked)) return; S.ba.form[k] = t.value; S.ba.dirty = true; const w = t.closest('.ba-f.miss'); if (w && String(t.value).trim()) w.classList.remove('miss'); if (BA_QK[k]) qkMark(k); };
   ed.addEventListener('input', upd); ed.addEventListener('change', upd);
+  ed.addEventListener('click', e => { // nút chọn nhanh: điền vào ô
+    const b = e.target.closest('[data-qk]'); if (!b) return; e.preventDefault();
+    const k = b.dataset.qk, t = $(`#baEd [data-k="${k}"]`); if (!t || t.disabled) return;
+    t.value = S.ba.form[k] = b.dataset.qv; S.ba.dirty = true; qkMark(k);
+  });
 }
 async function baBack(){
   if (S.ba.dirty && !(await baSave(false, true)) && !(await confirmBox('Chưa lưu được bệnh án', 'Phần vừa sửa chưa lưu được. Vẫn quay lại danh sách và bỏ phần vừa sửa?', 'Bỏ phần vừa sửa'))) return;
@@ -2200,9 +2223,10 @@ function visitDetailHTML(v){
   return `<div class="row" style="margin-bottom:6px"><b>${viDate(v.ngay)}</b> ${chip(v.trangThai||'xong')}<span class="sm grow">${esc(v.bacSi||'')}</span><b class="num">${money(v.tongTien)}</b></div>
     <div><b>Chẩn đoán:</b> ${esc(v.chanDoan||'—')}</div>${v.ghiChu?`<div class="sm">${esc(v.ghiChu)}</div>`:''}
     <div class="scroll"><table class="rx-view" style="margin-top:6px"><thead><tr><th>Tên</th><th class="r">SL</th><th class="r">Tiền</th><th>Cách dùng</th><th>Buổi</th><th>Mỗi lần</th><th>Ngày</th><th>Lưu ý</th></tr></thead><tbody>
-    ${(v.thuoc||[]).map(l => `<tr>${tenTd(l.ten)}<td class="r num nw">${fmtQ(l.sl)}</td><td class="r num nw">${fmt(l.tien)}</td><td>${esc(l.cachDung)}</td><td class="c-buoi">${buoiTd(l.buoi)}</td><td class="nw">${esc(l.moiLan)}</td><td class="nw">${esc(l.soNgay)}</td>${lyTd(l.luuY)}</tr>`).join('')}${extraRowsHTML(v)}</tbody></table></div>`;
+    ${(v.thuoc||[]).map(l => `<tr>${tenTd(l.ten)}<td class="r num nw">${fmtQ(l.sl)}</td><td class="r num nw">${fmt(l.tien)}</td><td>${esc(l.cachDung)}</td><td class="c-buoi">${buoiTd(l.buoi)}</td><td class="nw">${esc(l.moiLan)}</td><td class="nw">${esc(l.soNgay)}</td>${lyTd(l.luuY, true)}</tr>`).join('')}${extraRowsHTML(v)}</tbody></table></div>`;
 }
-function showVisitModal(v){ if (!v) return; const m = openModal(`<h3>${pad(v.stt,3)} — ${esc(v.ten)} <span class="sm">${esc(v.maBN||'')}</span></h3>${visitDetailHTML(v)}<div class="actions">${dxBox(v)}<button class="btn" data-a="p">🖨 In toa</button><button class="btn" data-a="t" title="${TEM_TIP}">🏷 In tem</button><button class="btn" data-a="c">Đóng</button></div>`, true); m.querySelector('[data-a=c]').onclick = closeModal; m.querySelector('[data-a=p]').onclick = () => printRx(v); m.querySelector('[data-a=t]').onclick = () => printTem(v); }
+function showVisitModal(v){ if (!v) return; const m = openModal(`<h3>${pad(v.stt,3)} — ${esc(v.ten)} <span class="sm">${esc(v.maBN||'')}</span></h3>${visitDetailHTML(v)}<div class="actions">${dxBox(v)}<button class="btn" data-a="p">🖨 In toa</button><button class="btn" data-a="t" title="${TEM_TIP}">🏷 In tem</button>${v.trangThai === 'cho-soan' ? '<button class="btn primary" data-a="x" title="Đã soạn thuốc xong và thu tiền (như nút Đã xong ở Soạn thuốc)">✓ Đã xong</button>' : ''}<button class="btn" data-a="c">Đóng</button></div>`, true); m.querySelector('[data-a=c]').onclick = closeModal; m.querySelector('[data-a=p]').onclick = () => printRx(v); m.querySelector('[data-a=t]').onclick = () => printTem(v);
+  const x = m.querySelector('[data-a=x]'); if (x) x.onclick = async () => { x.disabled = true; try { await patchVisit(v, {trangThai:'xong', gioXong:new Date().toISOString()}); closeModal(); toast(`Xong: ${pad(v.stt,3)} ${v.ten}`); } catch(e){ x.disabled = false; toast(errMsg(e)); } }; }
 function needX(){ if (!window.XLSX){ toast('Thư viện Excel đang tải, thử lại sau giây lát.'); return false; } return true; }
 function numFmt(ws, cols){ const rg = XLSX.utils.decode_range(ws['!ref']); for (let r=rg.s.r; r<=rg.e.r; r++) for (const c of cols){ const cell = ws[XLSX.utils.encode_cell({r,c})]; if (cell && cell.t==='n') cell.z = '#,##0.##'; } }
 async function saveWb(name, wb){ const buf = XLSX.write(wb, {bookType:'xlsx', type:'array'}); try { await S.dl.save({filename:name, data:buf}); toast('Đã tải file.'); } catch(e){ if (!(e && e.code==='declined')) toast('Không tải được file (' + (e && e.code || 'lỗi') + ').'); } }
