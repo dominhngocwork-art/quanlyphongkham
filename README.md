@@ -77,7 +77,7 @@ Cần làm 3 phần, mỗi phần chỉ làm một lần: **Firebase** → **Git
 - Dùng chung: tài khoản đăng nhập, hồ sơ và chữ ký điện tử của bác sĩ.
 - **Cài đặt → Người dùng & phân quyền**, cột **Chi nhánh** (cột cuối): bấm ô để sổ xuống rồi tích chi nhánh mỗi tài khoản được vào. Tài khoản cũ chưa tích là Đồng Nai; quản trị viên vào mọi chi nhánh.
 - Tài khoản có từ hai chi nhánh trở lên: ô chọn chi nhánh ở **bên phải nút Hôm nay**; lần sau mở web vào lại chi nhánh đã chọn lần trước.
-- **Danh mục thuốc**: ô chọn chi nhánh để xem và sửa bảng giá của chi nhánh đó (chỉ các chi nhánh tài khoản có quyền).
+- **Thuốc → Danh mục thuốc**: bảng giá của chi nhánh đang làm việc. Muốn xem, sửa bảng giá chi nhánh khác thì chuyển chi nhánh ở ô bên phải nút Hôm nay.
 - **Thống kê** (chỉ quản trị viên): ô chọn chi nhánh bên trái nút **Tải lại**.
 - **Phải dán lại `firestore.rules` (bước 1.6) sau bản cập nhật có chi nhánh** thì chi nhánh Tiền Giang mới đọc, ghi được; Đồng Nai vẫn chạy bình thường cả trước khi dán.
 - **Phải dán lại `firestore.rules` (bước 1.6) sau bản cập nhật có vai trò Bác sĩ, đăng nhập bằng tên và chữ ký điện tử.** Chưa dán lại thì tài khoản đăng nhập bằng tên chưa vào được, tab Bác sĩ chưa lưu được chữ ký và chưa ký được bệnh án. Luật mới cũng bắt máy chủ kiểm tra: chỉ tài khoản gắn đúng tên bác sĩ, dùng đúng chữ ký và họ tên trong hồ sơ của chính mình mới ký được bệnh án; bệnh án đã ký không ai xóa được.
@@ -101,7 +101,8 @@ Cần làm 3 phần, mỗi phần chỉ làm một lần: **Firebase** → **Git
 
 | Muốn đổi | Làm ở đâu |
 |---|---|
-| Giá thuốc, thêm thuốc, đánh dấu hết thuốc | Tab **Danh mục thuốc** |
+| Giá thuốc, thêm thuốc, đánh dấu hết thuốc | Tab **Thuốc → Danh mục thuốc** |
+| Số lượng thuốc đã dùng theo tuần (thứ 2 – chủ nhật), 10 tuần một trang | Tab **Thuốc → Thống kê thuốc** |
 | Hồ sơ bệnh nhân | Tab **Bệnh nhân** |
 | Phí khám, khoản cộng thêm, bác sĩ, tên phòng khám, lời dặn | Tab **Cài đặt** |
 | Bật/tắt bệnh án điện tử và chữ ký bác sĩ; Sở Y tế, khoa, người ký ô Giám đốc trên bệnh án in | **Cài đặt → Bệnh án ngoại trú** |
