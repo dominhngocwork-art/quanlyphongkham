@@ -327,6 +327,8 @@ nav.tabs a .cnt.due{background:var(--warn-bg);color:var(--warn-ink)}
 .chip.ba-nhap{background:var(--info-bg);color:var(--info-ink)}
 .chip.ba-xong{background:var(--ok-bg);color:var(--ok-ink)}
 .chip.ba-wt{background:var(--surface-3);color:var(--text-2)}
+.chip.ba-huy{background:var(--surface-3);color:var(--muted)}
+.btn.ba-del{margin-left:6px;color:var(--danger)}
 tr.ba-lk td{color:var(--muted)}
 .ba-intro{margin:-6px 0 12px}
 .ba-hd{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
@@ -1608,7 +1610,7 @@ async function saveExam(send){
    App chỉ điền sẵn phần hành chính, tiền sử đã có, chẩn đoán và thuốc đã kê; phần hỏi bệnh, khám bệnh bác sĩ tự ghi.
    Bệnh án lưu ở kham/benhan/ds/{mã lượt khám}, tách khỏi danh sách lượt khám nên máy lễ tân, quầy thuốc không tải về. */
 const BA_COL = 'kham/benhan/ds';
-const BA_ST = {cho: 'Chờ điền', nhap: 'Đang điền', xong: 'Đã xong'};
+const BA_ST = {cho: 'Chờ điền', nhap: 'Đang điền', xong: 'Đã xong', huy: 'Đã xóa yêu cầu'};
 // Phải điền trước khi bấm Ký tên
 const BA_REQ = [['lyDo','II. Lý do vào viện'],['benhSu','III.1 Quá trình bệnh lý'],['toanThan','IV.1 Toàn thân'],['boPhan','IV.2 Các bộ phận'],['cdBanDau','IV.4 Chẩn đoán ban đầu'],['daXuLy','IV.5 Đã xử lý'],['cdRaVien','IV.6 Chẩn đoán khi ra viện']];
 // Lấy lại từ bệnh án trước của cùng bệnh nhân: chỉ thông tin hành chính và tiền sử gia đình, không chép phần khám
@@ -1761,7 +1763,7 @@ async function baDrop(id){
   try {
     const ref = S.db.collection(BA_COL).doc(id); let st = null;
     try { const s = await ref.get(); if (!s.exists) return; st = s.data().trangThai; } catch(e){ if (!(e && e.code === 'permission-denied')) throw e; }
-    if (st === null || st === 'cho') await ref.delete(); // không đọc được: thử xóa, luật máy chủ chỉ cho xóa bệnh án chờ điền
+    if (st === null || st === 'cho' || st === 'huy') await ref.delete(); // không đọc được: thử xóa, luật máy chủ chỉ cho xóa bệnh án chờ điền (đã xóa yêu cầu: người có mục Bệnh án)
   } catch(e){ console.warn('Bệnh án', e); }
 }
 async function nextSoNT(day){
@@ -1807,7 +1809,7 @@ function baRowsHTML(){
   if (B.view === 'cho' && !B.pOk) return '<tr><td colspan="8" class="sm" style="padding:14px">Đang tải…</td></tr>';
   const wr = B.view === 'cho' ? baWaitRow(baWaitN(baBS()), 8) : '';
   if (!rows.length) return `<tr><td colspan="8" class="sm" style="padding:14px">${B.view === 'cho' ? 'Không còn bệnh án nào chờ điền' + (baBS() ? ' của ' + esc(baBS()) : '') + '.' : 'Ngày này chưa có lượt khám nào đã gửi toa' + (baBS() ? ' của ' + esc(baBS()) : '') + '.'}</td></tr>` + wr;
-  return rows.map(d => { const lk = d.wait && d.trangThai !== 'xong'; return `<tr${lk ? ' class="ba-lk"' : ` class="click" data-bo="${esc(d.id)}" data-ng="${esc(d.ngay)}"`}><td class="num nw">${viDate(d.ngay)}</td><td class="num"><b>${pad(d.stt, 3)}</b></td><td><b>${esc(d.ten)}</b><div class="sm">${esc(d.maBN)}</div></td><td class="num">${esc(d.namSinh)}</td><td class="sm">${esc(d.chanDoan)}</td><td class="sm nw" title="${esc(d.bacSi)}">${esc(bsTen(d.bacSi))}</td><td>${lk ? '<span class="chip ba-wt">Chờ soạn thuốc</span>' : baChip(d.trangThai)}${d.soNT ? `<div class="sm num">${esc(d.soNT)}</div>` : ''}</td><td class="r">${lk ? '<button class="btn sm" disabled title="Soạn thuốc xong mới điền được bệnh án">Chưa soạn xong</button>' : `<button class="btn sm${d.trangThai === 'xong' ? '' : ' primary'}" data-bo="${esc(d.id)}" data-ng="${esc(d.ngay)}">${d.trangThai === 'xong' ? 'Xem' : 'Điền bệnh án'}</button>`}</td></tr>`; }).join('') + wr;
+  return rows.map(d => { const hy = d.trangThai === 'huy', lk = !hy && d.wait && d.trangThai !== 'xong'; return `<tr${hy ? ' class="ba-lk ba-hy"' : lk ? ' class="ba-lk"' : ` class="click" data-bo="${esc(d.id)}" data-ng="${esc(d.ngay)}"`}><td class="num nw">${viDate(d.ngay)}</td><td class="num"><b>${pad(d.stt, 3)}</b></td><td><b>${esc(d.ten)}</b><div class="sm">${esc(d.maBN)}</div></td><td class="num">${esc(d.namSinh)}</td><td class="sm">${esc(d.chanDoan)}</td><td class="sm nw" title="${esc(d.bacSi)}">${esc(bsTen(d.bacSi))}</td><td>${lk ? '<span class="chip ba-wt">Chờ soạn thuốc</span>' : baChip(d.trangThai)}${d.soNT ? `<div class="sm num">${esc(d.soNT)}</div>` : ''}</td><td class="r nw">${hy ? `<button class="btn sm" data-bk="${esc(d.id)}" title="Đưa yêu cầu bệnh án này trở lại danh sách chờ điền">Khôi phục</button>` : (lk ? '<button class="btn sm" disabled title="Soạn thuốc xong mới điền được bệnh án">Chưa soạn xong</button>' : `<button class="btn sm${d.trangThai === 'xong' ? '' : ' primary'}" data-bo="${esc(d.id)}" data-ng="${esc(d.ngay)}">${d.trangThai === 'xong' ? 'Xem' : 'Điền bệnh án'}</button>`) + baDelBtn(d)}</td></tr>`; }).join('') + wr;
 }
 function baListHTML(){
   const B = S.ba, bs = baBS(), n = baCount(bs);
@@ -1821,7 +1823,30 @@ function baListHTML(){
     <div class="scroll"><table><thead><tr><th>Ngày khám</th><th>STT</th><th>Họ tên</th><th>Năm sinh</th><th>Chẩn đoán</th><th>Bác sĩ</th><th>Bệnh án</th><th></th></tr></thead><tbody id="baRows">${baRowsHTML()}</tbody></table></div>
   </div>`;
 }
-function bindBaRows(){ $$('#baRows [data-bo]').forEach(x => x.onclick = e => { e.stopPropagation(); baOpen(x.dataset.bo, x.dataset.ng); }); }
+function bindBaRows(){ $$('#baRows [data-bo]').forEach(x => x.onclick = e => { e.stopPropagation(); baOpen(x.dataset.bo, x.dataset.ng); }); bindBaDel('#baRows'); }
+// Xóa yêu cầu bệnh án (chưa ký): ghi trạng thái "huy" để lượt khám không hiện lại trong danh sách chờ điền; phần đã điền vẫn giữ, khôi phục được
+const baDelBtn = d => d.trangThai === 'xong' || d.trangThai === 'huy' ? '' : `<button class="btn sm ba-del" data-bd="${esc(d.id)}" title="Xóa yêu cầu bệnh án này khỏi danh sách chờ điền">Xóa</button>`;
+function bindBaDel(sel){
+  $$(sel + ' [data-bd]').forEach(b => b.onclick = e => { e.stopPropagation(); baHuy(b.dataset.bd, true); });
+  $$(sel + ' [data-bk]').forEach(b => b.onclick = e => { e.stopPropagation(); baHuy(b.dataset.bk, false); });
+}
+const baRowOf = id => baRows().find(d => d.id === id) || baPending().find(d => d.id === id) || null;
+async function baHuy(id, del){
+  const d = baRowOf(id); if (!d) return;
+  const nm = `số ${pad(d.stt, 3)} — ${d.ten || ''} (khám ${viDate(d.ngay)})`;
+  if (del && !(await confirmBox('Xóa yêu cầu bệnh án?', `Bệnh án ${nm} sẽ không còn trong danh sách chờ điền. Phần đã điền (nếu có) vẫn được giữ; cần lấy lại thì vào “Theo ngày”, chọn ngày khám rồi bấm “Khôi phục”.`, 'Xóa'))) return;
+  const ref = S.db.collection(BA_COL).doc(id), now = new Date().toISOString(), who = baWho();
+  try {
+    const s = await withRetry(() => ref.get()), cur = s.exists ? s.data() : null;
+    if (cur && cur.trangThai === 'xong'){ toast('Bệnh án này đã ký, không xóa được.'); return; }
+    const ls = (cur && Array.isArray(cur.lichSu) ? cur.lichSu : []).concat([{luc: now, boi: who, viec: del ? 'Xóa yêu cầu' : 'Khôi phục yêu cầu'}]).slice(-40);
+    const back = (cur && cur.truocHuy) || (cur && cur.nd ? 'nhap' : 'cho');
+    const doc = Object.assign({}, cur || Object.assign(baHead(d), {taoLuc: now}), {trangThai: del ? 'huy' : back, truocHuy: del ? (cur && cur.trangThai !== 'huy' ? cur.trangThai : 'cho') : '', capNhat: now, capNhatBoi: who, lichSu: ls});
+    await withRetry(() => ref.set(doc));
+    toast(del ? `Đã xóa yêu cầu bệnh án ${nm}.` : `Đã khôi phục yêu cầu bệnh án ${nm}.`);
+    const B = S.ba; if (B.dv && B.dv.day === d.ngay && d.ngay !== S.day){ B.dv = null; baLoadDay(d.ngay); }
+  } catch(e){ console.error(e); toast(errMsg(e)); }
+}
 function bindBaList(){
   $$('#baSeg button').forEach(b => b.onclick = () => { S.ba.view = b.dataset.v; if (S.ba.view === 'ngay') baLoadDay(S.ba.day); rBenhAn(); });
   const d = $('#baDay'); if (d) d.onchange = () => { if (!d.value) return; S.ba.day = d.value; baLoadDay(d.value); rBenhAn(); };
@@ -2157,9 +2182,9 @@ function bsRowsHTML(){
   if (!S.ba.pOk) return '<p class="sm">Đang tải…</p>';
   const rows = baPending().filter(d => !d.wait && baMine(d, me)).sort((a, b) => String(a.ngay).localeCompare(String(b.ngay)) || a.stt - b.stt), wn = baWaitN(me);
   if (!rows.length) return '<p class="sm">Không còn bệnh án nào cần hoàn thành.</p>' + (wn ? `<p class="sm muted">Còn ${wn} lượt đã gửi toa đang chờ soạn thuốc: soạn thuốc xong mới điền được bệnh án.</p>` : '');
-  return `<div class="scroll"><table><thead><tr><th>Ngày khám</th><th>STT</th><th>Họ tên</th><th>Chẩn đoán</th><th>Bệnh án</th><th></th></tr></thead><tbody>${rows.map(d => `<tr class="click" data-bo="${esc(d.id)}" data-ng="${esc(d.ngay)}"><td class="num nw">${viDate(d.ngay)}</td><td class="num"><b>${pad(d.stt, 3)}</b></td><td><b>${esc(d.ten)}</b><div class="sm">${esc(d.maBN)}</div></td><td class="sm">${esc(d.chanDoan)}</td><td>${baChip(d.trangThai)}</td><td class="r"><button class="btn sm primary" data-bo="${esc(d.id)}" data-ng="${esc(d.ngay)}">Điền bệnh án</button></td></tr>`).join('')}${baWaitRow(wn, 6)}</tbody></table></div>`;
+  return `<div class="scroll"><table><thead><tr><th>Ngày khám</th><th>STT</th><th>Họ tên</th><th>Chẩn đoán</th><th>Bệnh án</th><th></th></tr></thead><tbody>${rows.map(d => `<tr class="click" data-bo="${esc(d.id)}" data-ng="${esc(d.ngay)}"><td class="num nw">${viDate(d.ngay)}</td><td class="num"><b>${pad(d.stt, 3)}</b></td><td><b>${esc(d.ten)}</b><div class="sm">${esc(d.maBN)}</div></td><td class="sm">${esc(d.chanDoan)}</td><td>${baChip(d.trangThai)}</td><td class="r nw"><button class="btn sm primary" data-bo="${esc(d.id)}" data-ng="${esc(d.ngay)}">Điền bệnh án</button>${baDelBtn(d)}</td></tr>`).join('')}${baWaitRow(wn, 6)}</tbody></table></div>`;
 }
-function bindBsRows(){ $$('#bsRows [data-bo]').forEach(x => x.onclick = e => { e.stopPropagation(); const id = x.dataset.bo, ng = x.dataset.ng; location.hash = 'benh-an'; baOpen(id, ng); }); }
+function bindBsRows(){ $$('#bsRows [data-bo]').forEach(x => x.onclick = e => { e.stopPropagation(); const id = x.dataset.bo, ng = x.dataset.ng; location.hash = 'benh-an'; baOpen(id, ng); }); bindBaDel('#bsRows'); }
 function bsSoft(){ const r = $('#bsRows'); if (r){ r.innerHTML = bsRowsHTML(); bindBsRows(); } const n = $('#bsN'); if (n){ const c = bsCount(); n.textContent = c ? `(${c})` : ''; } }
 function rBacSi(){
   const el = $('#v-bac-si'); if (!el) return; bsSubscribe();
