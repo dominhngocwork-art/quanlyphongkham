@@ -353,8 +353,6 @@ nav.tabs a .cnt.due{background:var(--warn-bg);color:var(--warn-ink)}
 .ba-intro{margin:-6px 0 12px}
 .ba-hd{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:12px}
 #baRows .nw{white-space:nowrap}
-.ba-due{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:10px;padding:7px 10px;border-radius:8px;background:var(--warn-bg);color:var(--warn-ink);font-weight:600;font-size:12px;text-decoration:none}
-.ba-due b{min-width:28px;text-align:center;padding:0 8px;border-radius:8px;background:var(--surface);font-size:14px}
 .ba-bar{position:sticky;top:var(--hdrH,96px);z-index:5;display:flex;gap:10px;align-items:center;flex-wrap:wrap;background:var(--surface);padding:10px 0;margin:-8px 0 4px;border-bottom:1px solid var(--border)}
 .ba-bar .sp{flex:1}
 .ba-who{display:flex;gap:10px;align-items:center;min-width:0}
@@ -939,9 +937,9 @@ function tdListHTML(){
   if (!S.dayLoaded && S.db && !S.db._local) return '<div class="empty">Đang tải…</div>';
   if (!all && !list.length) return S.visits.length ? `<div class="empty"><h3>Không có bệnh nhân ${esc((STATUS[S.tdFilter] || '').toLowerCase())}</h3></div>` : `<div class="empty"><h3>Chưa có bệnh nhân</h3><p>Phát số cho bệnh nhân đầu tiên ở khung bên trái.</p></div>`;
   const bs0 = (S.settings.bacSi || [])[0] || ''; // số đang chờ chưa có ai khám: ghi bác sĩ đầu tiên trong danh sách ở Cài đặt
-  const adm = isAdmin(), nCol = adm ? 9 : 8; // quản trị viên có thêm cột Toa thuốc
+  const adm = isAdmin(), nCol = adm ? 8 : 7; // quản trị viên có thêm cột Toa thuốc
   const row = v => { const bs = v.bacSi || (v.trangThai === 'cho-kham' ? bs0 : '');
-    return `<tr data-v="${esc(v.id)}" class="${v.trangThai==='cho-kham'?'click':''}${v.id===S.tdEdit?' on':''}"><td class="num"><b>${pad(v.stt,3)}</b></td><td>${chip(v.trangThai)}</td><td${String(v.ten||'').length <= 28 ? ' class="nw"' : ''}><b>${esc(v.ten)}</b><div class="sm">${esc(v.maBN||'')}</div></td><td class="num">${esc(v.namSinh)}</td><td class="hide-s sm"><div class="td-dc">${esc(v.diaChi)}</div></td><td class="r num" style="white-space:nowrap">${v.mienPhi ? '<span class="sm">Miễn phí</span>' : v.tongTien ? fmt(v.tongTien) : ''}</td><td class="sm" style="white-space:nowrap" title="${esc(bs)}">${bs?esc(bsTen(bs)):''}</td>${adm ? `<td>${tdHasToa(v) ? `<button class="btn sm" data-toa="${esc(v.id)}" title="Xem toa thuốc của ${esc(v.ten)}">Xem toa</button>` : ''}</td>` : ''}
+    return `<tr data-v="${esc(v.id)}" class="${v.trangThai==='cho-kham'?'click':''}${v.id===S.tdEdit?' on':''}"><td class="num"><b>${pad(v.stt,3)}</b></td><td>${chip(v.trangThai)}</td><td${String(v.ten||'').length <= 28 ? ' class="nw"' : ''}><b>${esc(v.ten)}</b><div class="sm">${esc(v.maBN||'')}</div></td><td class="num">${esc(v.namSinh)}</td><td class="hide-s sm"><div class="td-dc">${esc(v.diaChi)}</div></td><td class="sm" style="white-space:nowrap" title="${esc(bs)}">${bs?esc(bsTen(bs)):''}</td>${adm ? `<td>${tdHasToa(v) ? `<button class="btn sm" data-toa="${esc(v.id)}" title="Xem toa thuốc của ${esc(v.ten)}">Xem toa</button>` : ''}</td>` : ''}
     <td class="r">${v.trangThai==='cho-kham'?`<div class="td-btns"><button class="btn sm" data-edit="${esc(v.id)}">Sửa</button><button class="btn sm danger" data-del="${esc(v.id)}">Hủy số</button></div>`:''}</td></tr>`; };
   let body;
   if (all){ // mọi số từ 001 đến 999 (và số lớn hơn nếu có), số chưa phát để trống
@@ -951,7 +949,7 @@ function tdListHTML(){
     body = [...nums].sort((a,b) => a-b).map(n => by.has(n) ? by.get(n).map(row).join('')
       : `<tr class="click" data-stt="${n}" title="Bấm để phát số này"><td class="num"><b>${pad(n,3)}</b></td><td colspan="${nCol - 1}"></td></tr>`).join('');
   } else body = list.map(row).join('');
-  return `<div class="scroll tall"><table><thead><tr><th>STT</th><th>Trạng thái</th><th>Họ tên</th><th>Năm sinh</th><th class="hide-s">Địa chỉ</th><th class="r">Số tiền</th><th>Bác sĩ</th>${adm ? '<th>Toa thuốc</th>' : ''}<th></th></tr></thead><tbody>
+  return `<div class="scroll tall"><table><thead><tr><th>STT</th><th>Trạng thái</th><th>Họ tên</th><th>Năm sinh</th><th class="hide-s">Địa chỉ</th><th>Bác sĩ</th>${adm ? '<th>Toa thuốc</th>' : ''}<th></th></tr></thead><tbody>
     ${body}
   </tbody></table></div>`;
 }
@@ -1165,8 +1163,7 @@ function khQueueHTML(){
   const it = v => `<div class="qi ${S.selKham===v.id?'on':''}" data-v="${esc(v.id)}"><div class="stt num">${pad(v.stt,3)}</div><div class="grow"><div class="nm">${esc(v.ten)} <span class="yr">${esc(v.namSinh)}</span></div>${meta(v)}</div></div>`;
   return `<div class="qh"><span>Chờ khám</span><span class="qn num" title="Số bệnh nhân đang chờ khám">${wait.length}</span></div><div class="q">${wait.map(it).join('')}</div>
     ${doing.length?`<div class="qh"><span>Đang khám</span><span>${doing.length}</span></div><div class="q">${doing.map(it).join('')}</div>`:''}
-    <details ${S.selKham && done.some(v=>v.id===S.selKham)?'open':''}><summary class="qh"><span>Đã khám — sửa lại</span><span>${done.length}</span></summary><div class="q">${done.map(it).join('')}</div></details>
-    ${canTab('benh-an') && S.ba.pOk ? (n => n ? `<a class="ba-due" href="#benh-an" title="Bệnh án ngoại trú của các lượt đã gửi toa, bác sĩ khám tự điền">Bệnh án chờ điền${S.bacSi ? ' của ' + esc(bsTen(S.bacSi)) : ''}<b class="num">${n}</b></a>` : '')(baCount(S.bacSi)) : ''}`;
+    <details ${S.selKham && done.some(v=>v.id===S.selKham)?'open':''}><summary class="qh"><span>Đã khám — sửa lại</span><span>${done.length}</span></summary><div class="q">${done.map(it).join('')}</div></details>`;
 }
 // Danh mục thuốc ở cột bên: bấm để thêm nhanh vào toa đang kê
 function khDmHTML(){
