@@ -4,7 +4,7 @@ Web app quản lý phòng khám: **Tiếp đón (phát số) → Khám bệnh (k
 
 - **Giao diện** chạy trên **Firebase Hosting** tại **https://vungbuoc2911.web.app** (miễn phí). Mỗi lần nhánh `main` thay đổi, GitHub Actions tự đăng bản mới (file `.github/workflows/deploy-firebase.yml`, cần secret `FIREBASE_SERVICE_ACCOUNT`; site `vungbuoc2911` phải được tạo trong Firebase Hosting và `vungbuoc2911.web.app` phải có trong Authentication → Authorized domains).
 - **Dữ liệu** (bệnh nhân, toa thuốc, cài đặt) lưu trên **Firebase Firestore** của Google (miễn phí ở mức sử dụng của phòng khám).
-- Chỉ người có **tài khoản đã xác nhận email** và **có tên trong danh sách nhân viên** mới vào được.
+- Chỉ người **có tên trong danh sách nhân viên** mới vào được: tài khoản email đã xác nhận, hoặc tài khoản **đăng nhập bằng tên** do quản trị viên tạo trong app (không cần Gmail).
 
 | File | Dùng để |
 |---|---|
@@ -53,13 +53,24 @@ Cần làm 3 phần, mỗi phần chỉ làm một lần: **Firebase** → **Git
 4. Vào **Cài đặt**:
    - Điền tên, địa chỉ, số điện thoại phòng khám, phí khám, danh sách bác sĩ → **Lưu cài đặt**.
    - **Nhập dữ liệu từ Google Sheets cũ:** trên Google Sheets chọn *Tệp → Tải xuống → Microsoft Excel (.xlsx)*, chọn file đó → **Bắt đầu nhập**. (Nhập danh mục thuốc, hồ sơ bệnh nhân, toa thuốc cũ, bác sĩ. Nhập lại lần hai không bị trùng.)
-   - **Người dùng & phân quyền:** thêm email từng người (tiếp đón, bác sĩ, quầy thuốc). Mỗi người tự mở web, bấm **Tạo tài khoản** bằng đúng email đó và xác nhận email.
+   - **Người dùng & phân quyền:** thêm từng người (bác sĩ, quầy thuốc, tiếp đón) theo một trong hai cách:
+     - **Đăng nhập bằng tên (không cần email):** gõ tên đăng nhập (ví dụ `bacsi1`, `tiepdon1`), mật khẩu, họ tên, chọn vai trò → **Thêm**. App tạo luôn tài khoản; người đó mở web, gõ đúng tên đăng nhập và mật khẩu là vào. Mỗi người tự đổi mật khẩu bằng nút **Đổi mật khẩu** ở góc trên.
+     - **Bằng email:** gõ email → **Thêm**; người đó tự mở web, bấm **Tạo tài khoản** bằng đúng email đó và xác nhận email.
+   - Tài khoản bác sĩ: chọn vai trò **Bác sĩ** và chọn **Tên bác sĩ (ký bệnh án)** trên dòng của người đó (tên lấy từ danh sách bác sĩ ở Cài đặt). Mỗi tên bác sĩ chỉ gắn với một tài khoản.
 
 ## Phân quyền
 
-- **Quản trị viên** (nên có 1–2 người): vào được mọi mục, sửa danh mục thuốc, cài đặt, nhập/sao lưu dữ liệu và phân quyền.
-- **Nhân viên**: chỉ thấy các mục được tích ở **Cài đặt → Người dùng & phân quyền**. Mặc định: Tiếp đón, Khám bệnh, Soạn thuốc, Bệnh nhân. Các mục *Quản lý trong ngày, Bệnh án điện tử, Danh mục thuốc, Thống kê* bị khóa trừ khi quản trị viên tích cho từng người (mục *Bệnh án điện tử* tích cho các bác sĩ). Mục *Cài đặt* chỉ dành cho quản trị viên.
-- Bệnh án ngoại trú: từ bản có mục *Bệnh án điện tử*, chủ dự án Firebase nên dán lại `firestore.rules` (bước 1.6) để máy chủ chỉ cho quản trị viên và người có mục này đọc, sửa bệnh án; bệnh án đã hoàn thành không ai xóa được. Chưa dán lại thì app vẫn chạy bình thường, nhưng máy chủ chưa chặn nhân viên khác đọc bệnh án.
+| Vai trò | Được dùng |
+|---|---|
+| **Quản trị** (nên có 1–2 người) | Mọi mục, kể cả Cài đặt, nhập/sao lưu dữ liệu và phân quyền. Gắn tên bác sĩ thì ký được bệnh án của bác sĩ đó. |
+| **Bác sĩ** | Mọi mục trừ *Quản lý trong ngày* và *Thống kê*; có tab **Bác sĩ**; xem được toa thuốc ở Tiếp đón; chỉ ký bệnh án mang tên mình. |
+| **Nhân viên quản lý** | Mọi mục trừ phần của bác sĩ: không có tab *Bác sĩ*, xem và điền nháp được bệnh án nhưng không ký, không mở lại bệnh án đã ký. |
+| **Nhân viên** | Tiếp đón, Khám bệnh, Soạn thuốc; xem được toa thuốc ở Tiếp đón. |
+| **Nhân viên tiếp đón** | Chỉ Tiếp đón (không thấy cột toa thuốc). |
+
+- Chọn vai trò thì app tích sẵn các mục tương ứng; quản trị viên vẫn bỏ tích hoặc tích thêm từng mục được. Mục *Cài đặt* chỉ dành cho quản trị viên.
+- **Phải dán lại `firestore.rules` (bước 1.6) sau bản cập nhật có vai trò Bác sĩ, đăng nhập bằng tên và chữ ký điện tử.** Chưa dán lại thì tài khoản đăng nhập bằng tên chưa vào được, tab Bác sĩ chưa lưu được chữ ký và chưa ký được bệnh án. Luật mới cũng bắt máy chủ kiểm tra: chỉ tài khoản gắn đúng tên bác sĩ, dùng đúng chữ ký và họ tên trong hồ sơ của chính mình mới ký được bệnh án; bệnh án đã ký không ai xóa được.
+- Quên mật khẩu tài khoản đăng nhập bằng tên: quản trị viên xóa người đó ở **Cài đặt → Người dùng & phân quyền**, xóa tài khoản `<tên>@noibo.example.com` ở Firebase → **Authentication → Users**, rồi thêm lại với mật khẩu mới.
 - Đổi vai trò/quyền rồi bấm **Lưu** trên dòng của người đó; có hiệu lực ngay trên máy của họ. Luôn phải còn ít nhất một quản trị viên.
 - Lưu ý: nhân viên kê đơn/soạn thuốc vẫn thấy tiền của từng toa họ làm; khóa mục chỉ ngăn xem tổng hợp doanh thu, thống kê và sửa danh mục thuốc.
 
@@ -70,7 +81,8 @@ Cần làm 3 phần, mỗi phần chỉ làm một lần: **Firebase** → **Git
 - Mỗi người mở cùng một địa chỉ web trên máy của mình, đăng nhập một lần (trình duyệt nhớ).
 - Trên điện thoại: mở web bằng Chrome/Safari → **Thêm vào màn hình chính** để dùng như app.
 - Cần có mạng Internet để phát số và gửi toa.
-- Bệnh án ngoại trú: mỗi lượt khám đã gửi toa có một bệnh án chờ điền ở tab **Bệnh án điện tử**. App điền sẵn phần hành chính, tiền sử, chẩn đoán và thuốc đã kê; bác sĩ khám tự điền phần hỏi bệnh, khám bệnh rồi bấm **Hoàn thành** (app cấp số ngoại trú), sau đó **In bệnh án** để ký tay.
+- Bệnh án ngoại trú: mỗi lượt khám **đã soạn thuốc xong** có một bệnh án chờ điền ở tab **Bệnh án điện tử** và ở tab **Bác sĩ** của bác sĩ khám (lượt còn chờ soạn thuốc thì chưa điền được). App điền sẵn phần hành chính, tiền sử, sinh hiệu, chẩn đoán, thuốc uống đã kê (hướng dẫn mua thuốc) và phần tổng kết; bấm mẫu theo lý do đến khám (đau gối, vai, lưng, cổ, …) để ghi sẵn bệnh sử, khám và cận lâm sàng, sửa lại cho đúng người bệnh. Cuối bệnh án có **Xem lại**, **Lưu**, **Ký tên** (app cấp số ngoại trú, gắn chữ ký điện tử vào bản in).
+- **Tab Bác sĩ** (chỉ hiện với tài khoản bác sĩ): mỗi bác sĩ điền họ tên đầy đủ, chức danh, số giấy phép hành nghề, ký mẫu vào khung (hoặc tải ảnh chữ ký) rồi bấm **Lưu hồ sơ và chữ ký**. Tab này cũng liệt kê bệnh án mình cần hoàn thành.
 
 ## Sửa đổi sau này
 
