@@ -328,6 +328,8 @@ nav.tabs a .cnt.due{background:var(--warn-bg);color:var(--warn-ink)}
 .chip.ba-xong{background:var(--ok-bg);color:var(--ok-ink)}
 .chip.ba-wt{background:var(--surface-3);color:var(--text-2)}
 .chip.ba-huy{background:var(--surface-3);color:var(--muted)}
+.check.ba-bat{display:flex;align-items:center;gap:8px;margin:2px 0 0}
+.check.ba-bat .chip{margin-left:4px}
 .btn.ba-del{margin-left:6px;color:var(--danger)}
 tr.ba-lk td{color:var(--muted)}
 .ba-intro{margin:-6px 0 12px}
@@ -553,7 +555,7 @@ function LocalDB(){
 }
 
 /* ================= state ================= */
-const DEFAULT_SETTINGS = { tenPK:'Phòng khám', diaChi:'', dienThoai:'', phiKham:50000, phuThu:50000, phuThuMacDinh:false, bacSi:[], loiDan:'Uống thuốc đúng hướng dẫn. Tái khám khi hết thuốc hoặc khi có bất thường.', lichKham:'', lienHe:'', inGia:false, khoGiay:'A5', temRong:50, temCao:30, soYTe:'', khoaBA:'', tinhBA:'', giamDocBA:'' };
+const DEFAULT_SETTINGS = { baBat:false, tenPK:'Phòng khám', diaChi:'', dienThoai:'', phiKham:50000, phuThu:50000, phuThuMacDinh:false, bacSi:[], loiDan:'Uống thuốc đúng hướng dẫn. Tái khám khi hết thuốc hoặc khi có bất thường.', lichKham:'', lienHe:'', inGia:false, khoGiay:'A5', temRong:50, temCao:30, soYTe:'', khoaBA:'', tinhBA:'', giamDocBA:'' };
 const BIG_BILL = 1000000; // toa từ 1 triệu được tô nổi bật ở quầy thuốc (như định dạng có điều kiện của Dashboard cũ)
 const S = {
   db:null, dl:null, mode:'loading',
@@ -582,7 +584,7 @@ async function withRetry(fn, tries=3){
   }
 }
 function subscribeStatic(){
-  S.db.doc('cauhinh/chung').onSnapshot(s => { if (s.exists) S.settings = Object.assign({}, DEFAULT_SETTINGS, s.data()); scheduleRender(); }, e => { console.error(e); quotaBanner(e); });
+  S.db.doc('cauhinh/chung').onSnapshot(s => { if (s.exists) S.settings = Object.assign({}, DEFAULT_SETTINGS, s.data()); S.setOk = true; syncBaOn(); scheduleRender(); }, e => { console.error(e); quotaBanner(e); });
   S.db.doc('cauhinh/trung').onSnapshot(s => { S.dupHidden = new Set((s.exists && s.data().an) || []); S._dupFor = null; if (S.route === 'benh-nhan') scheduleRender(); }, e => console.error(e));
   S.db.collection('thuoc').onSnapshot(s => { S.drugs = s.docs.map(d => Object.assign({}, d.data(), {id:d.id})).sort((a,b) => (a.thuTu??9999)-(b.thuTu??9999) || String(a.ten).localeCompare(String(b.ten),'vi')); scheduleRender(); }, e => console.error(e));
   subscribePatients();
@@ -771,7 +773,16 @@ const isInternal = em => String(em || '').toLowerCase().endsWith('@' + USER_DOMA
 const userName = em => isInternal(em) ? String(em).slice(0, -USER_DOMAIN.length - 1) : String(em || '');
 const userSlug = x => { const u = norm(x).replace(/\s+/g, '.').replace(/[^a-z0-9._-]/g, ''); return /^[a-z0-9][a-z0-9._-]{1,29}$/.test(u) ? u : ''; };
 const loginId = x => { const t = String(x || '').trim().toLowerCase(); if (!t || t.includes('@')) return t; return userSlug(t) ? userSlug(t) + '@' + USER_DOMAIN : t; };
-function canTab(r){
+// Bệnh án điện tử và chữ ký bác sĩ: quản trị viên bật/tắt ở Cài đặt (mặc định tắt); tắt thì ẩn tab Bệnh án điện tử và tab Bác sĩ với mọi tài khoản
+const BA_TABS = ['benh-an', 'bac-si'];
+const baOn = () => !!S.settings.baBat;
+function syncBaOn(){
+  if (S._baOn === baOn()) return; S._baOn = baOn();
+  if (!canTab(S.route)){ applyRoute(); return; }
+  $$('#tabs a').forEach(a => { a.hidden = !canTab(a.dataset.r); }); baSubscribe(); bsSubscribe(); baBadge();
+}
+function canTab(r){ return !(BA_TABS.includes(r) && !baOn()) && tabPerm(r); }
+function tabPerm(r){ // quyền theo tài khoản, chưa tính nút bật/tắt bệnh án điện tử
   if (r === 'bac-si') return isDoctor();
   if (!(S.db && S.db._fire)) return true;
   if (!S.me) return false;
@@ -782,7 +793,7 @@ function applyRoute(){
   const prev = S.route;
   const h = (location.hash||'').slice(1); S.route = ROUTES.includes(h) ? h : 'tiep-don';
   $$('#tabs a').forEach(a => { a.hidden = !canTab(a.dataset.r); });
-  if (!canTab(S.route)){ const first = ROUTES.find(canTab); if (first && first !== S.route){ if (h) toast('Bạn không có quyền vào mục “' + TAB_LABELS[S.route] + '”.'); S.route = first; history.replaceState(null, '', '#' + first); } }
+  if (!canTab(S.route) && !(BA_TABS.includes(S.route) && !S.setOk)){ const first = ROUTES.find(canTab); if (first && first !== S.route){ if (h) toast(BA_TABS.includes(S.route) && !baOn() ? 'Bệnh án điện tử và chữ ký bác sĩ đang tắt. Quản trị viên bật ở Cài đặt → Bệnh án ngoại trú.' : 'Bạn không có quyền vào mục “' + TAB_LABELS[S.route] + '”.'); S.route = first; history.replaceState(null, '', '#' + first); } }
   ROUTES.forEach(r => { $('#v-'+r).hidden = r !== S.route; });
   $$('#tabs a').forEach(a => a.classList.toggle('on', a.dataset.r === S.route));
   const on = $('#tabs a.on'); if (on && on.scrollIntoView) try { on.scrollIntoView({block:'nearest', inline:'nearest'}); } catch(e){}
@@ -1750,6 +1761,7 @@ const baWaitRow = (n, cols) => n ? `<tr class="ba-wait"><td colspan="${cols}" cl
 function baBadge(){ const eb = $('#cnt-bs'); if (eb){ const m = bsCount(); eb.hidden = !m; eb.textContent = m; } const el = $('#cnt-ba'); if (!el) return; const n = S.db && canTab('benh-an') && S.ba.pOk ? baCount(baBS()) : 0; el.hidden = !n; el.textContent = n; }
 // Khi gửi toa: tạo bệnh án "chờ điền" (hoặc cập nhật tên, chẩn đoán nếu đã có), không đụng phần bác sĩ đã ghi
 async function baEnsure(v){
+  if (!baOn()) return; // bệnh án điện tử đang tắt ở Cài đặt
   try {
     const ref = S.db.collection(BA_COL).doc(v.id), now = new Date().toISOString(), head = Object.assign(baHead(v), {capNhat: now});
     let exists = null;
@@ -2879,6 +2891,8 @@ function rCaiDat(){
     <p class="sm" style="margin-top:0">Nút “🏷 In tem” cạnh nút In toa in tên, tuổi và giá tiền ra máy in tem (VD: CLabel CT221B). Cài driver máy in tem trên máy tính và đặt khổ giấy trong driver đúng bằng khổ tem; khi in, chọn máy in tem trong hộp thoại in.</p>
     <div class="actions"><button class="btn" id="cRxTest">🖨 In thử toa mẫu</button><button class="btn" id="cTemTest">🏷 In thử tem</button><button class="btn" id="cNotice">🖨 In thông báo lịch khám</button><button class="btn primary" id="cSave2">Lưu</button></div></div>
   <div class="card"><h2>Bệnh án ngoại trú <span class="hint">in trên mẫu 15/BV-01</span></h2>
+    <label class="check ba-bat"><input type="checkbox" id="cBaBat" ${st.baBat ? 'checked' : ''}${S.db && S.db._fire && !(S.me && S.me.quyen === 'admin') ? ' disabled' : ''}> <b>Bật bệnh án điện tử và chữ ký bác sĩ</b> <span class="chip ${st.baBat ? 'ba-xong' : 'ba-huy'}" id="cBaSt">${st.baBat ? 'Đang bật' : 'Đang tắt'}</span></label>
+    <p class="sm" style="margin-top:4px">Tắt: ẩn tab “Bệnh án điện tử” và tab “Bác sĩ” với mọi tài khoản, gửi toa không tạo yêu cầu bệnh án. Bệnh án, hồ sơ và chữ ký bác sĩ đã lưu vẫn giữ nguyên; bật lại là dùng tiếp. Bấm là lưu ngay.</p>
     <div class="f2"><div class="field"><label for="cSYT">Sở Y tế</label><input type="text" id="cSYT" value="${esc(st.soYTe||'')}" placeholder="VD: Đồng Nai"></div>
     <div class="field"><label for="cKhoa">Khoa</label><input type="text" id="cKhoa" value="${esc(st.khoaBA||'')}" placeholder="VD: Khám bệnh"></div></div>
     <div class="f2"><div class="field"><label for="cTinh">Tỉnh, thành phố điền sẵn</label><input type="text" id="cTinh" value="${esc(st.tinhBA||'')}" placeholder="Đồng Nai"></div>
@@ -2906,6 +2920,14 @@ function rCaiDat(){
   const withForm = fn => { const keep = S.settings; S.settings = Object.assign({}, keep, rxVals()); try { fn(); } finally { S.settings = keep; } };
   $('#cSave2').onclick = () => $('#cSave').click();
   $('#cSave3').onclick = () => $('#cSave').click();
+  $('#cBaBat').onchange = async e => {
+    const on = e.target.checked, st2 = Object.assign({}, S.settings, {baBat: on});
+    try {
+      await withRetry(() => S.db.doc('cauhinh/chung').set(st2)); S.settings = st2;
+      const c = $('#cBaSt'); if (c){ c.textContent = on ? 'Đang bật' : 'Đang tắt'; c.className = 'chip ' + (on ? 'ba-xong' : 'ba-huy'); }
+      toast(on ? 'Đã bật bệnh án điện tử và chữ ký bác sĩ.' : 'Đã tắt bệnh án điện tử và chữ ký bác sĩ.'); syncBaOn();
+    } catch(err){ e.target.checked = !on; toast(errMsg(err)); }
+  };
   $('#cBaTest').onclick = () => { const keep = S.settings; S.settings = Object.assign({}, keep, baVals()); try { const v = sampleRx(); printHTML(baDocHTML({nd: baFill(baPrefill(v), {diaChi: v.diaChi}), soNT: 'NT' + v.ngay.slice(0, 4) + '.00000'}, v)); } finally { S.settings = keep; } }; // hai nút Lưu cùng lưu mọi ô trong hai thẻ, không bỏ sót phần đã sửa ở thẻ kia
   $('#cRxTest').onclick = () => withForm(() => printRx(sampleRx()));
   $('#cTemTest').onclick = () => { if (!temBad()) withForm(() => printTem(sampleRx())); };
@@ -2954,7 +2976,7 @@ async function exportAll(){
     const ba = [['Mã BS','Họ và tên','Chuyên khoa','SĐT','Trạng thái']]; (S.settings.bacSi||[]).forEach((b,i) => ba.push(['BS'+(i+1), b, '', '', 'Đang làm việc']));
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(ba), 'Thông tin Bác sĩ');
     // Bệnh án ngoại trú (để lưu trữ và xem, không nhập lại)
-    if (canTab('benh-an')) try {
+    if (tabPerm('benh-an')) try { // đang tắt bệnh án điện tử vẫn sao lưu bệnh án đã lưu
       msg.textContent = 'Đang đọc bệnh án…';
       const bs = await withRetry(() => S.db.collection(BA_COL).get());
       const bq = [['Ngày khám','STT','Mã BN','Họ tên','Năm sinh','Bác sĩ','Trạng thái','Số ngoại trú', ...BA_XL.map(x => x[1]), 'Hoàn thành lúc', 'Người hoàn thành']];
