@@ -200,7 +200,9 @@ tr.click:hover{background:var(--surface-2)}
 .kh-pick input{min-height:44px;font-size:14px;font-weight:400}
 .kh-pick .ac-list{right:auto;min-width:100%;width:max-content;max-width:min(520px,90vw)}
 /* Soạn thuốc: trạng thái của toa đang mở, cạnh STT */
-.so-st{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-left:6px}
+.so-st{display:flex;flex-direction:column;gap:6px;align-items:flex-start;margin-left:6px}
+.sua-ln{margin-top:4px;white-space:nowrap}
+.so-st .sua-ln{margin-top:0}.so-st .sua-ln .tag{font-size:14px}
 .so-st .chip{font-size:16px;font-weight:700;padding:6px 16px;gap:8px}
 .so-st .chip::before{width:10px;height:10px}
 .kh-btns{grid-row:span 2;display:flex;flex-direction:column;align-items:stretch;gap:6px}
@@ -665,6 +667,8 @@ const maPre = () => (String(S.settings.maBN || '').trim().toUpperCase() || CN_MA
 function lsSet(k,v){ try { localStorage.setItem(k,v); } catch(e){} }
 const STATUS = { 'cho-kham':'Chờ khám', 'dang-kham':'Đang khám', 'cho-soan':'Chờ soạn thuốc', 'xong':'Đã xong' };
 const chip = st => `<span class="chip st-${st}">${STATUS[st]||st}</span>`;
+// Toa bác sĩ sửa rồi gửi lại (đang chờ soạn): ghi "đã sửa lần N" xuống dòng dưới trạng thái
+const suaTag = v => v.trangThai === 'cho-soan' && +v.suaLan > 1 ? `<div class="sua-ln"><span class="tag red">đã sửa lần ${+v.suaLan}</span></div>` : '';
 const shardOf = ma => 's' + ((String(ma).match(/(\d)\D*$/)||[])[1] ?? (parseInt(fnv(ma),36)%10));
 const visitPath = (day) => `kham/${day}/ds`;
 
@@ -1073,7 +1077,7 @@ function tdListHTML(){
   const bs0 = (S.settings.bacSi || [])[0] || ''; // số đang chờ chưa có ai khám: ghi bác sĩ đầu tiên trong danh sách ở Cài đặt
   const adm = canSeeToa(), nCol = adm ? 8 : 7; // có thêm cột Toa thuốc
   const row = v => { const bs = v.bacSi || (v.trangThai === 'cho-kham' ? bs0 : '');
-    return `<tr data-v="${esc(v.id)}" class="${v.trangThai==='cho-kham'?'click':''}${v.id===S.tdEdit?' on':''}"><td class="num"><b>${pad(v.stt,3)}</b></td><td>${chip(v.trangThai)}</td><td${String(v.ten||'').length <= 28 ? ' class="nw"' : ''}><b>${esc(v.ten)}</b><div class="sm">${esc(v.maBN||'')}</div></td><td class="num">${esc(v.namSinh)}</td><td class="hide-s sm"><div class="td-dc">${esc(v.diaChi)}</div></td><td class="sm" style="white-space:nowrap" title="${esc(bs)}">${bs?esc(bsTen(bs)):''}</td>${adm ? `<td>${tdHasToa(v) ? `<button class="btn sm" data-toa="${esc(v.id)}" title="Xem toa thuốc của ${esc(v.ten)}">Xem toa</button>` : ''}</td>` : ''}
+    return `<tr data-v="${esc(v.id)}" class="${v.trangThai==='cho-kham'?'click':''}${v.id===S.tdEdit?' on':''}"><td class="num"><b>${pad(v.stt,3)}</b></td><td>${chip(v.trangThai)}${suaTag(v)}</td><td${String(v.ten||'').length <= 28 ? ' class="nw"' : ''}><b>${esc(v.ten)}</b><div class="sm">${esc(v.maBN||'')}</div></td><td class="num">${esc(v.namSinh)}</td><td class="hide-s sm"><div class="td-dc">${esc(v.diaChi)}</div></td><td class="sm" style="white-space:nowrap" title="${esc(bs)}">${bs?esc(bsTen(bs)):''}</td>${adm ? `<td>${tdHasToa(v) ? `<button class="btn sm" data-toa="${esc(v.id)}" title="Xem toa thuốc của ${esc(v.ten)}">Xem toa</button>` : ''}</td>` : ''}
     <td class="r">${v.trangThai==='cho-kham'?`<div class="td-btns"><button class="btn sm" data-edit="${esc(v.id)}">Sửa</button><button class="btn sm danger" data-del="${esc(v.id)}">Hủy số</button></div>`:''}</td></tr>`; };
   let body;
   if (all){ // mọi số từ 001 đến 999 (và số lớn hơn nếu có), số chưa phát để trống
@@ -2487,7 +2491,7 @@ function rSoan(){
     const F = ([k, label]) => `<div class="so-f${k==='ten' ? ' so-ten' : (k==='diUng'||k==='tienSu') && !isNone(v[k]) ? ' warn' : ''}"><b>${label}:</b><span>${esc(v[k]||'')}${k==='namSinh' && tuoi(v.namSinh)!=='' ? ` (${tuoi(v.namSinh)} tuổi)` : ''}</span></div>`;
     main = `<div class="card">
       <div class="so-hd">
-        <div class="kh-stt"><span>STT</span><b class="num">${pad(v.stt,3)}</b><span class="so-st">${chip(v.trangThai)}</span></div>
+        <div class="kh-stt"><span>STT</span><b class="num">${pad(v.stt,3)}</b><span class="so-st">${chip(v.trangThai)}${suaTag(v)}</span></div>
         <div class="kh-ma"><span class="flag">${esc(v.maBN||'')}</span></div>
         <div class="so-tot"><div class="sm">Tổng tiền${v.mienPhi ? ' · <b>miễn phí</b>' : +v.giamTien ? ' · đã giảm ' + fmt(v.giamTien) : ''}${big ? ' · từ 1 triệu, kiểm tra lại' : ''}</div><div class="big num ${big?'big-bill':''}">${money(v.tongTien)}</div></div>
         <div class="kh-col">${KH_LEFT.map(F).join('')}</div>
