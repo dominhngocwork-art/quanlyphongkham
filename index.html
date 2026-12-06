@@ -548,14 +548,23 @@ let toastT;
 function toast(msg, big){ const t = $('#toast'); t.textContent = msg; t.className = 'toast' + (big?' big':''); t.style.display = 'block'; clearTimeout(toastT); toastT = setTimeout(()=> t.style.display='none', big?4500:3000); }
 function setBanner(msg, kind){ const b = $('#banner'); if(!msg){ b.className='banner'; b.textContent=''; return; } b.className='banner '+(kind||'info'); b.textContent = msg; }
 function openModal(html, wide){ const m = $('#modal'); m.className = 'modal' + (wide?' wide':''); m.innerHTML = html; $('#ov').classList.add('show'); return m; }
-function closeModal(){ $('#ov').classList.remove('show'); $('#modal').innerHTML=''; }
+function closeModal(){ const c = S._mc; S._mc = null; $('#ov').classList.remove('show'); $('#modal').innerHTML=''; if (c) c(); }
 $('#ov').addEventListener('mousedown', e => { if (e.target.id === 'ov') closeModal(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('#ov').classList.contains('show')) closeModal(); });
 function confirmBox(title, msg, yes){
   return new Promise(res => {
     const m = openModal(`<h3>${esc(title)}</h3><p class="muted" style="margin:0 0 16px">${esc(msg)}</p><div class="actions"><button class="btn" data-a="no">Hủy</button><button class="btn primary" data-a="yes">${esc(yes||'Đồng ý')}</button></div>`);
+    S._mc = () => res(false);
     m.querySelector('[data-a=no]').onclick = () => { closeModal(); res(false); };
-    m.querySelector('[data-a=yes]').onclick = () => { closeModal(); res(true); };
+    m.querySelector('[data-a=yes]').onclick = () => { res(true); closeModal(); };
+  });
+}
+// Hộp hỏi nhiều lựa chọn: trả về khóa của nút được bấm, null nếu Hủy / Esc
+function choiceBox(title, msg, opts){
+  return new Promise(res => {
+    const m = openModal(`<h3>${esc(title)}</h3><p class="muted" style="margin:0 0 16px">${esc(msg)}</p><div class="actions"><button class="btn" data-c="">Hủy</button>${opts.map(o => `<button class="btn${o.primary ? ' primary' : ''}" data-c="${esc(o.k)}">${esc(o.label)}</button>`).join('')}</div>`);
+    S._mc = () => res(null);
+    m.querySelectorAll('[data-c]').forEach(b => b.onclick = () => { res(b.dataset.c || null); closeModal(); });
   });
 }
 // Gói miễn phí (Spark) của Firebase đặt lại hạn mức đọc/ghi lúc 0 giờ giờ Thái Bình Dương (15:00 giờ Việt Nam, mùa hè 14:00)
@@ -1095,19 +1104,46 @@ function bindTdList(){
     $('#tdQ').focus();
   });
 }
+// Cùng một người: đã chọn hồ sơ thì so mã hồ sơ; gõ tên (không chọn hồ sơ ở ô Bệnh nhân cũ) thì so tên và năm sinh
+const sameYear = (a, b) => String(a||'').trim() === String(b||'').trim();
+const samePerson = (x, ma, info) => ma ? x.maBN === ma : norm(x.ten) === norm(info.ten) && sameYear(x.namSinh, info.namSinh);
+const visitTag = v => [v.maBN, STATUS[v.trangThai] || v.trangThai].filter(Boolean).join(', ');
+// Máy khác vừa phát số này mà máy này chưa kịp thấy: hỏi lại máy chủ (mất mạng hoặc chậm quá 2,5 giây thì thôi)
+async function tdServerStt(stt){
+  if (!(S.db && S.db._fire) || !navigator.onLine) return [];
+  try {
+    const q = await Promise.race([S.db.collection(visitPath(S.day)).where('stt', '==', stt).get({source: 'server'}), sleep(2500).then(() => null)]);
+    return q ? q.docs.map(d => Object.assign({}, d.data(), {id: d.id})) : [];
+  } catch(e){ console.warn(e); return []; }
+}
 async function phatSo(){
   const info = tdInfo(), err = t => { $('#tdErr').textContent = t; };
   const stt = parseInt(String($('#tdF-stt')?.value || '').replace(/\D/g,''), 10);
   if (!stt || stt < 1){ err('Vui lòng nhập số thứ tự.'); $('#tdF-stt').focus(); return; }
   if (!info.ten){ err('Vui lòng nhập họ tên.'); $('#tdF-ten').focus(); return; }
   const ye = tdYearErr(info.namSinh); if (ye){ err(ye); $('#tdF-namSinh').focus(); return; }
-  const dup = S.visits.find(v => +v.stt === stt);
-  if (dup && !(await confirmBox('Trùng số thứ tự', `Số ${pad(stt,3)} đã phát cho ${dup.ten} lúc ${hhmm(dup.gioDen)}. Vẫn dùng số này?`, 'Vẫn dùng'))) { $('#tdF-stt').focus(); return; }
   const btn = $('#tdGo'); btn.disabled = true; err('');
   try {
     let ma = S.pickPat && S.pickPat.ma;
-    const same = tdSameDay(ma);
-    if (same.length && !(await confirmBox('Bệnh nhân đã có số trong ngày', `${info.ten} đã được phát ${tdSameText(same)} trong ngày. Vẫn phát thêm số mới?`, 'Phát thêm'))) return;
+    const day = S.day, fresh = await tdServerStt(stt);
+    if (S.day !== day) return;
+    const all = S.visits.concat(fresh.filter(f => !S.visits.some(v => v.id === f.id)));
+    const dup = all.find(v => +v.stt === stt);
+    if (dup && samePerson(dup, ma, info)){ err(`Số ${pad(stt,3)} đã phát cho chính bệnh nhân này lúc ${hhmm(dup.gioDen)} (${visitTag(dup)}), không phát lại.`); $('#tdF-stt').focus(); return; }
+    if (dup && !(await confirmBox('Trùng số thứ tự', `Số ${pad(stt,3)} đã phát cho ${dup.ten} lúc ${hhmm(dup.gioDen)}. Vẫn dùng số này?`, 'Vẫn dùng'))) { $('#tdF-stt').focus(); return; }
+    const same = all.filter(v => samePerson(v, ma, info)).sort((a,b) => (a.stt||0)-(b.stt||0));
+    if (same.length && !(await confirmBox('Bệnh nhân đã có số trong ngày', `${info.ten}${info.namSinh ? ' (' + info.namSinh + ')' : ''} đã được phát ${same.map(v => `số ${pad(v.stt,3)} (${visitTag(v)})`).join(', ')} trong ngày. Cùng một người thì không cần phát số mới. Vẫn phát thêm số mới?`, 'Phát thêm'))) return;
+    if (!ma && String(info.namSinh||'').trim()){ // gõ tên mà không chọn hồ sơ: đã có hồ sơ cùng tên và năm sinh thì hỏi dùng hồ sơ cũ, tránh tạo hồ sơ trùng
+      const cand = [...S.patients.values()].filter(p => norm(p.ten) === norm(info.ten) && sameYear(p.namSinh, info.namSinh));
+      if (cand.length){
+        const one = cand.length === 1 && cand[0];
+        const desc = cand.slice(0, 3).map(p => `${p.ma} – ${[p.ten + (p.namSinh ? ' (' + p.namSinh + ')' : ''), p.diaChi, p.dienThoai].filter(Boolean).join(', ')}`).join('; ') + (cand.length > 3 ? '…' : '');
+        const c = await choiceBox('Đã có hồ sơ cùng tên và năm sinh', `Đã có ${one ? 'hồ sơ' : cand.length + ' hồ sơ'} ${desc}. ${one ? 'Cùng một người thì dùng hồ sơ cũ để giữ lịch sử khám.' : 'Cùng một người thì bấm Hủy rồi chọn đúng hồ sơ ở ô Bệnh nhân cũ.'}`,
+          [{k: 'new', label: 'Tạo hồ sơ mới'}].concat(one ? [{k: 'old', label: `Dùng hồ sơ ${one.ma}`, primary: true}] : []));
+        if (!c) return;
+        if (c === 'old') ma = one.ma;
+      }
+    }
     const isNew = !ma; if (isNew) ma = await nextMaBN();
     const old = S.patients.get(ma);
     if (isNew || !old || S.tdChg){ // bệnh nhân mới, hoặc có tích "Thông tin có thay đổi với lần trước": lưu vào hồ sơ, vẫn giữ mã cũ
