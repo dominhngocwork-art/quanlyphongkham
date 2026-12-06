@@ -8,7 +8,7 @@ rules_version = '2';
 //   quản trị viên vào mọi chi nhánh. Tài khoản (nhanvien) và hồ sơ, chữ ký bác sĩ (bacsi) dùng chung.
 // - Danh mục thuốc: nhân viên của chi nhánh được đọc (để kê đơn); chỉ quản trị viên hoặc người được cấp mục "Danh mục thuốc"
 //   VÀ có quyền chi nhánh đó được sửa bảng giá của chi nhánh đó.
-// - Lượt khám theo ngày: chỉ Quản trị và Nhân viên quản lý xem (liệt kê), tạo, sửa, xóa lượt khám của ngày khác;
+// - Lượt khám theo ngày: chỉ Quản trị và Quản lý xem (liệt kê), tạo, sửa, xóa lượt khám của ngày khác;
 //   Tiếp đón, Nhân viên, Bác sĩ chỉ làm với ngày hôm nay (giờ Việt Nam), vẫn đọc được từng lượt khám cũ theo mã
 //   (xem "Các lần khám trước", hồ sơ bệnh nhân, bệnh án) và gộp hồ sơ trùng (chỉ đổi mã bệnh nhân của lượt khám cũ).
 // Dán toàn bộ nội dung này vào Firebase Console → Firestore Database → Rules → Publish.
@@ -48,9 +48,14 @@ service cloud.firestore {
       let t = request.time + duration.value(7, 'h');
       return string(t.year()) + '-' + (t.month() < 10 ? '0' : '') + string(t.month()) + '-' + (t.day() < 10 ? '0' : '') + string(t.day());
     }
-    // Ngày khác hôm nay: chỉ Quản trị và Nhân viên quản lý
+    // Ngày khác hôm nay: chỉ Quản trị và Quản lý
     function dayOK(ngay) {
       return ngay == today() || me().quyen in ['admin', 'quanly'];
+    }
+    // Mục tích Tư vấn, Vật lí trị liệu ở Khám bệnh: mọi vai trò trừ Nhân viên tiếp đón được sửa riêng hai danh sách này trong Cài đặt
+    function dvEdit() {
+      return me().quyen in ['admin', 'quanly', 'nhanvien', 'bacsi']
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['tuVanDs', 'vltlDs']);
     }
     // Gộp hồ sơ trùng: lượt khám cũ chỉ được đổi mã bệnh nhân (maBN) sang hồ sơ giữ lại
     function onlyMaBN() {
@@ -91,7 +96,8 @@ service cloud.firestore {
     }
 
     // ===== Chi nhánh 1 (dữ liệu ở gốc, như trước khi có chi nhánh)
-    match /cauhinh/{id} { allow read: if inCN('cn1'); allow write: if isAdmin(); }
+    match /cauhinh/{id} { allow read: if inCN('cn1'); allow write: if isAdmin();
+      allow update: if id == 'chung' && inCN('cn1') && dvEdit(); }
     match /thuoc/{id}   { allow read: if inCN('cn1'); allow write: if hasTab('thuoc') && inCN('cn1'); }
     // Bộ đếm mã BN / số thứ tự / số ngoại trú, hồ sơ bệnh nhân, lượt khám: nhân viên dùng hằng ngày
     match /meta/{id}    { allow read, write: if inCN('cn1'); }
@@ -116,7 +122,8 @@ service cloud.firestore {
 
     // ===== Chi nhánh 2, 3 (cn/cn2/…, cn/cn3/…): cùng quy tắc như chi nhánh 1, theo quyền chi nhánh đó
     match /cn/{b} {
-      match /cauhinh/{id} { allow read: if inCN(b) && b != 'cn1'; allow write: if isAdmin() && b in ['cn2', 'cn3']; }
+      match /cauhinh/{id} { allow read: if inCN(b) && b != 'cn1'; allow write: if isAdmin() && b in ['cn2', 'cn3'];
+        allow update: if id == 'chung' && inCN(b) && b in ['cn2', 'cn3'] && dvEdit(); }
       match /thuoc/{id}   { allow read: if inCN(b) && b != 'cn1'; allow write: if hasTab('thuoc') && inCN(b) && b != 'cn1'; }
       match /meta/{id}    { allow read, write: if inCN(b) && b != 'cn1'; }
       match /ngay/{id}    { allow read, write: if inCN(b) && b != 'cn1'; }
