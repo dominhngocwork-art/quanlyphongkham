@@ -855,6 +855,11 @@ const ROUTES = ['tiep-don','kham-benh','soan-thuoc','trong-ngay','benh-nhan','be
 const TAB_LABELS = {'tiep-don':'Tiếp đón','kham-benh':'Khám bệnh','soan-thuoc':'Soạn thuốc','trong-ngay':'Quản lý trong ngày','benh-nhan':'Bệnh nhân','benh-an':'Bệnh án điện tử','bac-si':'Bác sĩ','thuoc':'Thuốc','thong-ke':'Thống kê','cai-dat':'Cài đặt'};
 const DEFAULT_STAFF_TABS = ['tiep-don','kham-benh','soan-thuoc','benh-nhan'];
 const isAdmin = () => !(S.db && S.db._fire) || (S.me && S.me.quyen === 'admin');
+// Chọn ngày khác (xem, làm việc ngày trước hoặc sau): chỉ Quản trị và Nhân viên quản lý.
+// Tiếp đón, Nhân viên, Bác sĩ luôn làm việc trong ngày hôm nay (luật Firestore cũng chặn như vậy).
+const canOtherDays = () => !(S.db && S.db._fire) || !!(S.me && ['admin', 'quanly'].includes(S.me.quyen));
+// Vai trò chỉ làm trong ngày: đang ở ngày khác (vừa đổi vai trò, hoặc mở web qua nửa đêm) thì về hôm nay
+function dayGuard(){ if (!canOtherDays() && S.day !== todayStr()) goDay(todayStr()); else syncDayBtn(); }
 function staffTabs(me){ return Array.isArray(me && me.tabs) ? me.tabs : DEFAULT_STAFF_TABS; }
 // Tài khoản bác sĩ: vai trò Quản trị hoặc Bác sĩ và đã gắn tên bác sĩ (Cài đặt → Người dùng & phân quyền). Chế độ thử: bác sĩ đang chọn ở Khám bệnh
 const DOC_ROLES = ['admin', 'bacsi'];
@@ -2002,12 +2007,13 @@ function baRowsHTML(){
 }
 function baListHTML(){
   const B = S.ba, bs = baBS(), n = baCount(bs);
+  if (!canOtherDays()) B.day = S.day;
   const names = [...new Set([...(S.settings.bacSi || []), ...baPending().map(d => d.bacSi), bs].filter(Boolean))];
   return `<div class="card">
     <h2>Bệnh án điện tử <span class="hint">bệnh án ngoại trú, mẫu MS 15/BV-01</span></h2>
     <p class="sm ba-intro">Mỗi lượt khám đã gửi toa cần một bệnh án. Bác sĩ khám xem lại, sửa phần hỏi bệnh, khám bệnh (bấm mẫu theo lý do đến khám để ghi sẵn) rồi bấm <b>Ký tên</b>; chỉ tài khoản của đúng bác sĩ đó ký được.</p>
     <div class="ba-hd"><div class="seg" id="baSeg"><button data-v="cho" class="${B.view === 'cho' ? 'on' : ''}">Chờ điền${n ? ` (${n})` : ''}</button><button data-v="ngay" class="${B.view === 'ngay' ? 'on' : ''}">Theo ngày</button></div>
-      ${B.view === 'ngay' ? `<input type="date" id="baDay" value="${esc(B.day)}" aria-label="Ngày khám" style="width:auto">` : ''}
+      ${B.view === 'ngay' && canOtherDays() ? `<input type="date" id="baDay" value="${esc(B.day)}" aria-label="Ngày khám" style="width:auto">` : ''}
       <select id="baBS" aria-label="Lọc theo bác sĩ" style="width:auto"><option value="">Tất cả bác sĩ</option>${names.map(x => `<option ${x === bs ? 'selected' : ''}>${esc(x)}</option>`).join('')}</select></div>
     <div class="scroll"><table><thead><tr><th>Ngày khám</th><th>STT</th><th>Họ tên</th><th>Năm sinh</th><th>Chẩn đoán</th><th>Bác sĩ</th><th>Bệnh án</th><th></th></tr></thead><tbody id="baRows">${baRowsHTML()}</tbody></table></div>
   </div>`;
@@ -2652,6 +2658,7 @@ document.addEventListener('change', async e => {
   const key = c.dataset.dx, i = key.indexOf('/'), ngay = key.slice(0, i), id = key.slice(i + 1), on = c.checked;
   $$('input[data-dx]').forEach(x => { if (x.dataset.dx === key) x.checked = on; });
   [S.visits.find(x => x.id === id), S.histCache.get(key)].forEach(x => { if (x) x.hienChanDoan = on; });
+  if (ngay !== todayStr() && !canOtherDays()) return;
   try { await withRetry(()=> S.db.collection(visitPath(ngay)).doc(id).update({hienChanDoan: on})); } catch(err){ console.error(err); toast(errMsg(err)); }
 });
 function printRx(v){ printHTML(rxDocHTML(withDx(v), false)); }
@@ -2896,8 +2903,9 @@ function drugGroup(t){ const m = String(t.ten).match(/^\s*\[\s*([^\]]+)\]/); ret
 // Danh mục thuốc của chi nhánh đang làm việc (muốn sửa bảng giá chi nhánh khác thì chuyển chi nhánh ở ô bên phải nút Hôm nay)
 const dmDrugs = () => S.drugs;
 const dmCol = () => S.db.collection('thuoc');
-const thSegHTML = () => `<div class="th-seg"><div class="seg" id="thSeg" role="tablist"><button data-v="dm" class="${S.thView !== 'tk' ? 'on' : ''}">Danh mục thuốc</button><button data-v="tk" class="${S.thView === 'tk' ? 'on' : ''}">Thống kê thuốc</button></div></div>`;
+const thSegHTML = () => !canOtherDays() ? '' : `<div class="th-seg"><div class="seg" id="thSeg" role="tablist"><button data-v="dm" class="${S.thView !== 'tk' ? 'on' : ''}">Danh mục thuốc</button><button data-v="tk" class="${S.thView === 'tk' ? 'on' : ''}">Thống kê thuốc</button></div></div>`;
 function rThuoc(){
+  if (!canOtherDays()) S.thView = 'dm';
   const el = $('#v-thuoc'); if (!el) return;
   if (S.thView === 'tk'){
     if (!S.tt.data || S.tt.data.key !== ttKey()){ loadTT(); return; }
@@ -3422,8 +3430,13 @@ async function runImport(){
 /* ================= boot ================= */
 // Ngày làm việc hiện bằng tiếng Việt ("28 - Tháng 11 - 2026"); lịch chọn ngày tự vẽ để tên tháng, thứ cũng là tiếng Việt
 const dayText = d => { const [y, m, dd] = String(d||'').split('-'); return y && m && dd ? `${dd} - Tháng ${+m} - ${y}` : 'Chọn ngày'; };
-function syncDayBtn(){ const t = $('#selDayTxt'); if (t) t.textContent = dayText(S.day); const sd = $('#selDay'); if (sd && sd.value !== S.day) sd.value = S.day; }
-function goDay(d){ if (!d) return; S.day = d; $('#selDay').value = d; subscribeDay(); renderAll(true); }
+function syncDayBtn(){
+  const t = $('#selDayTxt'); if (t) t.textContent = dayText(S.day); const sd = $('#selDay'); if (sd && sd.value !== S.day) sd.value = S.day;
+  const lock = !canOtherDays(), b = $('#selDayBtn'), h = $('#btnToday');
+  if (b){ b.disabled = lock; b.title = lock ? 'Chỉ quản lý và quản trị chọn được ngày khác' : ''; }
+  if (h) h.hidden = lock;
+}
+function goDay(d){ if (!d) return; if (!canOtherDays()) d = todayStr(); S.day = d; $('#selDay').value = d; subscribeDay(); renderAll(true); }
 let dpY = 0, dpM = 0; // tháng đang xem trong lịch
 function dpDraw(){
   const pop = $('#dpPop'), off = (new Date(dpY, dpM-1, 1).getDay() + 6) % 7, dim = new Date(dpY, dpM, 0).getDate(), td = todayStr();
@@ -3518,7 +3531,7 @@ async function loadStaff(){
       <td style="text-align:center"><input type="checkbox" checked disabled title="Chỉ quản trị viên" ${ad?'':'style="visibility:hidden"'}></td>
       <td>${cnPick(ad ? CN_IDS : cnOf(n), ad || !admin)}</td>
       <td class="r" style="white-space:nowrap">${admin ? `<button class="btn sm" data-save>Lưu</button>${self ? '' : ` <button class="btn sm danger" data-rm>Xóa</button>`}` : ''}</td></tr>`; };
-    box.innerHTML = `<p class="sm" style="margin-top:-4px"><b>Quản trị</b>: mọi mục, thống kê, cài đặt và phân quyền. <b>Bác sĩ</b>: mọi mục trừ Quản lý trong ngày; có tab Bác sĩ và ký bệnh án. <b>Nhân viên quản lý</b>: mọi mục trừ phần của bác sĩ (tab Bác sĩ, ký bệnh án). <b>Nhân viên</b>: Tiếp đón, Khám bệnh, Soạn thuốc. <b>Nhân viên tiếp đón</b>: chỉ Tiếp đón. Trừ nhân viên tiếp đón, mọi vai trò xem được toa ở Tiếp đón. Chọn vai trò thì các mục được tích sẵn, vẫn sửa từng ô được; bấm <b>Lưu</b> trên dòng, có hiệu lực ngay trên máy của người đó. Chọn vai trò <b>Bác sĩ</b> thì ô <b>tên bác sĩ</b> hiện ngay dưới ô vai trò: phải chọn đúng tên thì mới thấy tab Bác sĩ và chỉ ký được bệnh án của bác sĩ đó. Cột <b>Chi nhánh</b> (cuối bảng): bấm vào ô để sổ xuống rồi tích chi nhánh tài khoản được vào (quản trị viên vào mọi chi nhánh); có từ hai chi nhánh trở lên thì chọn chi nhánh ở ô bên phải nút Hôm nay, lần sau đăng nhập vào lại chi nhánh đã chọn.</p>
+    box.innerHTML = `<p class="sm" style="margin-top:-4px"><b>Quản trị</b>: mọi mục, thống kê, cài đặt và phân quyền. <b>Bác sĩ</b>: mọi mục trừ Quản lý trong ngày; có tab Bác sĩ và ký bệnh án. <b>Nhân viên quản lý</b>: mọi mục trừ phần của bác sĩ (tab Bác sĩ, ký bệnh án). <b>Nhân viên</b>: Tiếp đón, Khám bệnh, Soạn thuốc. <b>Nhân viên tiếp đón</b>: chỉ Tiếp đón. Trừ nhân viên tiếp đón, mọi vai trò xem được toa ở Tiếp đón. <b>Chỉ Quản trị và Nhân viên quản lý chọn được ngày khác</b> (ngày trước, ngày sau, Thống kê thuốc); các vai trò khác luôn làm việc trong ngày hôm nay, vẫn xem được các lần khám trước của bệnh nhân. Chọn vai trò thì các mục được tích sẵn, vẫn sửa từng ô được; bấm <b>Lưu</b> trên dòng, có hiệu lực ngay trên máy của người đó. Chọn vai trò <b>Bác sĩ</b> thì ô <b>tên bác sĩ</b> hiện ngay dưới ô vai trò: phải chọn đúng tên thì mới thấy tab Bác sĩ và chỉ ký được bệnh án của bác sĩ đó. Cột <b>Chi nhánh</b> (cuối bảng): bấm vào ô để sổ xuống rồi tích chi nhánh tài khoản được vào (quản trị viên vào mọi chi nhánh); có từ hai chi nhánh trở lên thì chọn chi nhánh ở ô bên phải nút Hôm nay, lần sau đăng nhập vào lại chi nhánh đã chọn.</p>
       <div class="scroll"><table><thead><tr><th>Tài khoản</th><th>Vai trò</th>${PERM_TABS.map(r => `<th style="text-align:center;white-space:normal;min-width:70px">${esc(TAB_LABELS[r])}</th>`).join('')}<th style="text-align:center;white-space:normal;min-width:70px">Thống kê, Cài đặt</th><th title="Chi nhánh tài khoản được vào; quản trị viên vào mọi chi nhánh">Chi nhánh</th><th></th></tr></thead><tbody>${list.map(row).join('')}</tbody></table></div>
       ${admin ? `<h3 style="font-size:13px;margin:16px 0 8px">Thêm người dùng</h3><div class="f3" style="grid-template-columns:1.5fr 1.2fr 1.4fr 1.3fr auto auto;align-items:start"><div class="field"><label for="nvEmail">Tên đăng nhập hoặc email</label><input type="text" id="nvEmail" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="VD: bacsi1, tiepdon1"></div><div class="field"><label for="nvPass">Mật khẩu</label><input type="text" id="nvPass" autocomplete="off" spellcheck="false" placeholder="ít nhất 6 ký tự"></div><div class="field"><label for="nvTen">Họ tên</label><input type="text" id="nvTen"></div><div class="field"><label for="nvQ">Vai trò</label><select id="nvQ">${ROLES.map(([k, t]) => `<option value="${k}" ${k === 'nhanvien' ? 'selected' : ''}>${t}</option>`).join('')}</select>${bsSel(null, 'id="nvBS" hidden')}</div><div class="field"><label for="nvCN">Chi nhánh</label>${cnPick([S.cn], false, 'id="nvCN"')}</div><div class="field"><label aria-hidden="true">&nbsp;</label><button class="btn primary" id="nvAdd">Thêm</button></div></div>
       <p class="sm" style="margin:0">Gõ <b>tên đăng nhập</b> (chữ không dấu, số, dấu chấm) và mật khẩu: app tạo tài khoản ngay, người đó đăng nhập bằng tên và mật khẩu này, không cần email, vào rồi tự bấm “Đổi mật khẩu”. Quên mật khẩu thì xóa tài khoản ở Firebase Console → Authentication rồi thêm lại. Gõ <b>email</b> thì để trống mật khẩu: người đó tự bấm “Tạo tài khoản” ở màn hình đăng nhập bằng đúng email đó và xác nhận email.</p>` : '<p class="sm">Chỉ quản trị viên được phân quyền.</p>'}`;
@@ -3608,7 +3621,7 @@ function bootFirebase(){
         if (!sn.exists){ S.me = null; showLogin('Tài khoản ' + userName(email) + ' đã bị gỡ khỏi danh sách nhân viên.'); return; }
         const old = JSON.stringify(S.me); S.me = Object.assign({email}, sn.data());
         if (S.cn && !cnOf(S.me).includes(S.cn)){ location.reload(); return; } // bị gỡ quyền chi nhánh đang làm việc: vào chi nhánh còn quyền
-        if (old !== JSON.stringify(S.me)){ $('#who').textContent = whoLabel(email, S.me); cnBox(); applyRoute(); }
+        if (old !== JSON.stringify(S.me)){ $('#who').textContent = whoLabel(email, S.me); cnBox(); dayGuard(); applyRoute(); }
       }, () => {});
     } catch(e){ showLogin(e && e.code === 'permission-denied' ? 'Tài khoản ' + userName(email) + ' chưa được cấp quyền.' + (isInternal(email) ? ' Nếu quản trị viên đã tạo tên này rồi thì chủ dự án Firebase cần dán lại file firestore.rules mới (README, bước 1.6).' : '') : e && e.code === 'resource-exhausted' ? errMsg(e) : 'Không kiểm tra được quyền (' + (e && e.code) + ').'); $('#btnOut').hidden = false; return; }
     $('#login').classList.remove('show'); $('#who').textContent = whoLabel(email, S.me); $('#btnOut').hidden = false; $('#btnPw').hidden = false;
@@ -3616,7 +3629,9 @@ function bootFirebase(){
     pickCN(cnOf(S.me));
     const fx = cnWrap(fs);
     S.db = { doc: fx.doc, collection: fx.collection, _fire: true, _fs: fx, _raw: fs }; cnBox();
+    if (!canOtherDays()) S.day = todayStr();
     S.mode = 'db'; subscribeStatic(); subscribeDay(); applyRoute();
+    setInterval(() => { if (!canOtherDays() && S.day !== todayStr()) dayGuard(); }, 60000); // qua nửa đêm: sang ngày mới
   });
 }
 async function getCap(n){ try { return (window.claude && typeof window.claude.use === 'function') ? await window.claude.use(n) : null; } catch(e){ return null; } }

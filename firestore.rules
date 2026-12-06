@@ -8,6 +8,9 @@ rules_version = '2';
 //   quản trị viên vào mọi chi nhánh. Tài khoản (nhanvien) và hồ sơ, chữ ký bác sĩ (bacsi) dùng chung.
 // - Danh mục thuốc: nhân viên của chi nhánh được đọc (để kê đơn); chỉ quản trị viên hoặc người được cấp mục "Danh mục thuốc"
 //   VÀ có quyền chi nhánh đó được sửa bảng giá của chi nhánh đó.
+// - Lượt khám theo ngày: chỉ Quản trị và Nhân viên quản lý xem (liệt kê), tạo, sửa, xóa lượt khám của ngày khác;
+//   Tiếp đón, Nhân viên, Bác sĩ chỉ làm với ngày hôm nay (giờ Việt Nam), vẫn đọc được từng lượt khám cũ theo mã
+//   (xem "Các lần khám trước", hồ sơ bệnh nhân, bệnh án) và gộp hồ sơ trùng (chỉ đổi mã bệnh nhân của lượt khám cũ).
 // Dán toàn bộ nội dung này vào Firebase Console → Firestore Database → Rules → Publish.
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -39,6 +42,19 @@ service cloud.firestore {
         && (me().quyen == 'admin'
             || me().get('cn', []).hasAny([b])
             || (b == 'cn1' && me().get('cn', []).size() == 0));
+    }
+    // Ngày hôm nay theo giờ Việt Nam (UTC+7), cùng dạng YYYY-MM-DD với mã ngày của lượt khám
+    function today() {
+      let t = request.time + duration.value(7, 'h');
+      return string(t.year()) + '-' + (t.month() < 10 ? '0' : '') + string(t.month()) + '-' + (t.day() < 10 ? '0' : '') + string(t.day());
+    }
+    // Ngày khác hôm nay: chỉ Quản trị và Nhân viên quản lý
+    function dayOK(ngay) {
+      return ngay == today() || me().quyen in ['admin', 'quanly'];
+    }
+    // Gộp hồ sơ trùng: lượt khám cũ chỉ được đổi mã bệnh nhân (maBN) sang hồ sơ giữ lại
+    function onlyMaBN() {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['maBN']);
     }
     // Tên bác sĩ gắn với tài khoản (vai trò Quản trị hoặc Bác sĩ); tài khoản khác: rỗng
     function myBS() {
@@ -82,7 +98,9 @@ service cloud.firestore {
     match /ngay/{id}    { allow read, write: if inCN('cn1'); }
     match /bn/{shard}/ds/{ma}  { allow read, write: if inCN('cn1'); }
     match /kham/{ngay}/ds/{id} {
-      allow read, write: if ngay != 'benhan' && inCN('cn1');
+      allow get: if ngay != 'benhan' && inCN('cn1');
+      allow list, write: if ngay != 'benhan' && inCN('cn1') && dayOK(ngay);
+      allow update: if ngay != 'benhan' && inCN('cn1') && onlyMaBN();
       // Bệnh án ngoại trú (kham/benhan/ds/{mã lượt khám}), mục "Bệnh án điện tử":
       // - máy gửi toa tạo bệnh án "chờ điền", nhân viên nào gửi toa cũng tạo được;
       // - chỉ quản trị viên và người được cấp mục "Bệnh án điện tử" đọc, điền, sửa;
@@ -104,7 +122,9 @@ service cloud.firestore {
       match /ngay/{id}    { allow read, write: if inCN(b) && b != 'cn1'; }
       match /bn/{shard}/ds/{ma}  { allow read, write: if inCN(b) && b != 'cn1'; }
       match /kham/{ngay}/ds/{id} {
-        allow read, write: if ngay != 'benhan' && inCN(b) && b != 'cn1';
+        allow get: if ngay != 'benhan' && inCN(b) && b != 'cn1';
+        allow list, write: if ngay != 'benhan' && inCN(b) && b != 'cn1' && dayOK(ngay);
+        allow update: if ngay != 'benhan' && inCN(b) && b != 'cn1' && onlyMaBN();
         allow create: if ngay == 'benhan' && inCN(b) && b != 'cn1' && request.resource.data.trangThai == 'cho';
         allow read: if ngay == 'benhan' && hasTab('benh-an') && inCN(b) && b != 'cn1';
         allow create: if ngay == 'benhan' && hasTab('benh-an') && inCN(b) && b != 'cn1' && signedByMe(request.resource.data);
