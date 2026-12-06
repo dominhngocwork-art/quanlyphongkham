@@ -533,14 +533,25 @@ const isoDay = iso => { const d = new Date(iso); return iso && !isNaN(d) ? `${d.
 const dayDiff = (a, b) => Math.round((Date.parse(b+'T00:00:00') - Date.parse(a+'T00:00:00')) / 86400000);
 const isNone = s => !String(s ?? '').trim() || /^(khong|k|ko|0|-|none)$/.test(norm(s));
 const soMa = ma => +((String(ma||'').match(/(\d+)\s*$/)||[])[1] || 0);
+// Thứ Bảy và Chủ nhật của tuần trước (tuần tính từ thứ Hai) so với ngày `ngay`
+function prevWeekend(ngay){
+  const d = new Date(ngay + 'T00:00:00'); d.setDate(d.getDate() - (d.getDay() + 6) % 7); // thứ Hai của tuần này
+  const f = k => { const x = new Date(d); x.setDate(d.getDate() - k); return `${x.getFullYear()}-${pad(x.getMonth()+1)}-${pad(x.getDate())}`; };
+  return [f(2), f(1)];
+}
 // Các lần khám TRƯỚC ngày `ngay` của một bệnh nhân (theo danh sách lượt khám đã lưu trong hồ sơ)
+// tk: tái khám, tức là đã khám thứ Bảy hoặc Chủ nhật tuần trước và nay khám lại
 function prevVisits(ma, ngay){
   const p = ma && S.patients.get(ma); const days = new Set();
   if (p && Array.isArray(p.lk)) for (const r of p.lk){ const d = String(r).slice(0,10); if (d < ngay) days.add(d); }
   const arr = [...days].sort(); const last = arr[arr.length-1] || '';
-  return { n: arr.length, last, gap: last ? dayDiff(last, ngay) : null };
+  return { n: arr.length, last, gap: last ? dayDiff(last, ngay) : null, tk: prevWeekend(ngay).some(d => days.has(d)) };
 }
-const taiKham7 = pv => pv.gap != null && pv.gap <= 7; // như cột "Tái khám tuần trước" của Thống kê bệnh nhân cũ
+// Bệnh nhân mới: chưa khám lần nào; Tái khám: đã khám T7 hoặc CN tuần trước; Bệnh nhân cũ: đã từng khám, không phải tái khám
+const taiKham = pv => !!pv.tk;
+const loaiBN = pv => !pv.n ? 'moi' : pv.tk ? 'tk' : 'cu';
+const demLoai = pvs => { const c = {moi: 0, tk: 0, cu: 0}; pvs.forEach(pv => c[loaiBN(pv)]++); return c; };
+const wkNote = ngay => prevWeekend(ngay).map(d => viDate(d).slice(0, 5)).join(' hoặc ');
 function lanTag(v){ const pv = prevVisits(v.maBN, v.ngay); return pv.n ? `<span class="tag" title="Lần trước ${viDate(pv.last)}">Lần ${pv.n+1}</span>` : '<span class="tag new">Mới</span>'; }
 
 /* ================= UI primitives ================= */
@@ -855,7 +866,7 @@ const ROUTES = ['tiep-don','kham-benh','soan-thuoc','trong-ngay','benh-nhan','be
 const TAB_LABELS = {'tiep-don':'Tiếp đón','kham-benh':'Khám bệnh','soan-thuoc':'Soạn thuốc','trong-ngay':'Quản lý trong ngày','benh-nhan':'Bệnh nhân','benh-an':'Bệnh án điện tử','bac-si':'Bác sĩ','thuoc':'Thuốc','thong-ke':'Thống kê','cai-dat':'Cài đặt'};
 const DEFAULT_STAFF_TABS = ['tiep-don','kham-benh','soan-thuoc','benh-nhan'];
 const isAdmin = () => !(S.db && S.db._fire) || (S.me && S.me.quyen === 'admin');
-// Chọn ngày khác (xem, làm việc ngày trước hoặc sau): chỉ Quản trị và Nhân viên quản lý.
+// Chọn ngày khác (xem, làm việc ngày trước hoặc sau): chỉ Quản trị và Quản lý.
 // Tiếp đón, Nhân viên, Bác sĩ luôn làm việc trong ngày hôm nay (luật Firestore cũng chặn như vậy).
 const canOtherDays = () => !(S.db && S.db._fire) || !!(S.me && ['admin', 'quanly'].includes(S.me.quyen));
 // Vai trò chỉ làm trong ngày: đang ở ngày khác (vừa đổi vai trò, hoặc mở web qua nửa đêm) thì về hôm nay
@@ -1345,11 +1356,13 @@ function bindKhDm(){
 }
 function khDmMark(){ const box = $('#khDm'); if (!box) return; const ids = new Set((S.draft ? S.draft.thuoc : []).map(l => l.thuocId).filter(Boolean)); $$('[data-dm]', box).forEach(x => x.classList.toggle('on', ids.has(x.dataset.dm))); }
 function bindKhQueue(){ $$('#khQueue [data-v]').forEach(d => d.onclick = () => openExam(d.dataset.v)); }
-/* ---- Tư vấn / Vật lí trị liệu: ô tích dưới bảng toa ở Khám bệnh (có ô gõ thêm; quản trị viên bấm + để thêm, bớt mục);
+/* ---- Tư vấn / Vật lí trị liệu: ô tích dưới bảng toa ở Khám bệnh (có ô gõ thêm; Quản trị, Quản lý, Nhân viên, Bác sĩ bấm + để thêm, bớt mục);
    lượt khám lưu {ds: [{ten, ghi}], khac} và hiện thành dòng ở Soạn thuốc, khung xem lượt khám */
 const DV_GROUPS = [
   {k: 'tuVan', ten: 'Tư vấn', def: [{ten: 'Đau lưng', ghi: ''}, {ten: 'Nẹp', ghi: 'vị trí'}]},
   {k: 'vltl', ten: 'Vật lí trị liệu', def: [{ten: 'Chạy điện', ghi: ''}, {ten: 'Bóp chân', ghi: ''}, {ten: 'Siêu âm trị liệu', ghi: ''}]}];
+const DV_ROLES = ['admin', 'quanly', 'nhanvien', 'bacsi']; // sửa mục tích Tư vấn, Vật lí trị liệu: mọi vai trò trừ Nhân viên tiếp đón
+const canDv = () => !(S.db && S.db._fire) || !!(S.me && DV_ROLES.includes(S.me.quyen));
 const dvOpts = g => { const a = S.settings[g.k + 'Ds']; return Array.isArray(a) ? a.filter(o => o && String(o.ten || '').trim()).map(o => ({ten: String(o.ten).trim(), ghi: String(o.ghi || '').trim()})) : g.def; };
 const dvClean = x => { if (!x || typeof x !== 'object') return null; const ds = (Array.isArray(x.ds) ? x.ds : []).map(o => ({ten: String(o && o.ten || '').trim(), ghi: String(o && o.ghi || '').trim()})).filter(o => o.ten); const khac = String(x.khac || '').trim(); return ds.length || khac ? {ds, khac} : null; };
 const dvText = x => { const c = dvClean(x); return c ? [...c.ds.map(o => o.ghi ? `${o.ten} (${o.ghi})` : o.ten), c.khac].filter(Boolean).join(', ') : ''; };
@@ -1358,7 +1371,7 @@ const dvLinesHTML = v => { const L = DV_GROUPS.map(g => [g.ten, dvText(v && v[g.
 const dvList = (g, cur) => { const o = dvOpts(g); return [...o, ...cur.ds.filter(x => !o.some(y => y.ten === x.ten)).map(x => ({ten: x.ten, ghi: x.ghi ? 'ghi thêm' : ''}))]; };
 function dvBoxHTML(g, cur){
   const on = new Map(cur.ds.map(o => [o.ten, o]));
-  return `<div class="dv-box" data-g="${g.k}"><div class="dv-h"><span>${g.ten}</span>${isAdmin() ? `<button type="button" class="dv-add" data-dvadd title="Thêm, bớt mục tích của ô ${g.ten}" aria-label="Thêm mục ${g.ten}">+</button>` : ''}</div>
+  return `<div class="dv-box" data-g="${g.k}"><div class="dv-h"><span>${g.ten}</span>${canDv() ? `<button type="button" class="dv-add" data-dvadd title="Thêm, bớt mục tích của ô ${g.ten}" aria-label="Thêm mục ${g.ten}">+</button>` : ''}</div>
     <div class="dv-b">${dvList(g, cur).map((o, i) => { const c = on.get(o.ten); return `<div class="dv-it"><label class="check"><input type="checkbox" data-dvi="${i}"${c ? ' checked' : ''}> ${esc(o.ten)}</label>${o.ghi ? `<input type="text" data-dvg="${i}" placeholder="${esc(o.ghi)}" value="${esc(c ? c.ghi : '')}" aria-label="${esc(o.ten)}: ${esc(o.ghi)}">` : ''}</div>`; }).join('')}
     <input type="text" data-dvk placeholder="Gõ thêm…" value="${esc(cur.khac)}" aria-label="${g.ten}: gõ thêm"></div></div>`;
 }
@@ -1372,7 +1385,8 @@ function bindDv(d){
     const ad = $('[data-dvadd]', box); if (ad) ad.onclick = () => dvEdit(g);
   });
 }
-// Nút + (quản trị viên): thêm, sửa, bỏ các mục tích của một ô, lưu vào Cài đặt của chi nhánh
+// Nút + (mọi vai trò trừ Nhân viên tiếp đón): thêm, sửa, bỏ các mục tích của một ô, lưu vào Cài đặt của chi nhánh;
+// ngoài quản trị viên chỉ được đổi riêng hai danh sách này (luật Firestore), nên chỉ ghi đúng trường đó
 function dvEdit(g){
   const items = dvOpts(g).map(o => ({ten: o.ten, ghi: o.ghi}));
   const m = openModal(`<h3>${g.ten}: các mục tích</h3>
@@ -1392,7 +1406,7 @@ function dvEdit(g){
     const list = items.map(o => ({ten: o.ten.trim().replace(/\s+/g, ' '), ghi: o.ghi.trim()})).filter(o => o.ten), seen = new Set();
     for (const o of list){ const k = norm(o.ten); if (seen.has(k)){ $('#dvErr', m).textContent = `“${o.ten}” bị trùng.`; return; } seen.add(k); }
     const st2 = Object.assign({}, S.settings, {[g.k + 'Ds']: list}); e.target.disabled = true;
-    try { await withRetry(() => S.db.doc('cauhinh/chung').set(st2)); S.settings = st2; closeModal(); toast(`Đã lưu các mục ${g.ten}.`); if (S.draft && $('#khMain')) rKham(); }
+    try { await withRetry(() => isAdmin() ? S.db.doc('cauhinh/chung').set(st2) : S.db.doc('cauhinh/chung').update({[g.k + 'Ds']: list})); S.settings = st2; closeModal(); toast(`Đã lưu các mục ${g.ten}.`); if (S.draft && $('#khMain')) rKham(); }
     catch(err){ e.target.disabled = false; $('#dvErr', m).textContent = errMsg(err); }
   };
   draw(); add();
@@ -1762,14 +1776,15 @@ const drugKey = s => { const tags = []; const rest = String(s||'').replace(/\[([
 // Thuốc / thủ thuật bác sĩ gõ thêm khi kê (chưa có trong danh mục): thêm vào Danh mục thuốc với số lượng, giá và cách dùng của dòng đó
 async function addNewDrugsToCatalog(lines){
   const have = new Set(S.drugs.map(t => drugKey(t.ten))); const add = [];
-  for (const l of lines){ const k = drugKey(l.ten); if (!k || isFeeLine(l) || have.has(k)) continue; have.add(k); add.push(l); }
+  for (const l of lines){ const k = drugKey(l.ten); if (!k || isFeeLine(l) || have.has(k)) continue; have.add(k); add.push([l, k]); }
   if (!add.length) return {n: 0};
   if (!canTab('thuoc')) return {n: 0, denied: add.length};
   let n = 0, fail = 0, order = Math.max(-1, ...S.drugs.map(t => +t.thuTu || 0)) + 1;
-  for (const l of add){
+  for (const [l, k] of add){
     const sl = +l.sl || 1, tien = Math.round(+l.tien || 0), dg = +l.donGia || (sl ? Math.round(tien / sl) : tien);
     const data = { ten: String(l.ten).trim(), ghiChu: '', het: false, sl, donGia: dg, tien: tien || Math.round(sl * dg), cachDung: l.cachDung||'', buoi: l.buoi||'', moiLan: l.moiLan||'', soNgay: String(l.soNgay ?? ''), luuY: '', thuTu: order++ };
-    try { await withRetry(()=> S.db.collection('thuoc').doc(uid()).set(data)); n++; } catch(e){ console.warn(e); fail++; }
+    // mã mục theo tên thuốc: hai bác sĩ cùng gửi một thuốc mới cùng lúc thì ghi vào cùng một mục, không thành hai dòng trùng
+    try { await withRetry(()=> S.db.collection('thuoc').doc('m' + fnv(k)).set(data)); n++; } catch(e){ console.warn(e); fail++; }
   }
   return {n, fail};
 }
@@ -2729,13 +2744,14 @@ function rTrongNgay(){
   const total = billed.reduce((a,v)=>a+(+v.tongTien||0),0);
   const usage = drugUsage(billed);
   const cnt = s => vs.filter(v => v.trangThai===s).length;
-  const nMoi = vs.filter(v => !prevVisits(v.maBN, v.ngay).n).length;
+  const lo = demLoai(vs.map(v => prevVisits(v.maBN, v.ngay)));
   el.innerHTML = `<div class="tiles">
     <div class="card tile"><div class="lab">Số bệnh nhân</div><div class="val num">${fmt(vs.length)}</div><div class="note">${esc(dayName(S.day))} ${viDate(S.day)}</div></div>
     <div class="card tile"><div class="lab">Tổng tiền</div><div class="val num">${fmt(total)} <small>₫</small></div></div>
     <div class="card tile"><div class="lab">Tiến độ</div><ul class="tile-st">${[['Đang chờ', 'cho-kham'], ['Đang khám', 'dang-kham'], ['Chờ soạn', 'cho-soan'], ['Đã xong', 'xong']].map(([t, k]) => `<li><span>${t}</span><b class="num${cnt(k) ? '' : ' z'}">(${fmt(cnt(k))})</b></li>`).join('')}</ul></div>
-    <div class="card tile"><div class="lab">Bệnh nhân mới</div><div class="val num">${fmt(nMoi)}</div></div>
-    <div class="card tile"><div class="lab">Tái khám</div><div class="val num">${fmt(vs.length-nMoi)}</div></div>
+    <div class="card tile" id="tnMoi"><div class="lab">Bệnh nhân mới</div><div class="val num">${fmt(lo.moi)}</div><div class="note">khám lần đầu</div></div>
+    <div class="card tile" id="tnTk" title="Đã khám thứ Bảy hoặc Chủ nhật tuần trước và nay khám lại"><div class="lab">Tái khám</div><div class="val num">${fmt(lo.tk)}</div><div class="note">đã khám ${wkNote(S.day)}</div></div>
+    <div class="card tile" id="tnCu" title="Đã từng khám, nhưng không khám thứ Bảy hoặc Chủ nhật tuần trước"><div class="lab">Bệnh nhân cũ</div><div class="val num">${fmt(lo.cu)}</div><div class="note">đã từng khám</div></div>
   </div>
   <div class="cols c-day">
     <div class="card"><h2>Danh sách lượt khám <span class="sp"></span><button class="btn sm" id="tnEx" ${S.dl?'':'disabled'}>⬇ Xuất Excel</button></h2>
@@ -2763,7 +2779,7 @@ async function saveWb(name, wb){ const buf = XLSX.write(wb, {bookType:'xlsx', ty
 function exportDay(vs, usage){
   if (!S.dl || !needX()) return;
   const a = [['STT','Mã BN','Tên','Năm sinh','Tổng tiền','Địa chỉ','Điện thoại','Lưu ý','Bác sĩ','Tiền sử','Dị ứng','Ngày','Chẩn đoán','Ghi chú (CLS)','Trạng thái','Lần khám thứ','Tái khám tuần trước','Tư vấn','Vật lí trị liệu']];
-  vs.forEach(v => { const pv = prevVisits(v.maBN, v.ngay); a.push([pad(v.stt,3), v.maBN, v.ten, v.namSinh, +v.tongTien||0, v.diaChi, v.dienThoai, v.luuY, v.bacSi, v.tienSu, v.diUng, viDate(v.ngay), v.chanDoan, v.ghiChu, STATUS[v.trangThai], pv.n+1, taiKham7(pv)?'Có':'Không', dvText(v.tuVan), dvText(v.vltl)]); });
+  vs.forEach(v => { const pv = prevVisits(v.maBN, v.ngay); a.push([pad(v.stt,3), v.maBN, v.ten, v.namSinh, +v.tongTien||0, v.diaChi, v.dienThoai, v.luuY, v.bacSi, v.tienSu, v.diUng, viDate(v.ngay), v.chanDoan, v.ghiChu, STATUS[v.trangThai], pv.n+1, taiKham(pv)?'Có':'Không', dvText(v.tuVan), dvText(v.vltl)]); });
   const ws1 = XLSX.utils.aoa_to_sheet(a); numFmt(ws1,[4]);
   const b = [['Tên thuốc','SL đã dùng','Tiền']]; usage.forEach(u => b.push([u.ten, u.sl, u.tien])); const ws2 = XLSX.utils.aoa_to_sheet(b); numFmt(ws2,[1,2]);
   const c = [['STT','Mã BN','Tên','Ngày','Bác sĩ','Tên thuốc','Số lượng','Đơn giá','Tiền','Cách dùng','Buổi','Mỗi lần uống','Số ngày','Lưu ý']];
@@ -3077,7 +3093,7 @@ function rThongKe(){
     const days = S.tkData.days.map(d => { const b = d.visits.filter(v => v.trangThai==='cho-soan'||v.trangThai==='xong'); return {day:d.day, n:d.visits.length, tien:b.reduce((a,v)=>a+(+v.tongTien||0),0), visits:b}; });
     const allV = days.flatMap(d => d.visits); const tot = days.reduce((a,d)=>a+d.tien,0); const n = days.reduce((a,d)=>a+d.n,0);
     const pts = new Set(allV.map(v => v.maBN)); const usage = drugUsage(allV);
-    const pvs = allV.map(v => prevVisits(v.maBN, v.ngay)); const nMoi = pvs.filter(p => !p.n).length, n7 = pvs.filter(taiKham7).length;
+    const pvs = allV.map(v => prevVisits(v.maBN, v.ngay)); const lo = demLoai(pvs);
     const docs = new Map(); allV.forEach(v => { const k = v.bacSi||'(không rõ)'; const o = docs.get(k)||{n:0,t:0}; o.n++; o.t+=+v.tongTien||0; docs.set(k,o); });
     const topT = usage.slice().sort((a,b)=>b.tien-a.tien).slice(0,12); const maxT = topT[0]?.tien || 1;
     body = `<div class="tiles">
@@ -3085,7 +3101,7 @@ function rThongKe(){
       <div class="card tile"><div class="lab">Lượt khám</div><div class="val num">${fmt(n)}</div><div class="note">${fmt(pts.size)} bệnh nhân khác nhau</div></div>
       <div class="card tile"><div class="lab">Trung bình / lượt</div><div class="val num">${fmt(allV.length?tot/allV.length:0)} <small>₫</small></div><div class="note">trên ${fmt(allV.length)} toa</div></div>
       <div class="card tile"><div class="lab">Trung bình / ngày khám</div><div class="val num">${fmt(days.length?tot/days.length:0)} <small>₫</small></div><div class="note">${days.length?fmt(n/days.length):0} lượt/ngày</div></div>
-      <div class="card tile"><div class="lab">Bệnh nhân mới · tái khám</div><div class="val num" style="font-size:20px">${fmt(nMoi)} · ${fmt(allV.length-nMoi)}</div><div class="note">${fmt(n7)} lượt tái khám trong 7 ngày${allV.length?` (${Math.round(n7*100/allV.length)}%)`:''}</div></div></div>
+      <div class="card tile" id="tkLoai" title="Tái khám: đã khám thứ Bảy hoặc Chủ nhật tuần trước. Bệnh nhân cũ: đã từng khám, không phải tái khám."><div class="lab">Mới · tái khám · cũ</div><div class="val num" style="font-size:20px">${fmt(lo.moi)} · ${fmt(lo.tk)} · ${fmt(lo.cu)}</div><div class="note">${allV.length ? `${Math.round(lo.tk*100/allV.length)}% lượt là tái khám (T7, CN tuần trước)` : ''}</div></div></div>
     <div class="card" style="margin-bottom:14px"><h2>Doanh thu theo ngày khám</h2>${days.length?'<div class="chart-wrap" id="tkChart"><div class="tip" id="tkTip"></div></div>':'<div class="sm">Chưa có dữ liệu.</div>'}</div>
     <div class="cols" style="grid-template-columns:repeat(auto-fit,minmax(340px,1fr))">
       <div class="card"><h2>Thuốc / dịch vụ theo doanh thu</h2><div class="bars">${topT.map(u => `<div class="b" title="${esc(u.ten)}"><span class="nm">${esc(u.ten)}</span><div class="tr"><div class="fl" style="width:${(u.tien/maxT*100).toFixed(1)}%"></div></div><span class="v num">${fmt(u.tien)}</span></div>`).join('') || '<div class="sm">—</div>'}</div></div>
@@ -3104,7 +3120,7 @@ function rThongKe(){
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(mtx), 'Thuoc theo ngay');
     // Nhật ký từng lượt khám, như trang "Thống kê bệnh nhân" của Google Sheets cũ (có cột Tái khám tuần trước)
     const tb = [['Ngày khám','Mã Bệnh nhân','Tên','Năm sinh','Tổng tiền','Chẩn đoán','CLS','Bác sĩ','Địa chỉ','Điện thoại','Lưu ý','Tiền sử','Dị ứng','Lần khám thứ','Tái khám tuần trước']];
-    S._tk.allV.slice().sort((a,b) => a.ngay.localeCompare(b.ngay) || (a.stt||0)-(b.stt||0)).forEach(v => { const pv = prevVisits(v.maBN, v.ngay); tb.push([viDate(v.ngay), v.maBN||'', v.ten, v.namSinh, +v.tongTien||0, v.chanDoan||'', v.ghiChu||'', v.bacSi||'', v.diaChi||'', v.dienThoai||'', v.luuY||'', v.tienSu||'', v.diUng||'', pv.n+1, taiKham7(pv)?'Có':'Không']); });
+    S._tk.allV.slice().sort((a,b) => a.ngay.localeCompare(b.ngay) || (a.stt||0)-(b.stt||0)).forEach(v => { const pv = prevVisits(v.maBN, v.ngay); tb.push([viDate(v.ngay), v.maBN||'', v.ten, v.namSinh, +v.tongTien||0, v.chanDoan||'', v.ghiChu||'', v.bacSi||'', v.diaChi||'', v.dienThoai||'', v.luuY||'', v.tienSu||'', v.diUng||'', pv.n+1, taiKham(pv)?'Có':'Không']); });
     const w3 = XLSX.utils.aoa_to_sheet(tb); numFmt(w3,[4]); XLSX.utils.book_append_sheet(wb, w3, 'Thong ke benh nhan');
     saveWb(`Thong-ke-${key}.xlsx`, wb); };
   if (S._tk && $('#tkChart')) drawDayChart(S._tk.days);
@@ -3239,7 +3255,7 @@ async function exportAll(){
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(ta), 'Toa thuốc cũ');
     // Bảng phẳng để xem/tính toán
     const la = [['Ngày','STT','Mã BN','Tên','Năm sinh','Bác sĩ','Chẩn đoán','Ghi chú','Cộng thêm','Giảm tiền','Lý do giảm','Miễn phí','Tổng tiền','Trạng thái','Lần khám thứ','Tái khám tuần trước','Tư vấn','Vật lí trị liệu']];
-    visits.forEach(v => { const pv = prevVisits(v.maBN, v.ngay); la.push([viDate(v.ngay), pad(v.stt||0,3), v.maBN, v.ten, v.namSinh, v.bacSi, v.chanDoan, v.ghiChu, +v.phuThu||0, +v.giamTien||0, v.giamTienLyDo||'', v.mienPhi?'Có':'', +v.tongTien||0, STATUS[v.trangThai]||'', pv.n+1, taiKham7(pv)?'Có':'Không', dvText(v.tuVan), dvText(v.vltl)]); });
+    visits.forEach(v => { const pv = prevVisits(v.maBN, v.ngay); la.push([viDate(v.ngay), pad(v.stt||0,3), v.maBN, v.ten, v.namSinh, v.bacSi, v.chanDoan, v.ghiChu, +v.phuThu||0, +v.giamTien||0, v.giamTienLyDo||'', v.mienPhi?'Có':'', +v.tongTien||0, STATUS[v.trangThai]||'', pv.n+1, taiKham(pv)?'Có':'Không', dvText(v.tuVan), dvText(v.vltl)]); });
     const wl = XLSX.utils.aoa_to_sheet(la); numFmt(wl,[8,9,12]); XLSX.utils.book_append_sheet(wb, wl, 'Lượt khám');
     const ca = [['Ngày','STT','Mã BN','Tên','Tên thuốc','Số lượng','Đơn giá','Tiền','Cách dùng','Buổi','Mỗi lần uống','Số ngày','Lưu ý']];
     visits.forEach(v => (v.thuoc||[]).forEach(l => ca.push([viDate(v.ngay), pad(v.stt||0,3), v.maBN, v.ten, l.ten, +l.sl||0, +l.donGia||0, +l.tien||0, l.cachDung, l.buoi, l.moiLan, l.soNgay, l.luuY])));
@@ -3475,10 +3491,10 @@ function bindHeader(){
 }
 // Cột quyền ở bảng tài khoản, theo thứ tự riêng (thứ tự tab trên thanh mục giữ nguyên); tab Bác sĩ theo tài khoản bác sĩ, không tích theo mục
 const PERM_TABS = ['tiep-don', 'kham-benh', 'soan-thuoc', 'thuoc', 'benh-nhan', 'trong-ngay', 'benh-an'];
-const PERM_TIP = {'thuoc': 'Danh mục thuốc. Thống kê thuốc chỉ Quản trị và Nhân viên quản lý xem được.'};
+const PERM_TIP = {'thuoc': 'Danh mục thuốc. Thống kê thuốc chỉ Quản trị và Quản lý xem được.'};
 const permHide = r => BA_TABS.includes(r) && !baOn() ? ' hidden' : ''; // Bệnh án ngoại trú tắt ở Cài đặt: ẩn cột (quyền đã tích vẫn giữ)
 // Vai trò: chọn vai trò thì các mục được tích sẵn theo vai trò (vẫn sửa từng ô được). Tài khoản cũ "Nhân viên" giữ nguyên các mục đã tích
-const ROLES = [['admin', 'Quản trị'], ['bacsi', 'Bác sĩ'], ['quanly', 'Nhân viên quản lý'], ['nhanvien', 'Nhân viên'], ['tiepdon', 'Nhân viên tiếp đón']];
+const ROLES = [['admin', 'Quản trị'], ['bacsi', 'Bác sĩ'], ['quanly', 'Quản lý'], ['nhanvien', 'Nhân viên'], ['tiepdon', 'Nhân viên tiếp đón']];
 const ROLE_NAME = Object.fromEntries(ROLES);
 const roleTabs = q => q === 'admin' || q === 'quanly' ? PERM_TABS.slice() : q === 'bacsi' ? PERM_TABS.filter(r => r !== 'trong-ngay') : q === 'tiepdon' ? ['tiep-don'] : ['tiep-don', 'kham-benh', 'soan-thuoc'];
 const whoLabel = (em, me) => userName(em) + (me && ROLE_NAME[me.quyen] ? ' · ' + ROLE_NAME[me.quyen].toLowerCase() : '');
@@ -3535,7 +3551,7 @@ async function loadStaff(){
       <td style="text-align:center"><input type="checkbox" checked disabled title="Chỉ quản trị viên" ${ad?'':'style="visibility:hidden"'}></td>
       <td>${cnPick(ad ? CN_IDS : cnOf(n), ad || !admin)}</td>
       <td class="r" style="white-space:nowrap">${admin ? `<button class="btn sm" data-save>Lưu</button>${self ? '' : ` <button class="btn sm danger" data-rm>Xóa</button>`}` : ''}</td></tr>`; };
-    box.innerHTML = `<p class="sm" style="margin-top:-4px"><b>Quản trị</b>: mọi mục, thống kê, cài đặt và phân quyền. <b>Bác sĩ</b>: mọi mục trừ Quản lý trong ngày; có tab Bác sĩ và ký bệnh án. <b>Nhân viên quản lý</b>: mọi mục trừ phần của bác sĩ (tab Bác sĩ, ký bệnh án). <b>Nhân viên</b>: Tiếp đón, Khám bệnh, Soạn thuốc. <b>Nhân viên tiếp đón</b>: chỉ Tiếp đón. Trừ nhân viên tiếp đón, mọi vai trò xem được toa ở Tiếp đón. <b>Chỉ Quản trị và Nhân viên quản lý chọn được ngày khác</b> (ngày trước, ngày sau, Thống kê thuốc); các vai trò khác luôn làm việc trong ngày hôm nay, vẫn xem được các lần khám trước của bệnh nhân. Chọn vai trò thì các mục được tích sẵn, vẫn sửa từng ô được; bấm <b>Lưu</b> trên dòng, có hiệu lực ngay trên máy của người đó. Chọn vai trò <b>Bác sĩ</b> thì ô <b>tên bác sĩ</b> hiện ngay dưới ô vai trò: phải chọn đúng tên thì mới thấy tab Bác sĩ và chỉ ký được bệnh án của bác sĩ đó. Cột <b>Chi nhánh</b> (cuối bảng): bấm vào ô để sổ xuống rồi tích chi nhánh tài khoản được vào (quản trị viên vào mọi chi nhánh); có từ hai chi nhánh trở lên thì chọn chi nhánh ở ô bên phải nút Hôm nay, lần sau đăng nhập vào lại chi nhánh đã chọn.</p>
+    box.innerHTML = `<p class="sm" style="margin-top:-4px"><b>Quản trị</b>: mọi mục, thống kê, cài đặt và phân quyền. <b>Bác sĩ</b>: mọi mục trừ Quản lý trong ngày; có tab Bác sĩ và ký bệnh án. <b>Quản lý</b>: mọi mục trừ phần của bác sĩ (tab Bác sĩ, ký bệnh án). <b>Nhân viên</b>: Tiếp đón, Khám bệnh, Soạn thuốc. <b>Nhân viên tiếp đón</b>: chỉ Tiếp đón. Trừ nhân viên tiếp đón, mọi vai trò xem được toa ở Tiếp đón. <b>Chỉ Quản trị và Quản lý chọn được ngày khác</b> (ngày trước, ngày sau, Thống kê thuốc); các vai trò khác luôn làm việc trong ngày hôm nay, vẫn xem được các lần khám trước của bệnh nhân. Chọn vai trò thì các mục được tích sẵn, vẫn sửa từng ô được; bấm <b>Lưu</b> trên dòng, có hiệu lực ngay trên máy của người đó. Chọn vai trò <b>Bác sĩ</b> thì ô <b>tên bác sĩ</b> hiện ngay dưới ô vai trò: phải chọn đúng tên thì mới thấy tab Bác sĩ và chỉ ký được bệnh án của bác sĩ đó. Cột <b>Chi nhánh</b> (cuối bảng): bấm vào ô để sổ xuống rồi tích chi nhánh tài khoản được vào (quản trị viên vào mọi chi nhánh); có từ hai chi nhánh trở lên thì chọn chi nhánh ở ô bên phải nút Hôm nay, lần sau đăng nhập vào lại chi nhánh đã chọn.</p>
       <div class="scroll"><table><thead><tr><th>Tài khoản</th><th>Vai trò</th>${PERM_TABS.map(r => `<th style="text-align:center;white-space:normal;min-width:70px" data-pc="${r}"${permHide(r)}${PERM_TIP[r] ? ` title="${esc(PERM_TIP[r])}"` : ''}>${esc(TAB_LABELS[r])}</th>`).join('')}<th style="text-align:center;white-space:normal;min-width:70px">Thống kê, Cài đặt</th><th title="Chi nhánh tài khoản được vào; quản trị viên vào mọi chi nhánh">Chi nhánh</th><th></th></tr></thead><tbody>${list.map(row).join('')}</tbody></table></div>
       ${admin ? `<h3 style="font-size:13px;margin:16px 0 8px">Thêm người dùng</h3><div class="f3" style="grid-template-columns:1.5fr 1.2fr 1.4fr 1.3fr auto auto;align-items:start"><div class="field"><label for="nvEmail">Tên đăng nhập hoặc email</label><input type="text" id="nvEmail" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="VD: bacsi1, tiepdon1"></div><div class="field"><label for="nvPass">Mật khẩu</label><input type="text" id="nvPass" autocomplete="off" spellcheck="false" placeholder="ít nhất 6 ký tự"></div><div class="field"><label for="nvTen">Họ tên</label><input type="text" id="nvTen"></div><div class="field"><label for="nvQ">Vai trò</label><select id="nvQ">${ROLES.map(([k, t]) => `<option value="${k}" ${k === 'nhanvien' ? 'selected' : ''}>${t}</option>`).join('')}</select>${bsSel(null, 'id="nvBS" hidden')}</div><div class="field"><label for="nvCN">Chi nhánh</label>${cnPick([S.cn], false, 'id="nvCN"')}</div><div class="field"><label aria-hidden="true">&nbsp;</label><button class="btn primary" id="nvAdd">Thêm</button></div></div>
       <p class="sm" style="margin:0">Gõ <b>tên đăng nhập</b> (chữ không dấu, số, dấu chấm) và mật khẩu: app tạo tài khoản ngay, người đó đăng nhập bằng tên và mật khẩu này, không cần email, vào rồi tự bấm “Đổi mật khẩu”. Quên mật khẩu thì xóa tài khoản ở Firebase Console → Authentication rồi thêm lại. Gõ <b>email</b> thì để trống mật khẩu: người đó tự bấm “Tạo tài khoản” ở màn hình đăng nhập bằng đúng email đó và xác nhận email.</p>` : '<p class="sm">Chỉ quản trị viên được phân quyền.</p>'}`;
