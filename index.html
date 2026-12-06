@@ -1032,7 +1032,7 @@ function rTiepDon(){
   const reset = () => { tdResetForm(); rTiepDon(); $('#tdF-stt').focus(); };
   const cc = $('#tdCancel'); if (cc) cc.onclick = reset; // Thôi (đang sửa)
   const nw = $('#tdNew'); if (nw) nw.onclick = reset;    // Làm mới: xóa hết để nhập bệnh nhân khác
-  $$('#tdSeg button').forEach(b => { b.classList.toggle('on', b.dataset.v === S.tdFilter); b.onclick = () => { S.tdFilter = b.dataset.v; $('#tdList').innerHTML = tdListHTML(); bindTdList(); $$('#tdSeg button').forEach(x => x.classList.toggle('on', x.dataset.v===S.tdFilter)); }; });
+  $$('#tdSeg button').forEach(b => { b.classList.toggle('on', b.dataset.v === S.tdFilter); b.onclick = () => { S.tdFilter = b.dataset.v; S.tdTop = 0; $('#tdList').innerHTML = tdListHTML(); bindTdList(); $$('#tdSeg button').forEach(x => x.classList.toggle('on', x.dataset.v===S.tdFilter)); }; });
   $('#tdGo').onclick = () => S.tdEdit ? capNhatSo() : phatSo();
   const st = $('#tdF-stt');
   st.oninput = () => { S.tdStt = st.value; };
@@ -1103,7 +1103,15 @@ function tdListHTML(){
     ${body}
   </tbody></table></div>`;
 }
+// Danh sách Tiếp đón vẽ lại (phát số, sửa số, máy khác cập nhật, quay lại tab): giữ nguyên chỗ đang cuộn, không nhảy về đầu
+function tdScrollKeep(){
+  const sc = $('#tdList .scroll'); if (!sc) return;
+  const top = S.tdTop || 0;
+  if (top){ sc.scrollTop = top; if (Math.abs(sc.scrollTop - top) > 1) requestAnimationFrame(() => { sc.scrollTop = top; }); }
+  sc.onscroll = () => { if (sc.isConnected && sc.clientHeight) S.tdTop = sc.scrollTop; };
+}
 function bindTdList(){
+  tdScrollKeep();
   $$('#tdList [data-del]').forEach(b => b.onclick = async () => {
     const v = S.visits.find(x => x.id === b.dataset.del); if (!v) return;
     const o = v.maBN && S.patients.get(v.maBN), drop = !!(o && willDropPatient(o, v));
