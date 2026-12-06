@@ -238,6 +238,11 @@ td.ly-on{background:color-mix(in srgb,var(--danger) 14%,transparent);color:var(-
 .qhl{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:18px 0 8px;padding:7px 8px 7px 12px;border-radius:10px;border-left:5px solid currentColor;font-size:17px;font-weight:700;line-height:1.3}
 .qhl:first-child{margin-top:0}
 .qhl .qc{min-width:40px;padding:0 10px;border-radius:8px;background:var(--surface);border:1.5px solid currentColor;font-size:18px;font-weight:800;line-height:1.4;text-align:center}
+/* Đã xong ở Soạn thuốc: thu gọn, bấm tiêu đề để xem danh sách tên */
+details.q-done{margin-top:18px}details.q-done > summary.qhl{cursor:pointer;list-style:none;user-select:none}details.q-done > summary.qhl::-webkit-details-marker{display:none}
+details.q-done > summary.qhl > span:first-child::before{content:'▸';display:inline-block;width:18px}details.q-done[open] > summary.qhl > span:first-child::before{content:'▾'}
+details.q-done > summary .qhint{margin-left:8px;font-size:12px;font-weight:500;opacity:.75}details.q-done[open] > summary .qhint{display:none}
+details.q-done > summary.qhl:hover{filter:brightness(.97)}
 details > summary.qh{cursor:pointer;list-style:none}details > summary.qh::-webkit-details-marker{display:none}
 details > summary.qh > span:first-child::before{content:'▸';display:inline-block;width:14px;color:var(--muted)}details[open] > summary.qh > span:first-child::before{content:'▾'}
 
@@ -2520,7 +2525,8 @@ function rSoan(){
       </div></div>`;
   }
   el.innerHTML = `<div class="cols c-disp"><div class="card"><div class="qhl st-cho-soan"><span>Chờ soạn thuốc</span><span class="qc num">${wait.length}</span></div><div class="q">${wait.map(it).join('') || '<div class="sm">Trống.</div>'}</div>
-    <div class="qhl st-xong"><span>Đã xong</span><span class="qc num">${done.length}</span></div><div class="q">${done.slice().reverse().map(it).join('') || '<div class="sm">Chưa có.</div>'}</div></div><div>${main}</div></div>`;
+    <details class="q-done" id="soXong"${S.soXongMo ? ' open' : ''}><summary class="qhl st-xong" title="Bấm để xem hoặc ẩn danh sách đã xong"><span>Đã xong${done.length ? '<span class="qhint">bấm để xem</span>' : ''}</span><span class="qc num">${done.length}</span></summary><div class="q">${done.slice().reverse().map(it).join('') || '<div class="sm">Chưa có.</div>'}</div></details></div><div>${main}</div></div>`;
+  $('#soXong').ontoggle = e => { S.soXongMo = e.target.open; }; // nhớ đang mở hay thu gọn khi danh sách cập nhật
   $$('#v-soan-thuoc [data-v]').forEach(q => q.onclick = () => { S.selSoan = q.dataset.v; rSoan(); });
   if (!v) return;
   const dn = $('#soDone'); if (dn) dn.onclick = async () => { try { await patchVisit(v, {trangThai:'xong', gioXong:new Date().toISOString()}); toast(`Xong: ${pad(v.stt,3)} ${v.ten}`); S.selSoan = null; } catch(e){ toast(errMsg(e)); } };
