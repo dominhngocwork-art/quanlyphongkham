@@ -356,6 +356,23 @@ details > summary.qh > span:first-child::before{content:'▸';display:inline-blo
 .bars .fl{height:100%;border-radius:5px;background:var(--s1)}
 .bars .v{text-align:right;white-space:nowrap}
 .chart-wrap{position:relative}
+/* Biểu đồ bệnh nhân theo tuần (T7, CN) */
+.wk-ctl{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:10px}
+.wk-ctl select{width:auto}
+.wk-ctl .sm{color:var(--text-2)}
+.wk-leg{display:flex;flex-wrap:wrap;gap:16px;font-size:12px;color:var(--text-2);margin:0 0 4px}
+.wk-leg span{display:inline-flex;align-items:center;gap:6px}
+.wk-leg i{display:inline-block;width:10px;height:10px;border-radius:3px}
+.wk-chart{min-height:260px;transition:opacity .15s}
+.wk-chart.wk-busy{opacity:.5}
+.wk-chart .empty{min-height:240px;display:flex;align-items:center;justify-content:center}
+.wk-chart svg [data-i]:focus{outline:none}
+.wk-chart svg [data-i]:focus-visible{stroke:var(--accent);stroke-width:1.5}
+.wk-tip > b{display:block;white-space:nowrap;margin-bottom:2px}
+.wk-tip .k{display:inline-block;width:12px;height:2px;border-radius:1px;margin-right:6px;vertical-align:3px}
+.wk-tip .r{display:flex;justify-content:space-between;gap:14px}
+.wk-tb summary{cursor:pointer;font-size:12px;color:var(--text-2);margin-top:6px;width:max-content}
+.wk-tb table{margin-top:6px}
 .tip{position:absolute;pointer-events:none;background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:8px 10px;font-size:12px;box-shadow:0 4px 18px rgba(0,0,0,.12);min-width:170px;display:none;z-index:5}
 .prog{height:8px;background:var(--surface-2);border-radius:4px;overflow:hidden;margin:8px 0}
 .prog > div{height:100%;background:var(--accent);width:0}
@@ -2767,6 +2784,7 @@ function rTrongNgay(){
     <div class="card tile" id="tnTk" title="Đã khám thứ Bảy hoặc Chủ nhật tuần trước và nay khám lại"><div class="lab">Tái khám</div><div class="val num">${fmt(lo.tk)}</div><div class="note">đã khám ${wkNote(S.day)}</div></div>
     <div class="card tile" id="tnCu" title="Đã từng khám, nhưng không khám thứ Bảy hoặc Chủ nhật tuần trước"><div class="lab">Bệnh nhân cũ</div><div class="val num">${fmt(lo.cu)}</div><div class="note">đã từng khám</div></div>
   </div>
+  ${canOtherDays() ? wkCardHTML() : ''}
   <div class="cols c-day">
     <div class="card"><h2>Danh sách lượt khám <span class="sp"></span><button class="btn sm" id="tnEx" ${S.dl?'':'disabled'}>⬇ Xuất Excel</button></h2>
       ${vs.length ? `<div class="scroll tall"><table><thead><tr><th>STT</th><th>Mã BN</th><th>Họ tên</th><th>NS</th><th class="r">Tổng tiền</th><th>Bác sĩ</th><th>Chẩn đoán</th><th>Trạng thái</th></tr></thead><tbody>
@@ -2778,6 +2796,7 @@ function rTrongNgay(){
     </div></div>`;
   $$('#v-trong-ngay tr[data-v]').forEach(tr => tr.onclick = () => showVisitModal(S.visits.find(v => v.id === tr.dataset.v)));
   $('#tnEx').onclick = () => exportDay(vs, usage);
+  if (canOtherDays()) wkMount(el); // biểu đồ theo tuần đọc các ngày khác: chỉ Quản trị, Quản lý
 }
 function visitDetailHTML(v){
   return `<div class="row" style="margin-bottom:6px"><b>${viDate(v.ngay)}</b> ${chip(v.trangThai||'xong')}<span class="sm grow">${esc(v.bacSi||'')}</span><b class="num">${money(v.tongTien)}</b></div>
@@ -3116,6 +3135,7 @@ function rThongKe(){
       <div class="card tile"><div class="lab">Trung bình / lượt</div><div class="val num">${fmt(allV.length?tot/allV.length:0)} <small>₫</small></div><div class="note">trên ${fmt(allV.length)} toa</div></div>
       <div class="card tile"><div class="lab">Trung bình / ngày khám</div><div class="val num">${fmt(days.length?tot/days.length:0)} <small>₫</small></div><div class="note">${days.length?fmt(n/days.length):0} lượt/ngày</div></div>
       <div class="card tile" id="tkLoai" title="Tái khám: đã khám thứ Bảy hoặc Chủ nhật tuần trước. Bệnh nhân cũ: đã từng khám, không phải tái khám."><div class="lab">Mới · tái khám · cũ</div><div class="val num" style="font-size:20px">${fmt(lo.moi)} · ${fmt(lo.tk)} · ${fmt(lo.cu)}</div><div class="note">${allV.length ? `${Math.round(lo.tk*100/allV.length)}% lượt là tái khám (T7, CN tuần trước)` : ''}</div></div></div>
+    ${wkCardHTML()}
     <div class="card" style="margin-bottom:14px"><h2>Doanh thu theo ngày khám</h2>${days.length?'<div class="chart-wrap" id="tkChart"><div class="tip" id="tkTip"></div></div>':'<div class="sm">Chưa có dữ liệu.</div>'}</div>
     <div class="cols" style="grid-template-columns:repeat(auto-fit,minmax(340px,1fr))">
       <div class="card"><h2>Thuốc / dịch vụ theo doanh thu</h2><div class="bars">${topT.map(u => `<div class="b" title="${esc(u.ten)}"><span class="nm">${esc(u.ten)}</span><div class="tr"><div class="fl" style="width:${(u.tien/maxT*100).toFixed(1)}%"></div></div><span class="v num">${fmt(u.tien)}</span></div>`).join('') || '<div class="sm">—</div>'}</div></div>
@@ -3138,6 +3158,7 @@ function rThongKe(){
     const w3 = XLSX.utils.aoa_to_sheet(tb); numFmt(w3,[4]); XLSX.utils.book_append_sheet(wb, w3, 'Thong ke benh nhan');
     saveWb(`Thong-ke-${key}.xlsx`, wb); };
   if (S._tk && $('#tkChart')) drawDayChart(S._tk.days);
+  wkMount(el);
 }
 function niceStep(x){ if (x<=0) return 1; const p = Math.pow(10, Math.floor(Math.log10(x))); const f = x/p; return (f<=1?1:f<=2?2:f<=5?5:10)*p; }
 function compact(n){ const a = Math.abs(n); if (a>=1e9) return (n/1e9).toLocaleString('vi-VN',{maximumFractionDigits:1})+' tỷ'; if (a>=1e6) return (n/1e6).toLocaleString('vi-VN',{maximumFractionDigits:1})+' tr'; if (a>=1e3) return Math.round(n/1e3)+'k'; return String(n); }
@@ -3157,6 +3178,146 @@ function drawDayChart(days){
   hl.addEventListener('mousemove', e => { const r = e.target.closest('rect'); if (!r) return; const d = days[+r.dataset.i]; tip.innerHTML = `<b>${esc(dayName(d.day))} ${viDate(d.day)}</b><div>${fmt(d.n)} lượt khám</div><div>Doanh thu: <b>${money(d.tien)}</b></div>`; tip.style.display='block'; const bb = box.getBoundingClientRect(); let x = e.clientX-bb.left+14; if (x+190>bb.width) x = e.clientX-bb.left-200; tip.style.left = x+'px'; tip.style.top = Math.max(0,e.clientY-bb.top-40)+'px'; $$('rect',hl).forEach(o => o.setAttribute('fill', o===r?'rgba(127,127,127,.08)':'transparent')); });
   hl.addEventListener('mouseleave', () => { tip.style.display='none'; $$('rect',hl).forEach(o => o.setAttribute('fill','transparent')); });
   hl.addEventListener('click', e => { const r = e.target.closest('rect'); if (!r) return; S.day = days[+r.dataset.i].day; $('#selDay').value = S.day; subscribeDay(); location.hash = 'trong-ngay'; });
+}
+
+/* ================= BIỂU ĐỒ BỆNH NHÂN THEO TUẦN (T7, CN): ở Thống kê và Quản lý trong ngày =================
+   Mỗi tuần (thứ Hai đến Chủ nhật, gọi theo hai ngày khám T7, CN) đếm lượt khám theo loại: bệnh nhân mới, tái khám (đã khám T7 hoặc CN
+   tuần trước), cũ; tổng số là mọi lượt khám của tuần. Cột cho từng loại, đường nối đỉnh cột cùng loại qua các tuần.
+   Xem theo tháng (các tuần có thứ Bảy trong tháng) hoặc theo khoảng tuần (tối đa WK_MAX tuần). Dùng chung bộ nhớ tkCache với Thống kê. */
+const WK_MAX = 16;
+const WK_SER = [['moi', 'Bệnh nhân mới', 'var(--s1)'], ['tk', 'Tái khám', 'var(--s2)'], ['tong', 'Tổng số', 'var(--s3)']];
+const wkSat = w => addD(w, 5), wkSun = w => addD(w, 6);
+const wkLabel = w => { const a = wkSat(w), b = wkSun(w); return a.slice(5, 7) === b.slice(5, 7) ? `${a.slice(8, 10)}–${viDate(b).slice(0, 5)}` : `${viDate(a).slice(0, 5)}–${viDate(b).slice(0, 5)}`; };
+const wkLong = w => `T7 ${viDate(wkSat(w))} · CN ${viDate(wkSun(w))}`;
+const wkFresh = new Map(); // hôm nay mà không phải ngày đang mở: đọc lại sau 1 phút
+function wkState(){
+  if (!S.wk){ const w = weekStart(S.day || todayStr()); S.wk = {mode: 'thang', thang: wkSat(w).slice(0, 7), tu: addD(w, -7 * 7), den: w}; }
+  return S.wk;
+}
+function wkWeeks(){
+  const st = wkState(), out = [];
+  if (st.mode === 'thang'){
+    for (let w = weekStart(st.thang + '-01'); wkSat(w).slice(0, 7) <= st.thang; w = addD(w, 7)) if (wkSat(w).slice(0, 7) === st.thang) out.push(w);
+    return out;
+  }
+  let a = st.tu, b = st.den; if (a > b) [a, b] = [b, a];
+  for (let w = a; w <= b; w = addD(w, 7)) out.push(w);
+  return out.slice(-WK_MAX);
+}
+const wkLive = d => d === S.day && S.dayLoaded;
+function wkDays(weeks){ // các ngày có lượt khám trong các tuần đang xem
+  if (!weeks.length) return [];
+  const lo = weeks[0], hi = wkSun(weeks[weeks.length - 1]);
+  return [...new Set((tkDays || []).concat(S.dayLoaded ? [S.day] : []))].filter(d => /^\d{4}-\d\d-\d\d$/.test(d) && d >= lo && d <= hi);
+}
+const wkNeed = weeks => wkDays(weeks).filter(d => !wkLive(d) && (!tkCache.has(d) || (d === todayStr() && Date.now() - (wkFresh.get(d) || 0) > 60000)));
+async function wkLoad(weeks){
+  if (!tkDays){ const ds = await withRetry(() => S.db.collection('ngay').get()); tkDays = ds.docs.map(d => d.id); }
+  const need = wkNeed(weeks);
+  for (let i = 0; i < need.length; i += 6){
+    const parts = await Promise.all(need.slice(i, i + 6).map(d => withRetry(() => S.db.collection(visitPath(d)).get())));
+    parts.forEach((p, j) => { const d = need[i + j]; tkCache.set(d, p.docs.map(x => Object.assign({ngay: d}, x.data(), {id: x.id}))); wkFresh.set(d, Date.now()); });
+  }
+}
+function wkData(weeks){
+  const days = new Set(wkDays(weeks));
+  return weeks.map(w => {
+    const c = {w, moi: 0, tk: 0, cu: 0, tong: 0, ngay: 0};
+    for (let i = 0; i < 7; i++){
+      const d = addD(w, i); if (!days.has(d)) continue;
+      const vs = wkLive(d) ? S.visits : (tkCache.get(d) || []); if (!vs.length) continue;
+      c.ngay++; vs.forEach(v => { c[loaiBN(prevVisits(v.maBN, d))]++; c.tong++; });
+    }
+    return c;
+  });
+}
+function wkCardHTML(){
+  const st = wkState();
+  return `<div class="card wk-card" style="margin-bottom:14px"><h2>Bệnh nhân theo tuần <span class="hint">T7 và CN · mới, tái khám, tổng số</span></h2>
+    <div class="wk-ctl"><div class="seg wk-seg" role="tablist" aria-label="Cách xem"><button data-v="thang" class="${st.mode === 'thang' ? 'on' : ''}">Theo tháng</button><button data-v="khoang" class="${st.mode === 'khoang' ? 'on' : ''}">Khoảng tuần</button></div>
+      <span class="wk-pick"></span></div>
+    <div class="wk-leg">${WK_SER.map(([, t, c]) => `<span><i style="background:${c}"></i>${t}</span>`).join('')}</div>
+    <div class="chart-wrap wk-chart"></div>
+    <details class="wk-tb"><summary>Bảng số liệu</summary><div class="wk-tbl"></div></details></div>`;
+}
+function wkPickHTML(){
+  const st = wkState(), D = tkDays || [];
+  if (st.mode === 'thang'){
+    const ms = [...new Set(D.filter(d => /^\d{4}-\d\d-\d\d$/.test(d)).map(d => wkSat(weekStart(d)).slice(0, 7)).concat([st.thang]))].sort().reverse();
+    return `<select class="wk-m" aria-label="Tháng">${ms.map(m => `<option value="${m}" ${m === st.thang ? 'selected' : ''}>Tháng ${+m.slice(5)}/${m.slice(0, 4)}</option>`).join('')}</select>`;
+  }
+  const ws = [...new Set(D.filter(d => /^\d{4}-\d\d-\d\d$/.test(d)).map(weekStart).concat([st.tu, st.den]))].sort().reverse();
+  const opt = sel => ws.map(w => `<option value="${w}" ${w === sel ? 'selected' : ''}>${wkLabel(w)}/${wkSun(w).slice(0, 4)}</option>`).join('');
+  const n = wkWeeks().length, cut = Math.abs(dayDiff(st.tu, st.den)) / 7 + 1 > WK_MAX;
+  return `<span class="sm">Từ tuần</span><select class="wk-tu" aria-label="Từ tuần">${opt(st.tu)}</select><span class="sm">đến</span><select class="wk-den" aria-label="Đến tuần">${opt(st.den)}</select><span class="sm">${n} tuần${cut ? `, chỉ hiện ${WK_MAX} tuần cuối` : ''}</span>`;
+}
+// Gắn vào một tab (Thống kê hoặc Quản lý trong ngày); mỗi lần vẽ lại tab thì gắn lại
+function wkMount(root){
+  const card = root.querySelector('.wk-card'); if (!card) return;
+  const pick = () => { card.querySelector('.wk-pick').innerHTML = wkPickHTML();
+    const m = card.querySelector('.wk-m'); if (m) m.onchange = () => { wkState().thang = m.value; wkRefresh(root); };
+    const a = card.querySelector('.wk-tu'), b = card.querySelector('.wk-den');
+    if (a) a.onchange = () => { wkState().tu = a.value; wkRefresh(root); };
+    if (b) b.onchange = () => { wkState().den = b.value; wkRefresh(root); }; };
+  card._pick = pick; pick();
+  card.querySelectorAll('.wk-seg button').forEach(x => x.onclick = () => { wkState().mode = x.dataset.v; card.querySelectorAll('.wk-seg button').forEach(y => y.classList.toggle('on', y === x)); wkRefresh(root); });
+  wkRefresh(root);
+}
+async function wkRefresh(root){
+  const card = root.querySelector('.wk-card'); if (!card) return;
+  const box = card.querySelector('.wk-chart'), seq = (S._wkSeq = (S._wkSeq || 0) + 1);
+  if (!tkDays || wkNeed(wkWeeks()).length){
+    if (box.querySelector('svg')) box.classList.add('wk-busy'); else box.innerHTML = '<div class="empty sm">Đang tải…</div>';
+    try { await wkLoad(wkWeeks()); }
+    catch(e){ console.warn(e); if (box.isConnected && seq === S._wkSeq){ box.classList.remove('wk-busy'); box.innerHTML = `<div class="empty sm">Không tải được dữ liệu. ${esc(errMsg(e))}</div>`; } return; }
+    if (!box.isConnected || seq !== S._wkSeq) return;
+  }
+  box.classList.remove('wk-busy');
+  if (card._pick) card._pick();
+  wkDraw(card, wkData(wkWeeks()));
+}
+function wkDraw(card, data){
+  const box = card.querySelector('.wk-chart'), tbl = card.querySelector('.wk-tbl');
+  tbl.innerHTML = data.length ? `<table><thead><tr><th>Tuần (T7, CN)</th><th class="r">Bệnh nhân mới</th><th class="r">Tái khám</th><th class="r">Bệnh nhân cũ</th><th class="r">Tổng số</th></tr></thead><tbody>${data.map(c => `<tr><td>${esc(wkLong(c.w))}</td>${c.ngay ? ['moi', 'tk', 'cu', 'tong'].map(k => `<td class="r num">${fmt(c[k])}</td>`).join('') : '<td class="r sm" colspan="4">không có lượt khám</td>'}</tr>`).join('')}</tbody></table>` : '';
+  if (!data.length){ box.innerHTML = '<div class="empty sm">Chưa có tuần nào trong khoảng này.</div>'; return; }
+  if (!data.some(c => c.ngay)){ box.innerHTML = '<div class="empty sm">Chưa có lượt khám trong các tuần này.</div>'; return; }
+  const W = Math.max(320, box.clientWidth), H = 270, L = 40, R = 12, T = 24, B = 30;
+  const max = Math.max(1, ...data.map(c => c.tong)), step = Math.max(1, niceStep(max / 4)), top = Math.ceil(max / step) * step;
+  const y = v => T + (H - T - B) * (1 - v / top), y0 = y(0);
+  const band = (W - L - R) / data.length, bw = Math.max(3, Math.min(24, (band - 18) / 3));
+  const cx = (i, k) => L + i * band + band / 2 + (k - 1) * (bw + 2); // 3 cột sát nhau, khe 2px màu nền
+  let g = '';
+  for (let v = 0; v <= top + 1e-6; v += step) g += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)"/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end" font-size="11" fill="var(--muted)">${fmt(v)}</text>`;
+  const bar = (x, v, c) => { const h = y0 - y(v); if (h <= 0) return ''; const r = Math.min(4, h, bw / 2), l = x - bw / 2, t = y(v);
+    return `<path d="M${l},${y0}V${t + r}Q${l},${t} ${l + r},${t}H${l + bw - r}Q${l + bw},${t} ${l + bw},${t + r}V${y0}Z" fill="${c}"/>`; };
+  let bars = '', lines = '', dots = '', labs = '', hits = '';
+  const every = Math.ceil(data.length / Math.max(1, Math.floor((W - L) / 64)));
+  data.forEach((c, i) => {
+    if (c.ngay) WK_SER.forEach(([k, , col], j) => { bars += bar(cx(i, j), c[k], col); });
+    const mid = L + i * band + band / 2;
+    if (c.ngay) labs += `<text x="${cx(i, 2)}" y="${y(c.tong) - 9}" text-anchor="middle" font-size="11" font-weight="600" fill="var(--text)">${fmt(c.tong)}</text>`;
+    if (i % every === 0) labs += `<text x="${mid}" y="${H - 9}" text-anchor="middle" font-size="11" fill="${c.ngay ? 'var(--text-2)' : 'var(--muted)'}">${wkLabel(c.w)}</text>`;
+    hits += `<rect data-i="${i}" tabindex="0" x="${L + i * band}" y="${T - 14}" width="${band}" height="${H - T - B + 14}" fill="transparent" aria-label="${esc(wkLong(c.w))}: ${c.ngay ? `${c.moi} mới, ${c.tk} tái khám, ${c.cu} cũ, tổng ${c.tong}` : 'không có lượt khám'}"/>`;
+  });
+  // đường nối đỉnh cột cùng loại qua các tuần (tuần không có lượt khám thì ngắt đường)
+  WK_SER.forEach(([k, , col], j) => {
+    let d = '', pen = false;
+    data.forEach((c, i) => { if (!c.ngay){ pen = false; return; } d += `${pen ? 'L' : 'M'}${cx(i, j)},${y(c[k])}`; pen = true; dots += `<circle cx="${cx(i, j)}" cy="${y(c[k])}" r="4" fill="${col}" stroke="var(--surface)" stroke-width="2"/>`; });
+    if (d) lines += `<path d="${d}" fill="none" stroke="${col}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
+  });
+  box.innerHTML = `<svg width="100%" viewBox="0 0 ${W} ${H}" role="img" aria-label="Bệnh nhân mới, tái khám và tổng số theo tuần" style="display:block">${g}<line x1="${L}" x2="${W - R}" y1="${y0}" y2="${y0}" stroke="var(--border)"/>${bars}${lines}${dots}${labs}<g class="wk-hits">${hits}</g></svg><div class="tip wk-tip"></div>`;
+  const tip = box.querySelector('.wk-tip'), hl = box.querySelector('.wk-hits');
+  const show = (r, px) => { const c = data[+r.dataset.i]; if (!c) return;
+    tip.innerHTML = `<b>${esc(wkLong(c.w))}</b>${c.ngay ? [['tong', 'Tổng số', 'var(--s3)'], ['moi', 'Bệnh nhân mới', 'var(--s1)'], ['tk', 'Tái khám', 'var(--s2)'], ['cu', 'Bệnh nhân cũ', '']].map(([k, t, col]) => `<div class="r"><span>${col ? `<i class="k" style="background:${col}"></i>` : '<i class="k"></i>'}${t}</span><b class="num">${fmt(c[k])}</b></div>`).join('') : '<div class="sm">Không có lượt khám</div>'}`;
+    tip.style.display = 'block';
+    const bb = box.getBoundingClientRect(), x = px != null ? px - bb.left : (L + (+r.dataset.i + .5) * band) * bb.width / W;
+    tip.style.left = Math.max(0, Math.min(bb.width - tip.offsetWidth, x + 14)) + 'px'; tip.style.top = '8px';
+    hl.querySelectorAll('rect').forEach(o => o.setAttribute('fill', o === r ? 'rgba(0,0,0,.035)' : 'transparent')); };
+  const hide = () => { tip.style.display = 'none'; hl.querySelectorAll('rect').forEach(o => o.setAttribute('fill', 'transparent')); };
+  hl.addEventListener('mousemove', e => { const r = e.target.closest('rect'); if (r) show(r, e.clientX); });
+  hl.addEventListener('mouseleave', hide);
+  hl.addEventListener('focusin', e => { const r = e.target.closest('rect'); if (r) show(r); });
+  hl.addEventListener('focusout', hide);
 }
 
 /* ================= CÀI ĐẶT + NHẬP DỮ LIỆU ================= */
