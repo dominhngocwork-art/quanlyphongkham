@@ -330,6 +330,8 @@ details > summary.qh > span:first-child::before{content:'▸';display:inline-blo
 .ac-n{position:sticky;top:0;z-index:1;padding:5px 10px;font-size:11.5px;color:var(--muted);background:var(--surface);border-bottom:1px solid var(--grid)}
 .tag{display:inline-block;font-size:11px;padding:0 7px;border-radius:999px;background:var(--surface-3);color:var(--text-2);margin-left:6px;white-space:nowrap}
 .tag.red{background:var(--warn-bg);color:var(--warn-ink)}
+.tag.gan{background:transparent;border:1px dashed var(--muted);color:var(--text-2);line-height:15px}
+.gan-r{text-align:right;margin-top:3px}
 
 .banner{border-radius:10px;padding:10px 14px;font-size:12.5px;margin-top:12px;display:none}
 .banner.info{display:block;background:var(--info-bg);color:var(--info-ink)}
@@ -983,8 +985,55 @@ function nameScore(p, toks, raw){
 // Ô Bệnh nhân cũ (Tiếp đón) và ô chọn nhanh (Khám bệnh) chỉ tìm theo tên và năm sinh; trang Bệnh nhân tìm được cả địa chỉ, SĐT, mã BN
 const nyCache = new WeakMap();
 function nameYearKey(p){ const src = (p.ten || '') + ' ' + (p.namSinh || ''), c = nyCache.get(p); if (c && c.s === src) return c.h; const h = norm(src); nyCache.set(p, {s: src, h}); return h; }
+// Tìm gần đúng (chỉ hai ô trên): gõ sai 1 ký tự, âm hay nhầm, gõ tắt chữ đầu. Kết quả gần đúng xếp sau kết quả khớp thật, có nhãn "gần đúng".
+// Âm hay nhầm (sau khi bỏ dấu): i/y, d/gi/v/r, s/x, ch/tr ở đầu chữ; n/ng, c/t ở cuối chữ (fin = false: chỉ đổi đầu chữ, dùng khi đang gõ dở)
+function phon(w, fin = true){
+  const x = w.replace(/y/g, 'i').replace(/^gi(?=[aeiou])/, 'z').replace(/^gi/, 'zi').replace(/^[dvr]/, 'z').replace(/^s/, 'x').replace(/^tr/, 'ch');
+  return fin ? x.replace(/ng$/, 'n').replace(/c$/, 't') : x;
+}
+function near1(a, b){ // lệch đúng 1 ký tự: thiếu, thừa, sai, hoặc đảo hai chữ cạnh nhau
+  if (a === b) return true;
+  const la = a.length, lb = b.length; if (Math.abs(la - lb) > 1) return false;
+  let i = 0; while (i < la && i < lb && a[i] === b[i]) i++;
+  if (la === lb) return a.slice(i + 1) === b.slice(i + 1) || (a[i] === b[i + 1] && a[i + 1] === b[i] && a.slice(i + 2) === b.slice(i + 2));
+  return la > lb ? a.slice(i + 1) === b.slice(i) : a.slice(i) === b.slice(i + 1);
+}
+const nearPre = (t, w) => near1(t, w) || [t.length - 1, t.length, t.length + 1].some(L => L < w.length && near1(t, w.slice(0, L))); // cả khi chữ đang gõ dở
+const GAN_MIN = 4, GAN_MAX = 20; // chữ từ 4 ký tự trở lên mới cho gõ sai 1 ký tự; hiện tối đa 20 người gần đúng nhất
+function nyInfo(p){ // khóa đã chuẩn hóa của từng bệnh nhân, giữ lại cho lần gõ sau
+  nameYearKey(p); const c = nyCache.get(p);
+  if (!c.w){ c.w = norm(p.ten).split(' ').filter(Boolean); c.pw = c.w.map(x => phon(x)); c.p0 = c.w.map(x => phon(x, false)); c.ini = c.w.map(x => x[0]).join(''); c.ns = String(p.namSinh || '').trim(); }
+  return c;
+}
+// điểm một chữ gõ với hồ sơ: 3 khớp thật, 2 âm hay nhầm hoặc gõ tắt, 1 sai 1 ký tự, 0 không khớp
+function ganTok(q, c, ini){
+  if (q.so) return c.ns.includes(q.t) ? 3 : 0;
+  let k = 0;
+  for (let i = 0; i < c.w.length; i++){
+    if (c.w[i].includes(q.t)) return 3;
+    if (k < 2 && (c.p0[i].startsWith(q.p0) || c.pw[i] === q.pf)) k = 2;
+    else if (!k && q.t.length >= GAN_MIN && ((c.w[i].length >= 3 && nearPre(q.t, c.w[i])) || (q.pf.length >= GAN_MIN && c.pw[i].length >= GAN_MIN && nearPre(q.pf, c.pw[i])))) k = 1;
+  }
+  return !k && ini && c.ini.startsWith(q.t) ? 2 : k;
+}
+let lastGan = new Set(); // các hồ sơ gần đúng của lần tìm vừa rồi, để gắn nhãn
+const isGan = p => lastGan.has(p);
+function searchGan(toks, skip){
+  const qs = toks.map(t => ({t, so: /^\d+$/.test(t), p0: phon(t, false), pf: phon(t)}));
+  const chu = qs.filter(q => !q.so); if (!chu.length) return [];
+  const ini = chu.length === 1 && chu[0].t.length >= 2 && chu[0].t.length <= 6; // gõ tắt: "nvh" hoặc "nvh 58"
+  const out = [];
+  for (const p of S.patients.values()){
+    if (skip.has(p)) continue;
+    const c = nyInfo(p); let sc = 0;
+    for (const q of qs){ const k = ganTok(q, c, ini); if (!k){ sc = -1; break; } sc += k; }
+    if (sc > 0) out.push({p, sc});
+  }
+  out.sort((x, y) => y.sc - x.sc || String(y.p.lanCuoi || '').localeCompare(String(x.p.lanCuoi || '')) || String(x.p.ten).localeCompare(String(y.p.ten), 'vi'));
+  return out.slice(0, GAN_MAX).map(x => x.p);
+}
 function searchPatients(q, limit=8, nameYear=false){
-  const n = norm(q); if (!n) return [];
+  const n = norm(q); if (!n){ lastGan = new Set(); return []; }
   const toks = n.split(' '), raw = lowVi(q).split(' ');
   const code = nameYear ? [] : findByCode(q), seen = new Set(code.map(p => p.ma)); // gõ đúng mã BN thì hồ sơ đó lên đầu
   const out = [];
@@ -995,7 +1044,10 @@ function searchPatients(q, limit=8, nameYear=false){
   }
   // tên khớp nhiều nhất lên trước (người chỉ trùng địa chỉ như "Phú Hòa" xuống sau), rồi mới tới người khám gần nhất
   out.sort((x,y) => y.sc[0]-x.sc[0] || y.sc[1]-x.sc[1] || y.sc[2]-x.sc[2] || String(y.p.lanCuoi||'').localeCompare(String(x.p.lanCuoi||'')) || String(x.p.ten).localeCompare(String(y.p.ten),'vi'));
-  return code.concat(out.map(x => x.p)).slice(0, limit);
+  const that = out.map(x => x.p);
+  const gan = nameYear ? searchGan(toks, new Set(that)) : [];
+  lastGan = new Set(gan);
+  return code.concat(that, gan).slice(0, limit);
 }
 const PFIELDS = [['ten','Họ tên *'],['namSinh','Năm sinh'],['diaChi','Địa chỉ'],['dienThoai','Điện thoại'],['luuY','Lưu ý'],['tienSu','Tiền sử'],['diUng','Dị ứng']];
 function rTiepDon(){
@@ -1260,13 +1312,14 @@ function editPatientModal(ma, visit){
 // Vẽ dần từng đợt khi cuộn xuống (hoặc bấm mũi tên xuống) để gõ vẫn nhanh dù trùng cả nghìn hồ sơ.
 // find(chữ gõ) → danh sách đã xếp; line(p) → HTML một dòng; pick(p) khi chọn; none: chữ hiện khi không có ai
 const AC_STEP = 60;
-const patItem = (p, tag) => `<div><b>${esc(p.ten)}</b> <span class="m">${esc(patientLine(p))}</span>${tag || ''}</div><div class="m">${esc(p.ma)}${p.lanCuoi ? ' · ' + viDate(p.lanCuoi) : ''}</div>`;
+const patItem = (p, tag) => `<div><b>${esc(p.ten)}</b> <span class="m">${esc(patientLine(p))}</span>${tag || ''}</div><div class="m">${esc(p.ma)}${p.lanCuoi ? ' · ' + viDate(p.lanCuoi) : ''}${isGan(p) ? '<div class="gan-r"><span class="tag gan" title="Không khớp hẳn: gõ sai 1 ký tự, âm hay nhầm hoặc gõ tắt chữ đầu">gần đúng</span></div>' : ''}</div>`;
 function bindPatientAc(q, ac, {find, line, pick, none}){
   let res = [], idx = 0, shown = 0;
   const more = n => { const to = Math.min(res.length, shown + n); let h = ''; for (let i = shown; i < to; i++) h += `<div class="ac-it${i === idx ? ' on' : ''}" data-i="${i}">${line(res[i])}</div>`; if (h) ac.insertAdjacentHTML('beforeend', h); shown = to; };
   const draw = () => {
     const t = q.value.trim(); shown = 0;
-    ac.innerHTML = res.length ? `<div class="ac-n">${res.length} bệnh nhân phù hợp</div>` : t ? `<div class="ac-it"><span class="m">${none}</span></div>` : '';
+    const g = res.filter(isGan).length, n = res.length - g;
+    ac.innerHTML = res.length ? `<div class="ac-n">${n ? `${n} bệnh nhân phù hợp` : 'Không có ai khớp hẳn'}${g ? `, ${g} gần đúng` : ''}</div>` : t ? `<div class="ac-it"><span class="m">${none}</span></div>` : '';
     ac.scrollTop = 0; more(AC_STEP); ac.classList.toggle('show', !!t);
   };
   const go = i => { // chuyển dòng đang chọn bằng phím mũi tên, cuộn theo cho thấy dòng đó
