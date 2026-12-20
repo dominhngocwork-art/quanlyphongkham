@@ -71,6 +71,13 @@ select:focus,input:focus,textarea:focus{outline:2px solid var(--accent);outline-
 /* tab Thuốc: hai mục nhỏ Danh mục thuốc / Thống kê thuốc */
 .th-seg{margin-bottom:12px}
 .th-seg .seg button{font-size:14px;padding:8px 16px}
+.bw-ctl{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:10px}
+.bw-ctl select{width:auto;min-width:0;max-width:100%}
+.bw-days{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.bw-days button{border:1px solid var(--border);background:var(--surface);border-radius:999px;padding:4px 11px;font-size:12.5px;cursor:pointer;color:var(--text-2)}
+.bw-days button.on{background:var(--text);border-color:var(--text);color:var(--surface)}
+.bw-days button:disabled{opacity:.45;cursor:default}
+.bw-sum{margin-bottom:8px;min-height:1em}
 /* Thống kê thuốc theo tuần: cột tên thuốc và hàng tiêu đề cố định khi cuộn */
 .tt-wrap{overflow:auto;max-height:calc(100vh - 240px);min-height:200px;border:1px solid var(--border);border-radius:10px;background:var(--surface)}
 .tt{border-collapse:separate;border-spacing:0;width:max-content;min-width:100%}
@@ -2878,13 +2885,62 @@ function exportDay(vs, usage){
 }
 
 /* ================= BỆNH NHÂN ================= */
+// Tab Bệnh nhân có hai tab phụ: Hồ sơ bệnh nhân, Khám theo tuần (ai vào được tab Bệnh nhân cũng xem được)
+const bnSegHTML = () => `<div class="th-seg"><div class="seg" id="bnSeg" role="tablist"><button data-v="hs" class="${S.bnView !== 'tuan' ? 'on' : ''}">Hồ sơ bệnh nhân</button><button data-v="tuan" class="${S.bnView === 'tuan' ? 'on' : ''}">Khám theo tuần</button></div></div>`;
+function bindBnSeg(){ $$('#bnSeg button').forEach(b => b.onclick = () => { if ((S.bnView === 'tuan' ? 'tuan' : 'hs') === b.dataset.v) return; S.bnView = b.dataset.v; rBenhNhan(); }); }
+// Khám theo tuần: dựng từ p.lk của từng hồ sơ (chỉ có lượt đã khám xong: chờ soạn, đã xong), không đọc lượt khám của ngày khác
+function bnWeekIndex(){
+  const m = new Map(), wk = new Map();
+  for (const p of S.patients.values()) for (const r of (Array.isArray(p.lk) ? p.lk : [])){
+    const d = String(r).slice(0, 10); if (!/^\d{4}-\d\d-\d\d$/.test(d)) continue;
+    let w = wk.get(d); if (!w) wk.set(d, w = weekStart(d));
+    let a = m.get(w); if (!a) m.set(w, a = []); a.push({ngay: d, p});
+  }
+  return m;
+}
+const THU_N = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
+const thuN = d => THU_N[dOf(d).getDay()];
+const bwRange = w => `T2 ${viDate(w).slice(0, 5)} – CN ${viDate(addD(w, 6))}`;
+const LOAI_TEN = {moi: 'Mới', tk: 'Tái khám', cu: 'Cũ'};
+function rBnTuan(el){
+  const idx = bnWeekIndex(), cur = weekStart(todayStr());
+  const w = S.bnWeek = S.bnWeek && S.bnWeek <= cur ? weekStart(S.bnWeek) : cur;
+  const ws = [...new Set([...idx.keys(), cur, w])].filter(x => x <= cur).sort().reverse();
+  const all = (idx.get(w) || []).slice().sort((a, b) => a.ngay.localeCompare(b.ngay) || String(a.p.ten).localeCompare(String(b.p.ten), 'vi') || String(a.p.ma).localeCompare(String(b.p.ma)));
+  const days = [0, 1, 2, 3, 4, 5, 6].map(i => addD(w, i)), per = new Map(days.map(d => [d, 0]));
+  all.forEach(x => { if (per.has(x.ngay)) per.set(x.ngay, per.get(x.ngay) + 1); });
+  const f = S.bnDay && per.has(S.bnDay) && per.get(S.bnDay) ? S.bnDay : '';
+  const rows = (f ? all.filter(x => x.ngay === f) : all).map(x => Object.assign({loai: loaiBN(prevVisits(x.p.ma, x.ngay))}, x));
+  const lo = {moi: 0, tk: 0, cu: 0}; rows.forEach(x => lo[x.loai]++);
+  const nBN = new Set(rows.map(x => x.p.ma)).size, ago = dayDiff(w, cur) / 7;
+  el.innerHTML = bnSegHTML() + `<div class="card"><h2>Bệnh nhân khám theo tuần <span class="hint">thứ Hai đến Chủ nhật</span><span class="sp"></span><button class="btn sm" id="bwEx" ${S.dl && rows.length ? '' : 'disabled'}>⬇ Xuất Excel</button></h2>
+    <div class="bw-ctl"><button class="btn sm" id="bwPrev">‹ Tuần trước</button>
+      <select id="bwSel" aria-label="Chọn tuần">${ws.map(x => `<option value="${x}" ${x === w ? 'selected' : ''}>${bwRange(x)}${x === cur ? ' (tuần này)' : x === addD(cur, -7) ? ' (tuần trước)' : ''} · ${fmt((idx.get(x) || []).length)} lượt</option>`).join('')}</select>
+      <button class="btn sm" id="bwNext" ${w < cur ? '' : 'disabled'}>Tuần sau ›</button>${w < cur ? '<button class="btn sm" id="bwNow">Tuần này</button>' : ''}</div>
+    <div class="bw-days" role="tablist" aria-label="Lọc theo ngày"><button data-d="" class="${f ? '' : 'on'}">Cả tuần (${fmt(all.length)})</button>${days.map(d => `<button data-d="${d}" class="${f === d ? 'on' : ''}" ${per.get(d) ? '' : 'disabled'}>${thuN(d)} ${viDate(d).slice(0, 5)} (${fmt(per.get(d))})</button>`).join('')}</div>
+    <div class="sm bw-sum">${rows.length ? `<b>${fmt(rows.length)}</b> lượt khám · <b>${fmt(nBN)}</b> bệnh nhân · mới ${fmt(lo.moi)} · tái khám ${fmt(lo.tk)} · cũ ${fmt(lo.cu)}` : ''}</div>
+    ${rows.length ? `<div class="scroll tall"><table id="bwTbl"><thead><tr><th>Ngày khám</th><th>Mã BN</th><th>Họ tên</th><th>NS</th><th>Địa chỉ</th><th>Điện thoại</th><th>Loại</th><th class="r">Số lần khám</th></tr></thead><tbody>
+    ${rows.map(x => `<tr class="click" data-m="${esc(x.p.ma)}"><td class="nw">${thuN(x.ngay)} ${viDate(x.ngay).slice(0, 5)}</td><td class="sm num">${esc(x.p.ma)}</td><td><b>${esc(x.p.ten)}</b></td><td class="num">${esc(x.p.namSinh)}</td><td class="sm">${esc(x.p.diaChi)}</td><td class="num sm">${esc(x.p.dienThoai)}</td><td class="sm">${x.loai === 'moi' ? '<span class="tag new" style="margin:0">Mới</span>' : LOAI_TEN[x.loai]}</td><td class="r num">${(x.p.lk || []).length}</td></tr>`).join('')}</tbody></table></div>`
+    : `<div class="empty"><h3>${ago ? 'Không có lượt khám nào trong tuần' : 'Tuần này chưa có lượt khám nào'}</h3><p>${bwRange(w)}</p></div>`}
+    <div class="sm" style="margin-top:8px">Chỉ tính lượt đã khám xong (chờ soạn, đã xong). Bấm một dòng để xem hồ sơ.</div></div>`;
+  bindBnSeg();
+  const go = x => { S.bnWeek = x; S.bnDay = ''; rBenhNhan(); };
+  $('#bwPrev').onclick = () => go(addD(w, -7));
+  const nx = $('#bwNext'); if (nx) nx.onclick = () => go(addD(w, 7));
+  const now = $('#bwNow'); if (now) now.onclick = () => go(cur);
+  $('#bwSel').onchange = e => go(e.target.value);
+  $$('#v-benh-nhan .bw-days button').forEach(b => b.onclick = () => { S.bnDay = b.dataset.d; rBenhNhan(); });
+  $$('#bwTbl tr[data-m]').forEach(tr => tr.onclick = () => patientModal(tr.dataset.m));
+  $('#bwEx').onclick = () => { if (!S.dl || !needX()) return; const a = [['Ngày khám', 'Thứ', 'Mã BN', 'Tên', 'Năm sinh', 'Địa chỉ', 'Điện thoại', 'Loại', 'Số lần khám']]; rows.forEach(x => a.push([viDate(x.ngay), thuN(x.ngay), x.p.ma, x.p.ten, x.p.namSinh, x.p.diaChi, x.p.dienThoai, LOAI_TEN[x.loai], (x.p.lk || []).length])); const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(a), 'Kham theo tuan'); saveWb(`Benh-nhan-tuan-${w}${f ? '-' + f : ''}.xlsx`, wb); };
+}
 function rBenhNhan(){
   const el = $('#v-benh-nhan');
+  if (S.bnView === 'tuan'){ rBnTuan(el); return; }
   const q = S.bnSearch; const all = q ? searchPatients(q, 100000) : [...S.patients.values()].sort((a,b) => String(b.ma).localeCompare(String(a.ma)));
   const per = 50, pages = Math.max(1, Math.ceil(all.length/per)); S.bnPage = Math.min(S.bnPage, pages-1);
   const list = all.slice(S.bnPage*per, S.bnPage*per+per);
   const adm = isAdmin(); const dups = adm ? dupGroups() : []; const badPh = adm ? phonesToFix() : [];
-  el.innerHTML = `<div class="card"><h2>Hồ sơ bệnh nhân <span class="hint">${fmt(S.patients.size)} bệnh nhân</span><span class="sp"></span>${dups.length?`<button class="btn sm" id="bnDup" title="Các hồ sơ cùng tên và năm sinh (hoặc cùng tên và SĐT)">Hồ sơ trùng (${dups.length})</button>`:''}${badPh.length?`<button class="btn sm" id="bnPh" title="Số điện thoại 9 chữ số bị mất số 0 đầu khi chuyển từ Google Sheets">SĐT thiếu số 0 (${badPh.length})</button>`:''}<button class="btn sm" id="bnEx" ${S.dl?'':'disabled'}>⬇ Xuất Excel</button></h2>
+  el.innerHTML = bnSegHTML() + `<div class="card"><h2>Hồ sơ bệnh nhân <span class="hint">${fmt(S.patients.size)} bệnh nhân</span><span class="sp"></span>${dups.length?`<button class="btn sm" id="bnDup" title="Các hồ sơ cùng tên và năm sinh (hoặc cùng tên và SĐT)">Hồ sơ trùng (${dups.length})</button>`:''}${badPh.length?`<button class="btn sm" id="bnPh" title="Số điện thoại 9 chữ số bị mất số 0 đầu khi chuyển từ Google Sheets">SĐT thiếu số 0 (${badPh.length})</button>`:''}<button class="btn sm" id="bnEx" ${S.dl?'':'disabled'}>⬇ Xuất Excel</button></h2>
     <input type="search" id="bnQ" placeholder="Tìm theo tên, năm sinh, địa chỉ, SĐT, mã BN…" value="${esc(q)}" style="margin-bottom:10px">
     ${list.length ? `<div class="scroll"><table><thead><tr><th>Mã BN</th><th>Họ tên</th><th>NS</th><th>Địa chỉ</th><th>Điện thoại</th><th>Tiền sử</th><th>Dị ứng</th><th class="r">Số lần khám</th><th>Gần nhất</th></tr></thead><tbody>
     ${list.map(p => `<tr class="click" data-m="${esc(p.ma)}"><td class="sm num">${esc(p.ma)}</td><td><b>${esc(p.ten)}</b></td><td class="num">${esc(p.namSinh)}</td><td class="sm">${esc(p.diaChi)}</td><td class="num sm">${esc(p.dienThoai)}</td><td class="sm">${esc(p.tienSu)}</td><td class="sm">${esc(p.diUng)}</td><td class="r num">${(p.lk||[]).length}</td><td class="num sm">${p.lanCuoi?viDate(p.lanCuoi):''}</td></tr>`).join('')}</tbody></table></div>
@@ -2892,6 +2948,7 @@ function rBenhNhan(){
     : `<div class="empty"><h3>${S.patients.size?'Không tìm thấy':'Chưa có hồ sơ bệnh nhân'}</h3><p>${S.patients.size?'Thử từ khóa khác.':'Bệnh nhân được tạo khi phát số ở mục Tiếp đón, hoặc nhập từ Google Sheets cũ ở mục Cài đặt.'}</p></div>`}</div>`;
   const qi = $('#bnQ'); qi.oninput = () => { S.bnSearch = qi.value; S.bnPage = 0; clearTimeout(qi._t); qi._t = setTimeout(()=>{ rBenhNhan(); const n=$('#bnQ'); n.focus(); n.setSelectionRange(n.value.length,n.value.length); }, 250); };
   $$('#v-benh-nhan tr[data-m]').forEach(tr => tr.onclick = () => patientModal(tr.dataset.m));
+  bindBnSeg();
   const bd = $('#bnDup'); if (bd) bd.onclick = dupListModal;
   const bp = $('#bnPh'); if (bp) bp.onclick = fixPhonesAsk;
   const pv = $('#bnPrev'), nx = $('#bnNext'); if (pv) pv.onclick = () => { S.bnPage--; rBenhNhan(); }; if (nx) nx.onclick = () => { S.bnPage++; rBenhNhan(); };
