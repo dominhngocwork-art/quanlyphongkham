@@ -2769,15 +2769,17 @@ function drugUsage(visits){
   for (const v of visits) for (const l of (v.thuoc||[])){ if (/^kham benh$/.test(norm(l.ten))) continue; const k = canonName(l.ten); const o = m.get(k) || {ten:k, sl:0, tien:0, n:0}; o.sl += +l.sl||0; o.tien += +l.tien||0; o.n++; m.set(k,o); }
   return [...m.values()].sort((a,b) => b.sl - a.sl);
 }
+function daVao(v){ const t = v.trangThai || 'xong'; return t === 'cho-soan' || t === 'xong'; } // đã khám xong: chờ soạn hoặc đã xong
 function rTrongNgay(){
   const el = $('#v-trong-ngay'); const vs = S.visits;
   const billed = vs.filter(v => v.trangThai==='cho-soan' || v.trangThai==='xong');
   const total = billed.reduce((a,v)=>a+(+v.tongTien||0),0);
   const usage = drugUsage(billed);
   const cnt = s => vs.filter(v => v.trangThai===s).length;
-  const lo = demLoai(vs.map(v => prevVisits(v.maBN, v.ngay)));
+  const da = vs.filter(daVao); // chỉ tính chờ soạn và đã xong, không tính đang chờ, đang khám
+  const lo = demLoai(da.map(v => prevVisits(v.maBN, v.ngay)));
   el.innerHTML = `<div class="tiles">
-    <div class="card tile"><div class="lab">Số bệnh nhân</div><div class="val num">${fmt(vs.length)}</div><div class="note">${esc(dayName(S.day))} ${viDate(S.day)}</div></div>
+    <div class="card tile" id="tnSo" title="Chỉ tính bệnh nhân chờ soạn và đã xong, không tính đang chờ và đang khám"><div class="lab">Số bệnh nhân</div><div class="val num">${fmt(da.length)}</div><div class="note">${esc(dayName(S.day))} ${viDate(S.day)}</div>${vs.length > da.length ? `<div class="note">chưa tính ${[['đang chờ', 'cho-kham'], ['đang khám', 'dang-kham']].filter(([, k]) => cnt(k)).map(([t, k]) => `${fmt(cnt(k))} ${t}`).join(', ')}</div>` : ''}</div>
     <div class="card tile"><div class="lab">Tổng tiền</div><div class="val num">${fmt(total)} <small>₫</small></div></div>
     <div class="card tile"><div class="lab">Tiến độ</div><ul class="tile-st">${[['Đang chờ', 'cho-kham'], ['Đang khám', 'dang-kham'], ['Chờ soạn', 'cho-soan'], ['Đã xong', 'xong']].map(([t, k]) => `<li><span>${t}</span><b class="num${cnt(k) ? '' : ' z'}">(${fmt(cnt(k))})</b></li>`).join('')}</ul></div>
     <div class="card tile" id="tnMoi"><div class="lab">Bệnh nhân mới</div><div class="val num">${fmt(lo.moi)}</div><div class="note">khám lần đầu</div></div>
@@ -3225,7 +3227,7 @@ function wkData(weeks){
     const c = {w, moi: 0, tk: 0, cu: 0, tong: 0, ngay: 0};
     for (let i = 0; i < 7; i++){
       const d = addD(w, i); if (!days.has(d)) continue;
-      const vs = wkLive(d) ? S.visits : (tkCache.get(d) || []); if (!vs.length) continue;
+      const vs = (wkLive(d) ? S.visits : (tkCache.get(d) || [])).filter(daVao); if (!vs.length) continue;
       c.ngay++; vs.forEach(v => { c[loaiBN(prevVisits(v.maBN, d))]++; c.tong++; });
     }
     return c;
