@@ -72,7 +72,9 @@ select:focus,input:focus,textarea:focus{outline:2px solid var(--accent);outline-
 .th-seg{margin-bottom:12px}
 .th-seg .seg button{font-size:14px;padding:8px 16px}
 .tag.mp-tag{background:var(--ok-bg);color:var(--ok-ink);font-weight:600}
-.flag.mp-day{margin-bottom:12px;background:var(--ok-bg);color:var(--ok-ink);border-color:transparent}
+.flag.mp-day{margin-bottom:12px;background:var(--ok-bg);color:var(--ok-ink);border-color:transparent;display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}
+.flag.mp-day>span{flex:1 1 320px}.flag.mp-day .btn{color:var(--text)}
+.flag.mp-day.kt{background:var(--surface-2);color:var(--text);border-color:var(--border)}
 .dm-seg{margin-right:8px}
 .mp-note{margin-top:-6px;color:var(--ok-ink)}
 .mp-add{gap:8px;margin-bottom:10px}.mp-add input{width:auto}
@@ -933,7 +935,9 @@ const BA_TABS = ['benh-an', 'bac-si'];
 const baOn = () => !!S.settings.baBat;
 // Ngày khám miễn phí (Cài đặt): Khám bệnh dùng danh mục thuốc khám miễn phí riêng (mục có mp: true) và toa mới tích sẵn "Miễn phí"
 const isFreeDay = d => (S.settings.ngayMP || []).includes(d);
-const catNow = (d = S.day) => { const mp = isFreeDay(d); return S.drugs.filter(t => !!t.mp === mp); };
+const catNow = (d = S.day) => { const mp = examFree(d); return S.drugs.filter(t => !!t.mp === mp); };
+// Bệnh nhân đang mở ở Khám bệnh có khám theo diện miễn phí không: ngày miễn phí, trừ khi bác sĩ đã chuyển người đó sang khám thường (khamThuong)
+const examFree = (day = S.day) => isFreeDay(day) && !(S.draft && S.draft.khamThuong);
 const DM_MP = 'Danh mục thuốc khám miễn phí';
 function syncBaOn(){
   if (S._baOn === baOn()) return; S._baOn = baOn();
@@ -1448,7 +1452,7 @@ function khQueueHTML(){
 // Danh mục thuốc ở cột bên: bấm để thêm nhanh vào toa đang kê
 function khDmHTML(){
   const cat = catNow();
-  if (!cat.length) return isFreeDay(S.day) ? `<div class="sm">${DM_MP} đang trống. Thêm ở tab Thuốc (chọn “Khám miễn phí”), hoặc gõ tên thuốc khi kê.</div>` : '<div class="sm">Danh mục thuốc đang trống.</div>';
+  if (!cat.length) return examFree() ? `<div class="sm">${DM_MP} đang trống. Thêm ở tab Thuốc (chọn “Khám miễn phí”), hoặc gõ tên thuốc khi kê.</div>` : '<div class="sm">Danh mục thuốc đang trống.</div>';
   const inRx = new Set((S.draft ? S.draft.thuoc : []).map(l => l.thuocId).filter(Boolean));
   const groups = new Map(); cat.forEach(t => { const g = drugGroup(t); if (!groups.has(g)) groups.set(g, []); groups.get(g).push(t); });
   return [...groups.entries()].map(([g, arr]) => `<div class="g">${esc(g)}</div>` + arr.map(t => `<div class="it${inRx.has(t.id)?' on':''}" data-dm="${esc(t.id)}" title="${esc([t.cachDung, t.buoi, t.moiLan, t.soNgay ? t.soNgay + ' ngày' : ''].filter(Boolean).join(' · '))}"><span>${esc(t.ten)}</span>${t.het?'<span class="tag red">hết</span>':''}<span class="m num">${fmtQ(t.sl)}</span><span class="p num">${fmt(+t.tien || (+t.sl||0)*(+t.donGia||0))}đ</span></div>`).join('')).join('');
@@ -1527,11 +1531,36 @@ function rKham(){
     <div class="kh-side"><div class="card kh-q">
       <div class="field"><label for="khBS">Bác sĩ khám</label><select id="khBS"><option value="">— Chọn bác sĩ —</option>${docs.map(d => `<option ${d===S.bacSi?'selected':''}>${esc(d)}</option>`).join('')}${S.bacSi && !docs.includes(S.bacSi)?`<option selected>${esc(S.bacSi)}</option>`:''}</select></div>
       <div id="khQueue">${khQueueHTML()}</div></div>
-      <div class="card kh-dm"><h2>${isFreeDay(S.day) ? 'Danh mục khám miễn phí' : 'Danh mục thuốc'} <span class="hint">chọn nhanh</span></h2><div class="kh-dml" id="khDm">${khDmHTML()}</div></div></div>
+      <div class="card kh-dm"><h2>${examFree() ? 'Danh mục khám miễn phí' : 'Danh mục thuốc'} <span class="hint">chọn nhanh</span></h2><div class="kh-dml" id="khDm">${khDmHTML()}</div></div></div>
     <div id="khMain">${khMainHTML()}</div></div>`;
-  if (isFreeDay(S.day)) el.insertAdjacentHTML('afterbegin', `<div class="flag mp-day" id="khMpDay"><b>${S.day === todayStr() ? 'Hôm nay' : 'Ngày ' + viDate(S.day)} là ngày khám miễn phí.</b> Kê từ ${DM_MP}; toa mới tích sẵn “Miễn phí” (bỏ tích nếu cần thu tiền).</div>`);
+  if (isFreeDay(S.day) && !S.draft) el.insertAdjacentHTML('afterbegin', khMpHTML()); // đang mở bệnh nhân thì dòng này nằm trong khung Khám & kê đơn
   $('#khBS').onchange = e => { S.bacSi = e.target.value; lsSet(lsK('pk-bacsi'), S.bacSi); };
+  const sw = $('#khMpSw'); if (sw) sw.onclick = khMpSwitch;
   bindKhQueue(); bindKhDm(); bindKhMain();
+}
+// Dòng báo ngày khám miễn phí: ở đầu Khám bệnh khi chưa mở ai, trong khung Khám & kê đơn khi đang mở bệnh nhân, kèm nút chuyển riêng bệnh nhân đang mở sang khám thường (và chuyển lại)
+function khMpHTML(){
+  const d = S.draft, day = S.day === todayStr() ? 'Hôm nay' : 'Ngày ' + viDate(S.day);
+  if (d && d.khamThuong) return `<div class="flag mp-day kt" id="khMpDay"><span><b>Bệnh nhân này đang khám thường.</b> Kê từ Danh mục thuốc thường, có tính tiền. Các bệnh nhân khác vẫn khám miễn phí.</span><button class="btn sm" id="khMpSw">Chuyển lại khám miễn phí</button></div>`;
+  return `<div class="flag mp-day" id="khMpDay"><span><b>${day} là ngày khám miễn phí.</b> Kê từ ${DM_MP}; toa mới tích sẵn “Miễn phí”. ${d ? '' : 'Muốn khám thường cho ai thì mở bệnh nhân đó rồi bấm “Chuyển sang khám thường” trong khung Khám & kê đơn.'}</span>${d ? '<button class="btn sm" id="khMpSw" title="Chỉ áp dụng cho bệnh nhân đang mở: dùng danh mục thuốc thường và tính tiền">Chuyển sang khám thường</button>' : ''}</div>`;
+}
+// Đổi danh mục thuốc và ô Miễn phí của toa đang kê. Thuốc đã kê được giữ, tính lại giá theo danh mục mới;
+// giá bác sĩ đã sửa tay, hoặc thuốc không có trong danh mục mới, thì giữ giá đang có và báo lại
+function khMpSwitch(){
+  const d = S.draft; if (!d) return;
+  const lines = d.thuoc.filter(l => String(l.ten||'').trim() && !isFeeLine(l)), was = lines.map(reuseLine);
+  d.khamThuong = !d.khamThuong; d.mienPhi = !d.khamThuong;
+  const keep = [], het = [];
+  lines.forEach((l, i) => {
+    const o = was[i], n = reuseLine(l);
+    if (n.cat && n.cat.het) het.push(l.ten);
+    const auto = o.cat && +l.donGia === o.line.donGia && +l.tien === o.line.tien;
+    if (n.cat) l.thuocId = n.cat.id;
+    if (n.cat && auto) Object.assign(l, {donGia: n.line.donGia, tien: n.line.tien, tienSua: n.line.tienSua});
+    else keep.push(l.ten);
+  });
+  bpClose(); rKham();
+  toast((d.khamThuong ? 'Đã chuyển sang khám thường: dùng danh mục thuốc thường, có tính tiền.' : 'Đã chuyển lại khám miễn phí.') + (keep.length ? ` Giữ giá đang có, bạn xem lại: ${keep.join(', ')}.` : '') + (het.length ? ` Đang hết: ${het.join(', ')}.` : ''), !!(keep.length || het.length));
 }
 function khMainHTML(){
   const d = S.draft;
@@ -1543,6 +1572,7 @@ function khMainHTML(){
   <div class="card">
     <div class="kh-rxh"><h2>Khám & kê đơn</h2>${dxBox(Object.assign({}, v, {id: d.id, ngay: d.ngay}))}<button class="btn" id="khPrint" title="In toa thuốc đang kê (theo mẫu Toa thuốc)">🖨 In toa</button><button class="btn" id="khSave">Lưu tạm</button><button class="btn primary big" id="khSend">${v.gioGui || v.trangThai==='cho-soan' || v.trangThai==='xong' ? 'Gửi lại toa đã sửa' : 'Gửi soạn thuốc'}</button></div>
     <div class="sm bad" id="khErr" style="text-align:right"></div>
+    ${isFreeDay(S.day) ? khMpHTML() : ''}
     <div class="f2"><div class="field"><label for="khCD">Chẩn đoán</label><input type="text" id="khCD" value="${esc(d.chanDoan)}"></div>
     <div class="field"><label for="khGC">Ghi chú</label><input type="text" id="khGC" value="${esc(d.ghiChu)}"></div></div>
     <div class="rx-top"><div class="field ac"><label for="khAdd">Thêm thuốc / dịch vụ</label><input type="search" id="khAdd" autocomplete="off"><div class="ac-list" id="khAc"></div></div><label class="check w2${d.haiTuan ? ' on' : ''}" title="Tích: mọi thuốc uống thành 14 ngày, số lượng và tiền tự tính lại. Bỏ tích: trở lại số ngày cũ."><input type="checkbox" id="kh2w"${d.haiTuan ? ' checked' : ''}> Lấy thuốc 2 tuần</label></div>
@@ -1869,7 +1899,8 @@ async function openExam(id){
   else { const last = lsGet('pk-phuthu-on'); S.draft.ptOn = last == null ? !!S.settings.phuThuMacDinh : last === '1'; S.draft.ptTien = +S.settings.phuThu || 0; S.draft.ptLyDo = ''; }
   S.draft.phuThu = S.draft.ptOn ? S.draft.ptTien : 0;
   S.draft.gtOn = +v.giamTien > 0; S.draft.gtTien = +v.giamTien || 0; S.draft.gtLyDo = v.giamTienLyDo || ''; S.draft.giamTien = S.draft.gtOn ? S.draft.gtTien : 0;
-  S.draft.mienPhi = v.mienPhi != null ? !!v.mienPhi : isFreeDay(v.ngay) && !(v.thuoc && v.thuoc.length); // toa đã lưu thì giữ như đã lưu
+  S.draft.khamThuong = !!v.khamThuong;
+  S.draft.mienPhi = v.mienPhi != null ? !!v.mienPhi : isFreeDay(v.ngay) && !v.khamThuong && !(v.thuoc && v.thuoc.length); // toa đã lưu thì giữ như đã lưu
   if (v.trangThai === 'cho-kham'){ try { await patchVisit(v, {trangThai:'dang-kham', bacSi:S.bacSi, gioKham:new Date().toISOString()}); } catch(e){ toast(errMsg(e)); } }
   rKham(); window.scrollTo({top:0, behavior:'smooth'});
   if (feeAdded) toast('Toa này chưa có dòng Khám bệnh nên đã thêm sẵn ' + money(phiKham()) + ' ở đầu toa.', true);
@@ -1907,6 +1938,7 @@ async function saveExam(send){
   if (send && !d.thuoc.length){ $('#khErr').textContent = 'Toa chưa có dòng nào.'; return; }
   const tongTien = rxTotalOf(d);
   const patch = { phuThu: +d.phuThu||0, phuThuLyDo: d.phuThu ? String(d.ptLyDo||'').trim() : '', giamTien: +d.giamTien||0, giamTienLyDo: d.giamTien ? String(d.gtLyDo||'').trim() : '', mienPhi: !!d.mienPhi, chanDoan:d.chanDoan.trim(), ghiChu:d.ghiChu.trim(), thuoc:d.thuoc, tongTien, haiTuan: !!d.haiTuan, tuVan: dvClean(d.tuVan), vltl: dvClean(d.vltl), bacSi:S.bacSi || v.bacSi || '', gioKham: v.gioKham || new Date().toISOString() };
+  if (d.khamThuong || v.khamThuong) patch.khamThuong = !!d.khamThuong; // khám thường trong ngày khám miễn phí
   if (send){
     // Toa đã gửi rồi mà bác sĩ sửa và gửi lại -> báo quầy thuốc "đã sửa lần 2, 3…" (như trạng thái "Soạn thuốc, đã sửa lần 2" của Sheets cũ)
     const now = new Date().toISOString(); const resend = !!(v.gioGui || v.trangThai === 'cho-soan' || v.trangThai === 'xong');
@@ -1919,7 +1951,7 @@ async function saveExam(send){
   try {
     await patchVisit(v, patch);
     S.histCache.delete(`${v.ngay}/${v.id}`);
-    if (send){ await linkVisitToPatient(Object.assign({}, v, patch)); baEnsure(Object.assign({}, v, patch)); const mpd = isFreeDay(v.ngay), ad = await addNewDrugsToCatalog(patch.thuoc, mpd), dmT = mpd ? DM_MP : 'Danh mục thuốc';
+    if (send){ await linkVisitToPatient(Object.assign({}, v, patch)); baEnsure(Object.assign({}, v, patch)); const mpd = examFree(v.ngay), ad = await addNewDrugsToCatalog(patch.thuoc, mpd), dmT = mpd ? DM_MP : 'Danh mục thuốc';
       toast(`${patch.suaLan ? 'Đã gửi lại toa sửa lần ' + patch.suaLan : 'Đã gửi soạn thuốc'}: ${pad(v.stt,3)} ${v.ten} — ${money(tongTien)}${ad.n ? ` · đã thêm ${ad.n} mục mới vào ${dmT}` : ''}${ad.denied ? ` · ${ad.denied} mục mới chưa vào ${dmT} (tài khoản chưa có quyền mục này)` : ''}${ad.fail ? ` · ${ad.fail} mục mới chưa thêm được vào ${dmT}` : ''}`, !!(ad.n || ad.denied || ad.fail)); S.draft = null; S.selKham = null; rKham();
       const nx = S.visits.find(x => x.trangThai === 'cho-kham'); if (nx) setTimeout(()=>{ $$('#khQueue [data-v]').find(q => q.dataset.v === nx.id)?.classList.add('on'); }, 50);
     } else toast('Đã lưu tạm.');
@@ -3543,7 +3575,7 @@ function rCaiDat(){
     <p class="sm" style="margin-top:0">Dòng “Bệnh viện” trên mẫu in là tên phòng khám. Tài khoản nhân viên cần được tích mục “Bệnh án điện tử” ở phần phân quyền mới thấy tab này.</p>
     <div class="actions"><button class="btn" id="cBaTest">🖨 In thử bệnh án mẫu</button><button class="btn primary" id="cSave3">Lưu</button></div></div>
   <div class="card" id="cMpCard"><h2>Ngày khám miễn phí <span class="hint">bấm là lưu ngay</span></h2>
-    <p class="sm" style="margin-top:-4px">Vào những ngày này, Khám bệnh dùng <b>${DM_MP}</b> riêng (sửa ở tab Thuốc, chọn “Khám miễn phí”) và toa mới tích sẵn ô “Miễn phí”; bác sĩ vẫn bỏ tích được.</p>
+    <p class="sm" style="margin-top:-4px">Vào những ngày này, Khám bệnh dùng <b>${DM_MP}</b> riêng (sửa ở tab Thuốc, chọn “Khám miễn phí”) và toa mới tích sẵn ô “Miễn phí”; bác sĩ vẫn bỏ tích được, hoặc bấm “Chuyển sang khám thường” cho từng bệnh nhân.</p>
     <div class="row mp-add"><input type="date" id="cMpD" value="${todayStr()}" aria-label="Ngày khám miễn phí"><button class="btn" id="cMpAdd">＋ Thêm ngày</button></div>
     <div id="cMpList">${mpDaysHTML()}</div>
     <div class="actions" style="justify-content:flex-start"><button class="btn" id="cMpDm">Sửa ${DM_MP.toLowerCase()} (${S.drugs.filter(t => t.mp).length} mẫu kê)</button></div></div>
