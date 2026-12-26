@@ -71,6 +71,20 @@ select:focus,input:focus,textarea:focus{outline:2px solid var(--accent);outline-
 /* tab Thuốc: hai mục nhỏ Danh mục thuốc / Thống kê thuốc */
 .th-seg{margin-bottom:12px}
 .th-seg .seg button{font-size:14px;padding:8px 16px}
+.tag.mp-tag{background:var(--ok-bg);color:var(--ok-ink);font-weight:600}
+.flag.mp-day{margin-bottom:12px;background:var(--ok-bg);color:var(--ok-ink);border-color:transparent}
+.dm-seg{margin-right:8px}
+.mp-note{margin-top:-6px;color:var(--ok-ink)}
+.mp-add{gap:8px;margin-bottom:10px}.mp-add input{width:auto}
+.mp-chips{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 6px}
+.mp-chip{display:inline-flex;align-items:center;gap:6px;padding:3px 4px 3px 10px;border-radius:999px;background:var(--ok-bg);color:var(--ok-ink);font-size:12.5px}
+.mp-chip.past{background:var(--surface-3);color:var(--text-2)}
+.mp-chip button{border:0;background:transparent;color:inherit;cursor:pointer;font-size:12px;padding:0 5px;border-radius:999px;line-height:18px}
+.mp-chip button:hover{background:rgba(0,0,0,.08)}
+.mp-past summary{cursor:pointer;margin-top:4px}
+.cp-list{max-height:52vh;overflow:auto;border:1px solid var(--grid);border-radius:8px;padding:4px 10px}
+.cp-list .g{font-weight:600;margin:8px 0 2px;font-size:12.5px;color:var(--text-2)}
+.cp-it{display:flex;align-items:center;gap:6px;padding:3px 0}.cp-it.het{opacity:.6}.cp-it[hidden]{display:none}
 .bw-ctl{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:10px}
 .bw-ctl select{width:auto;min-width:0;max-width:100%}
 .bw-days{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
@@ -465,7 +479,7 @@ tr.ba-lk td{color:var(--muted)}
         <span class="sm" id="who"></span><button class="btn sm" id="btnPw" hidden>Đổi mật khẩu</button><button class="btn sm" id="btnOut" hidden>Đăng xuất</button>
         <label class="sm" for="selDayBtn">Ngày làm việc</label>
         <div class="dp" id="dp"><button type="button" class="dp-btn" id="selDayBtn" aria-haspopup="dialog" aria-expanded="false"><span id="selDayTxt"></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></svg></button><input type="date" id="selDay" class="dp-native" tabindex="-1" aria-hidden="true"><div class="dp-pop" id="dpPop" role="dialog" aria-label="Chọn ngày làm việc" hidden></div></div>
-        <button class="btn sm" id="btnToday">Hôm nay</button><span id="cnBox" hidden></span>
+        <button class="btn sm" id="btnToday">Hôm nay</button><span class="tag mp-tag" id="mpTag" hidden title="Ngày khám miễn phí: Khám bệnh dùng danh mục thuốc khám miễn phí, toa mới tích sẵn Miễn phí">Khám miễn phí</span><span id="cnBox" hidden></span>
       </div>
     </div>
     <nav class="tabs" id="tabs">
@@ -651,7 +665,7 @@ function LocalDB(){
 }
 
 /* ================= state ================= */
-const DEFAULT_SETTINGS = { baBat:false, tenPK:'Phòng khám', diaChi:'', dienThoai:'', phiKham:50000, phuThu:50000, phuThuMacDinh:false, bacSi:[], loiDan:'Uống thuốc đúng hướng dẫn. Tái khám khi hết thuốc hoặc khi có bất thường.', lichKham:'', lienHe:'', inGia:false, khoGiay:'A5', temRong:50, temCao:30, soYTe:'', khoaBA:'', tinhBA:'', giamDocBA:'' };
+const DEFAULT_SETTINGS = { baBat:false, ngayMP:[], tenPK:'Phòng khám', diaChi:'', dienThoai:'', phiKham:50000, phuThu:50000, phuThuMacDinh:false, bacSi:[], loiDan:'Uống thuốc đúng hướng dẫn. Tái khám khi hết thuốc hoặc khi có bất thường.', lichKham:'', lienHe:'', inGia:false, khoGiay:'A5', temRong:50, temCao:30, soYTe:'', khoaBA:'', tinhBA:'', giamDocBA:'' };
 const BIG_BILL = 1000000; // toa từ 1 triệu được tô nổi bật ở quầy thuốc (như định dạng có điều kiện của Dashboard cũ)
 const S = {
   db:null, dl:null, mode:'loading',
@@ -719,7 +733,7 @@ async function withRetry(fn, tries=3){
 }
 const drugSort = docs => docs.map(d => Object.assign({}, d.data(), {id:d.id})).sort((a,b) => (a.thuTu??9999)-(b.thuTu??9999) || String(a.ten).localeCompare(String(b.ten),'vi'));
 function subscribeStatic(){
-  S.db.doc('cauhinh/chung').onSnapshot(s => { if (s.exists) S.settings = Object.assign({}, DEFAULT_SETTINGS, s.data()); S.setOk = true; syncBaOn(); scheduleRender(); }, e => { console.error(e); quotaBanner(e); });
+  S.db.doc('cauhinh/chung').onSnapshot(s => { if (s.exists) S.settings = Object.assign({}, DEFAULT_SETTINGS, s.data()); S.setOk = true; syncBaOn(); syncDayBtn(); scheduleRender(); }, e => { console.error(e); quotaBanner(e); });
   S.db.doc('cauhinh/trung').onSnapshot(s => { S.dupHidden = new Set((s.exists && s.data().an) || []); S._dupFor = null; if (S.route === 'benh-nhan') scheduleRender(); }, e => console.error(e));
   S.db.collection('thuoc').onSnapshot(s => { S.drugs = drugSort(s.docs); scheduleRender(); }, e => console.error(e));
   subscribePatients();
@@ -917,6 +931,10 @@ const loginId = x => { const t = String(x || '').trim().toLowerCase(); if (!t ||
 // Bệnh án điện tử và chữ ký bác sĩ: quản trị viên bật/tắt ở Cài đặt (mặc định tắt); tắt thì ẩn tab Bệnh án điện tử và tab Bác sĩ với mọi tài khoản
 const BA_TABS = ['benh-an', 'bac-si'];
 const baOn = () => !!S.settings.baBat;
+// Ngày khám miễn phí (Cài đặt): Khám bệnh dùng danh mục thuốc khám miễn phí riêng (mục có mp: true) và toa mới tích sẵn "Miễn phí"
+const isFreeDay = d => (S.settings.ngayMP || []).includes(d);
+const catNow = (d = S.day) => { const mp = isFreeDay(d); return S.drugs.filter(t => !!t.mp === mp); };
+const DM_MP = 'Danh mục thuốc khám miễn phí';
 function syncBaOn(){
   if (S._baOn === baOn()) return; S._baOn = baOn();
   $$('[data-pc]').forEach(c => { c.hidden = !!permHide(c.dataset.pc); });
@@ -1429,9 +1447,10 @@ function khQueueHTML(){
 }
 // Danh mục thuốc ở cột bên: bấm để thêm nhanh vào toa đang kê
 function khDmHTML(){
-  if (!S.drugs.length) return '<div class="sm">Danh mục thuốc đang trống.</div>';
+  const cat = catNow();
+  if (!cat.length) return isFreeDay(S.day) ? `<div class="sm">${DM_MP} đang trống. Thêm ở tab Thuốc (chọn “Khám miễn phí”), hoặc gõ tên thuốc khi kê.</div>` : '<div class="sm">Danh mục thuốc đang trống.</div>';
   const inRx = new Set((S.draft ? S.draft.thuoc : []).map(l => l.thuocId).filter(Boolean));
-  const groups = new Map(); S.drugs.forEach(t => { const g = drugGroup(t); if (!groups.has(g)) groups.set(g, []); groups.get(g).push(t); });
+  const groups = new Map(); cat.forEach(t => { const g = drugGroup(t); if (!groups.has(g)) groups.set(g, []); groups.get(g).push(t); });
   return [...groups.entries()].map(([g, arr]) => `<div class="g">${esc(g)}</div>` + arr.map(t => `<div class="it${inRx.has(t.id)?' on':''}" data-dm="${esc(t.id)}" title="${esc([t.cachDung, t.buoi, t.moiLan, t.soNgay ? t.soNgay + ' ngày' : ''].filter(Boolean).join(' · '))}"><span>${esc(t.ten)}</span>${t.het?'<span class="tag red">hết</span>':''}<span class="m num">${fmtQ(t.sl)}</span><span class="p num">${fmt(+t.tien || (+t.sl||0)*(+t.donGia||0))}đ</span></div>`).join('')).join('');
 }
 function bindKhDm(){
@@ -1508,8 +1527,9 @@ function rKham(){
     <div class="kh-side"><div class="card kh-q">
       <div class="field"><label for="khBS">Bác sĩ khám</label><select id="khBS"><option value="">— Chọn bác sĩ —</option>${docs.map(d => `<option ${d===S.bacSi?'selected':''}>${esc(d)}</option>`).join('')}${S.bacSi && !docs.includes(S.bacSi)?`<option selected>${esc(S.bacSi)}</option>`:''}</select></div>
       <div id="khQueue">${khQueueHTML()}</div></div>
-      <div class="card kh-dm"><h2>Danh mục thuốc <span class="hint">chọn nhanh</span></h2><div class="kh-dml" id="khDm">${khDmHTML()}</div></div></div>
+      <div class="card kh-dm"><h2>${isFreeDay(S.day) ? 'Danh mục khám miễn phí' : 'Danh mục thuốc'} <span class="hint">chọn nhanh</span></h2><div class="kh-dml" id="khDm">${khDmHTML()}</div></div></div>
     <div id="khMain">${khMainHTML()}</div></div>`;
+  if (isFreeDay(S.day)) el.insertAdjacentHTML('afterbegin', `<div class="flag mp-day" id="khMpDay"><b>${S.day === todayStr() ? 'Hôm nay' : 'Ngày ' + viDate(S.day)} là ngày khám miễn phí.</b> Kê từ ${DM_MP}; toa mới tích sẵn “Miễn phí” (bỏ tích nếu cần thu tiền).</div>`);
   $('#khBS').onchange = e => { S.bacSi = e.target.value; lsSet(lsK('pk-bacsi'), S.bacSi); };
   bindKhQueue(); bindKhDm(); bindKhMain();
 }
@@ -1678,7 +1698,7 @@ function drugToLine(t){
 }
 function searchDrugs(q){
   const n = norm(q); if (!n) return []; const toks = n.split(' ');
-  return S.drugs.filter(t => { const h = t._k || (t._k = norm(t.ten + ' ' + (t.ghiChu||'') + ' ' + (t.buoi||''))); return toks.every(x => h.includes(x)); }).slice(0, 14);
+  return catNow().filter(t => { const h = t._k || (t._k = norm(t.ten + ' ' + (t.ghiChu||'') + ' ' + (t.buoi||''))); return toks.every(x => h.includes(x)); }).slice(0, 14);
 }
 function bindKhMain(){
   const d = S.draft; if (!d) return;
@@ -1797,7 +1817,7 @@ function bindRx(){
 // đơn giá và tiền lấy theo Danh mục thuốc hiện tại (bỏ giá cũ, kể cả giá đã sửa tay); thuốc không còn trong danh mục thì giữ giá cũ
 function reuseLine(l){
   const k = drugKey(l.ten), sl = parseQty(l.sl) || 0;
-  const cat = S.drugs.find(t => t.id === l.thuocId) || S.drugs.find(t => drugKey(t.ten) === k && parseQty(t.sl) === sl) || S.drugs.find(t => drugKey(t.ten) === k);
+  const cn = catNow(), cat = cn.find(t => t.id === l.thuocId) || cn.find(t => drugKey(t.ten) === k && parseQty(t.sl) === sl) || cn.find(t => drugKey(t.ten) === k);
   const line = { ten: String(l.ten||'').trim(), thuocId: cat ? cat.id : '', sl, cachDung: l.cachDung||'', buoi: l.buoi||'', moiLan: l.moiLan||'', soNgay: String(l.soNgay ?? ''), luuY: l.luuY||'' };
   if (cat){
     const tsl = parseQty(cat.sl) || 1, unit = +cat.donGia || Math.round((+cat.tien||0) / tsl);
@@ -1848,7 +1868,8 @@ async function openExam(id){
   if (v.thuoc && v.thuoc.length){ S.draft.ptOn = +v.phuThu > 0; S.draft.ptTien = +v.phuThu || +S.settings.phuThu || 0; S.draft.ptLyDo = v.phuThuLyDo || ''; }
   else { const last = lsGet('pk-phuthu-on'); S.draft.ptOn = last == null ? !!S.settings.phuThuMacDinh : last === '1'; S.draft.ptTien = +S.settings.phuThu || 0; S.draft.ptLyDo = ''; }
   S.draft.phuThu = S.draft.ptOn ? S.draft.ptTien : 0;
-  S.draft.gtOn = +v.giamTien > 0; S.draft.gtTien = +v.giamTien || 0; S.draft.gtLyDo = v.giamTienLyDo || ''; S.draft.giamTien = S.draft.gtOn ? S.draft.gtTien : 0; S.draft.mienPhi = !!v.mienPhi;
+  S.draft.gtOn = +v.giamTien > 0; S.draft.gtTien = +v.giamTien || 0; S.draft.gtLyDo = v.giamTienLyDo || ''; S.draft.giamTien = S.draft.gtOn ? S.draft.gtTien : 0;
+  S.draft.mienPhi = v.mienPhi != null ? !!v.mienPhi : isFreeDay(v.ngay) && !(v.thuoc && v.thuoc.length); // toa đã lưu thì giữ như đã lưu
   if (v.trangThai === 'cho-kham'){ try { await patchVisit(v, {trangThai:'dang-kham', bacSi:S.bacSi, gioKham:new Date().toISOString()}); } catch(e){ toast(errMsg(e)); } }
   rKham(); window.scrollTo({top:0, behavior:'smooth'});
   if (feeAdded) toast('Toa này chưa có dòng Khám bệnh nên đã thêm sẵn ' + money(phiKham()) + ' ở đầu toa.', true);
@@ -1864,17 +1885,19 @@ const rxSig = x => JSON.stringify([(x.thuoc||[]).map(l => [String(l.ten||'').tri
 // Tên mẫu kê để so trùng: bỏ dấu, nhãn [Chích] / [Thủ thuật]… ở đầu hay cuối đều như nhau
 const drugKey = s => { const tags = []; const rest = String(s||'').replace(/\[([^\]]*)\]/g, (_, t) => { tags.push(norm(t)); return ' '; }); return [...tags.sort(), norm(rest)].join(' ').replace(/\s+/g, ' ').trim(); };
 // Thuốc / thủ thuật bác sĩ gõ thêm khi kê (chưa có trong danh mục): thêm vào Danh mục thuốc với số lượng, giá và cách dùng của dòng đó
-async function addNewDrugsToCatalog(lines){
-  const have = new Set(S.drugs.map(t => drugKey(t.ten))); const add = [];
+async function addNewDrugsToCatalog(lines, mp = false){
+  const cat = S.drugs.filter(t => !!t.mp === !!mp); // ngày khám miễn phí: thêm vào danh mục khám miễn phí
+  const have = new Set(cat.map(t => drugKey(t.ten))); const add = [];
   for (const l of lines){ const k = drugKey(l.ten); if (!k || isFeeLine(l) || have.has(k)) continue; have.add(k); add.push([l, k]); }
   if (!add.length) return {n: 0};
   if (!canTab('thuoc')) return {n: 0, denied: add.length};
-  let n = 0, fail = 0, order = Math.max(-1, ...S.drugs.map(t => +t.thuTu || 0)) + 1;
+  let n = 0, fail = 0, order = Math.max(-1, ...cat.map(t => +t.thuTu || 0)) + 1;
   for (const [l, k] of add){
     const sl = +l.sl || 1, tien = Math.round(+l.tien || 0), dg = +l.donGia || (sl ? Math.round(tien / sl) : tien);
     const data = { ten: String(l.ten).trim(), ghiChu: '', het: false, sl, donGia: dg, tien: tien || Math.round(sl * dg), cachDung: l.cachDung||'', buoi: l.buoi||'', moiLan: l.moiLan||'', soNgay: String(l.soNgay ?? ''), luuY: '', thuTu: order++ };
+    if (mp) data.mp = true;
     // mã mục theo tên thuốc: hai bác sĩ cùng gửi một thuốc mới cùng lúc thì ghi vào cùng một mục, không thành hai dòng trùng
-    try { await withRetry(()=> S.db.collection('thuoc').doc('m' + fnv(k)).set(data)); n++; } catch(e){ console.warn(e); fail++; }
+    try { await withRetry(()=> S.db.collection('thuoc').doc((mp ? 'mp' : 'm') + fnv(k)).set(data)); n++; } catch(e){ console.warn(e); fail++; }
   }
   return {n, fail};
 }
@@ -1896,8 +1919,8 @@ async function saveExam(send){
   try {
     await patchVisit(v, patch);
     S.histCache.delete(`${v.ngay}/${v.id}`);
-    if (send){ await linkVisitToPatient(Object.assign({}, v, patch)); baEnsure(Object.assign({}, v, patch)); const ad = await addNewDrugsToCatalog(patch.thuoc);
-      toast(`${patch.suaLan ? 'Đã gửi lại toa sửa lần ' + patch.suaLan : 'Đã gửi soạn thuốc'}: ${pad(v.stt,3)} ${v.ten} — ${money(tongTien)}${ad.n ? ` · đã thêm ${ad.n} mục mới vào Danh mục thuốc` : ''}${ad.denied ? ` · ${ad.denied} mục mới chưa vào Danh mục thuốc (tài khoản chưa có quyền mục này)` : ''}${ad.fail ? ` · ${ad.fail} mục mới chưa thêm được vào Danh mục thuốc` : ''}`, !!(ad.n || ad.denied || ad.fail)); S.draft = null; S.selKham = null; rKham();
+    if (send){ await linkVisitToPatient(Object.assign({}, v, patch)); baEnsure(Object.assign({}, v, patch)); const mpd = isFreeDay(v.ngay), ad = await addNewDrugsToCatalog(patch.thuoc, mpd), dmT = mpd ? DM_MP : 'Danh mục thuốc';
+      toast(`${patch.suaLan ? 'Đã gửi lại toa sửa lần ' + patch.suaLan : 'Đã gửi soạn thuốc'}: ${pad(v.stt,3)} ${v.ten} — ${money(tongTien)}${ad.n ? ` · đã thêm ${ad.n} mục mới vào ${dmT}` : ''}${ad.denied ? ` · ${ad.denied} mục mới chưa vào ${dmT} (tài khoản chưa có quyền mục này)` : ''}${ad.fail ? ` · ${ad.fail} mục mới chưa thêm được vào ${dmT}` : ''}`, !!(ad.n || ad.denied || ad.fail)); S.draft = null; S.selKham = null; rKham();
       const nx = S.visits.find(x => x.trangThai === 'cho-kham'); if (nx) setTimeout(()=>{ $$('#khQueue [data-v]').find(q => q.dataset.v === nx.id)?.classList.add('on'); }, 50);
     } else toast('Đã lưu tạm.');
   } catch(e){ console.error(e); const er = $('#khErr'); if (er) er.textContent = errMsg(e); }
@@ -3063,7 +3086,9 @@ async function fixPhonesAsk(){
 /* ================= DANH MỤC THUỐC ================= */
 function drugGroup(t){ const m = String(t.ten).match(/^\s*\[\s*([^\]]+)\]/); return m ? m[1].trim() : (t.cachDung ? 'Thuốc uống' : 'Khác'); }
 // Danh mục thuốc của chi nhánh đang làm việc (muốn sửa bảng giá chi nhánh khác thì chuyển chi nhánh ở ô bên phải nút Hôm nay)
-const dmDrugs = () => S.drugs;
+const dmMpShow = () => !!S.dmMp || (S.settings.ngayMP || []).length > 0 || S.drugs.some(t => t.mp);
+const dmDrugs = () => S.drugs.filter(t => !!t.mp === !!S.dmMp); // danh mục đang xem ở tab Thuốc
+const dmSegHTML = () => !dmMpShow() ? '' : `<div class="seg dm-seg" id="dmSeg" role="tablist" aria-label="Danh mục"><button data-v="" class="${S.dmMp ? '' : 'on'}">Danh mục thường</button><button data-v="1" class="${S.dmMp ? 'on' : ''}">Khám miễn phí</button></div>`;
 const dmCol = () => S.db.collection('thuoc');
 const thSegHTML = () => !canOtherDays() ? '' : `<div class="th-seg"><div class="seg" id="thSeg" role="tablist"><button data-v="dm" class="${S.thView !== 'tk' ? 'on' : ''}">Danh mục thuốc</button><button data-v="tk" class="${S.thView === 'tk' ? 'on' : ''}">Thống kê thuốc</button></div></div>`;
 function rThuoc(){
@@ -3076,13 +3101,16 @@ function rThuoc(){
   const q = norm(S.drugSearch); const all = dmDrugs(), wait = false;
   const list = all.filter(t => !q || norm(t.ten+' '+(t.ghiChu||'')).includes(q));
   const groups = new Map(); list.forEach(t => { const g = drugGroup(t); if (!groups.has(g)) groups.set(g, []); groups.get(g).push(t); });
-  el.innerHTML = thSegHTML() + `<div class="card"><h2>Danh mục thuốc & dịch vụ <span class="hint">${esc(CN_NAME[S.cn] || '')} ·</span> <span class="hint">${wait ? 'đang tải…' : all.length + ' mẫu kê'}</span><span class="sp"></span><button class="btn sm primary" id="dmAdd" ${wait ? 'disabled' : ''}>＋ Thêm</button></h2>
+  el.innerHTML = thSegHTML() + `<div class="card"><h2>${S.dmMp ? DM_MP : 'Danh mục thuốc & dịch vụ'} <span class="hint">${esc(CN_NAME[S.cn] || '')} ·</span> <span class="hint">${wait ? 'đang tải…' : all.length + ' mẫu kê'}</span><span class="sp"></span>${dmSegHTML()}${S.dmMp ? '<button class="btn sm" id="dmCopy" title="Chép các mẫu kê từ danh mục thường sang danh mục khám miễn phí">Chép từ danh mục thường…</button>' : ''}<button class="btn sm primary" id="dmAdd" ${wait ? 'disabled' : ''}>＋ Thêm</button></h2>
+    ${S.dmMp ? `<p class="sm mp-note">Dùng khi kê toa vào các ngày khám miễn phí (chọn ngày ở Cài đặt). ${(S.settings.ngayMP || []).filter(d => d >= todayStr()).length ? 'Ngày sắp tới: ' + (S.settings.ngayMP || []).filter(d => d >= todayStr()).slice(0, 4).map(viDate).join(', ') + '.' : 'Chưa có ngày khám miễn phí sắp tới.'}</p>` : ''}
     <p class="sm" style="margin-top:-6px">Mỗi dòng là một <b>mẫu kê</b> (cùng thuốc có thể có nhiều mẫu, ví dụ 7 viên hoặc 14 viên). Khi kê, dòng thuốc lấy Tiền của mẫu kê; nếu đổi số lượng/buổi/số ngày thì Tiền = Số lượng × Đơn giá.</p>
     <input type="search" id="dmQ" placeholder="Tìm thuốc…" value="${esc(S.drugSearch)}" style="margin-bottom:10px">
     ${list.length ? `<div class="scroll"><table><thead><tr><th class="c-het" title="Tích khi đang hết thuốc">Hết</th><th>Tên thuốc</th><th>Ghi chú</th><th class="r">SL</th><th class="r">Tiền</th><th class="r">Đơn giá</th><th>Cách dùng</th><th>Buổi</th><th>Mỗi lần</th><th>Ngày</th><th>Lưu ý</th></tr></thead><tbody>
     ${[...groups.entries()].map(([g, arr]) => `<tr><td colspan="11" style="background:var(--surface-2);font-weight:600">${esc(g)} <span class="sm">(${arr.length})</span></td></tr>` + arr.map(t => `<tr class="click" data-d="${esc(t.id)}"><td class="c-het"><label title="Đang hết thuốc"><input type="checkbox" data-het="${esc(t.id)}"${t.het?' checked':''} aria-label="Đang hết thuốc: ${esc(t.ten)}"></label></td><td><b>${esc(t.ten)}</b>${t.het?'<span class="tag red">hết</span>':''}</td><td class="sm">${esc(t.ghiChu)}</td><td class="r num">${fmtQ(t.sl)}</td><td class="r num">${fmt(t.tien)}</td><td class="r num">${fmt(t.donGia)}</td><td class="sm">${esc(t.cachDung)}</td><td class="sm">${esc(t.buoi)}</td><td class="sm">${esc(t.moiLan)}</td><td class="num sm">${esc(t.soNgay)}</td><td class="sm">${esc(t.luuY)}</td></tr>`).join('')).join('')}
-    </tbody></table></div>` : wait ? '<div class="empty">Đang tải…</div>' : '<div class="empty"><h3>Danh mục trống</h3><p>Thêm thuốc, hoặc nhập từ Google Sheets cũ ở mục Cài đặt.</p></div>'}</div>`;
+    </tbody></table></div>` : wait ? '<div class="empty">Đang tải…</div>' : (S.dmMp ? `<div class="empty"><h3>${DM_MP} đang trống</h3><p>Bấm “＋ Thêm”, hoặc “Chép từ danh mục thường…” để chọn các thuốc dùng cho ngày khám miễn phí.</p></div>` : '<div class="empty"><h3>Danh mục trống</h3><p>Thêm thuốc, hoặc nhập từ Google Sheets cũ ở mục Cài đặt.</p></div>')}</div>`;
   bindThSeg();
+  $$('#dmSeg button').forEach(b => b.onclick = () => { const v = !!b.dataset.v; if (v === !!S.dmMp) return; S.dmMp = v; rThuoc(); });
+  const cp = $('#dmCopy'); if (cp) cp.onclick = dmCopyModal;
   const qi = $('#dmQ'); qi.oninput = () => { S.drugSearch = qi.value; clearTimeout(qi._t); qi._t = setTimeout(()=>{ rThuoc(); const n=$('#dmQ'); n.focus(); n.setSelectionRange(n.value.length,n.value.length); }, 200); };
   $('#dmAdd').onclick = () => drugModal(null);
   $$('#v-thuoc tr[data-d]').forEach(tr => tr.onclick = () => drugModal(dmDrugs().find(t => t.id === tr.dataset.d)));
@@ -3095,11 +3123,43 @@ function rThuoc(){
     catch(e){ c.checked = !on; mark(!on); toast(errMsg(e)); }
   });
 }
+// Chép mẫu kê từ danh mục thường sang danh mục khám miễn phí (chọn từng thuốc hoặc chọn hết); mẫu đã có (cùng tên, số lượng) thì bỏ qua
+const mpKey = t => drugKey(t.ten) + '|' + (parseQty(t.sl) || 0);
+function dmCopyModal(){
+  const src = S.drugs.filter(t => !t.mp), have = new Set(S.drugs.filter(t => t.mp).map(mpKey));
+  if (!src.length){ toast('Danh mục thường đang trống.'); return; }
+  const groups = new Map(); src.forEach(t => { const g = drugGroup(t); if (!groups.has(g)) groups.set(g, []); groups.get(g).push(t); });
+  const m = openModal(`<h3>Chép sang ${DM_MP}</h3>
+    <p class="sm" style="margin-top:-4px">Tích các mẫu kê cần dùng cho ngày khám miễn phí. Giá, cách dùng chép y như danh mục thường; sửa lại sau ở danh mục khám miễn phí cũng không ảnh hưởng danh mục thường.</p>
+    <div class="row" style="margin-bottom:8px"><input type="search" id="cpQ" placeholder="Tìm thuốc…" class="grow"><label class="check"><input type="checkbox" id="cpAll"> Chọn hết</label></div>
+    <div class="cp-list" id="cpList">${[...groups.entries()].map(([g, arr]) => `<div class="g">${esc(g)}</div>` + arr.map(t => { const on = have.has(mpKey(t)); return `<label class="check cp-it${on ? ' het' : ''}" data-n="${esc(norm(t.ten + ' ' + (t.ghiChu || '')))}"><input type="checkbox" data-cp="${esc(t.id)}"${on ? ' disabled checked' : ''}> ${esc(t.ten)} <span class="sm">${fmtQ(t.sl)} · ${fmt(t.tien)}</span>${on ? ' <span class="tag">đã có</span>' : ''}</label>`; }).join('')).join('')}</div>
+    <div class="sm bad" id="cpErr"></div>
+    <div class="actions"><span class="sm grow" id="cpN"></span><button class="btn" data-a="no">Hủy</button><button class="btn primary" data-a="ok" disabled>Chép</button></div>`, true);
+  const boxes = () => $$('[data-cp]:not(:disabled)', m), shown = () => boxes().filter(b => !b.closest('.cp-it').hidden);
+  const cnt = () => { const n = boxes().filter(b => b.checked).length; $('#cpN', m).textContent = n ? `Đã chọn ${n} mẫu kê` : ''; m.querySelector('[data-a=ok]').disabled = !n; };
+  m.addEventListener('change', e => { if (e.target.dataset.cp != null) cnt(); });
+  $('#cpAll', m).onchange = e => { shown().forEach(b => { b.checked = e.target.checked; }); cnt(); };
+  $('#cpQ', m).oninput = e => { const q = norm(e.target.value); $$('.cp-it', m).forEach(it => { it.hidden = !!q && !q.split(' ').every(x => it.dataset.n.includes(x)); }); };
+  m.querySelector('[data-a=no]').onclick = closeModal;
+  m.querySelector('[data-a=ok]').onclick = async () => {
+    const pick = boxes().filter(b => b.checked).map(b => src.find(t => t.id === b.dataset.cp)).filter(Boolean); if (!pick.length) return;
+    const ok = m.querySelector('[data-a=ok]'); ok.disabled = true; ok.textContent = 'Đang chép…';
+    let order = Math.max(-1, ...S.drugs.filter(t => t.mp).map(t => +t.thuTu || 0)) + 1, n = 0, fail = 0;
+    for (let i = 0; i < pick.length; i += 20) await Promise.all(pick.slice(i, i + 20).map(async t => {
+      const data = Object.assign({}, t, {mp: true, het: false, thuTu: order + pick.indexOf(t)}); delete data.id; delete data._k;
+      const id = 'p' + fnv(t.ten + '|' + (parseQty(t.sl) || 1) + '|' + (t.buoi || '')); // cùng mã với khi nhập lại file sao lưu: không thành hai dòng
+      try { await withRetry(() => S.db.collection('thuoc').doc(id).set(data)); n++; } catch(e){ console.warn(e); fail++; }
+    }));
+    closeModal(); toast(fail ? `Đã chép ${n} mẫu kê, ${fail} mẫu lỗi.` : `Đã chép ${n} mẫu kê sang ${DM_MP}.`, !!fail);
+  };
+  cnt();
+}
 function drugModal(t){
   const col = dmCol(), arr = dmDrugs(), cnT = '';
   const d = t ? Object.assign({}, t) : {ten:'', ghiChu:'', sl:1, tien:0, donGia:0, cachDung:'', buoi:'', moiLan:'', soNgay:'', luuY:'', het:false};
   const F = (k, l, extra='') => `<div class="field"><label>${l}</label><input type="text" data-k="${k}" value="${esc(k==='donGia'||k==='tien'?fmt(d[k]):k==='sl'?fmtQ(d[k]):d[k])}" ${extra}></div>`;
-  const m = openModal(`<h3>${t?'Sửa mẫu kê':'Thêm thuốc / dịch vụ'}${cnT}</h3>
+  if (!t && S.dmMp) d.mp = true; // đang xem danh mục khám miễn phí
+  const m = openModal(`<h3>${t?'Sửa mẫu kê':'Thêm thuốc / dịch vụ'}${cnT}${d.mp ? ' <span class="tag mp-tag">khám miễn phí</span>' : ''}</h3>
     ${F('ten','Tên thuốc * — thuốc chích/truyền ghi dạng [Chích] Tên')}
     ${F('ghiChu','Ghi chú / hoạt chất (dùng để tìm)')}
     <div class="f3" style="grid-template-columns:1fr 1fr 1fr">${F('sl','Số lượng mặc định','inputmode="decimal"')}${F('donGia','Đơn giá (giá bán lẻ)','inputmode="numeric"')}${F('tien','Tiền của mẫu kê','inputmode="numeric"')}</div>
@@ -3438,6 +3498,17 @@ function sampleRx(){
   const thuoc = [L('Khám bệnh', 1, phiKham()), L('Celecoxib 200mg Stella', 14, 28000, 'Sáng, Chiều', 'Uống sau ăn'), L('Medrol 4mg', 14, 28000, 'Sáng, Chiều', 'Uống sau ăn'), L('Famotidine 40mg', 7, 7000, 'Sáng', 'Uống trước ăn 15 phút')];
   return { ngay: todayStr(), stt: 1, maBN: maPre() + '.00000', ten: 'Nguyễn Văn Mẫu', namSinh: '1960', diaChi: 'Ấp 1, xã Định Quán', chanDoan: 'Thoái hóa khớp gối 2 bên', bacSi: (S.settings.bacSi||[])[0] || S.bacSi || '', thuoc, phuThu: 0, tongTien: thuoc.reduce((a,l)=>a+l.tien,0) };
 }
+function mpDaysHTML(){
+  const all = [...(S.settings.ngayMP || [])].sort(), t = todayStr(), up = all.filter(d => d >= t), past = all.filter(d => d < t).reverse();
+  const chip = d => `<span class="mp-chip${d < t ? ' past' : ''}">${esc(THU[dOf(d).getDay()])} ${viDate(d)}${d === t ? ' <b>(hôm nay)</b>' : ''}<button type="button" data-mpx="${d}" title="Bỏ ngày này" aria-label="Bỏ ngày ${viDate(d)}">✕</button></span>`;
+  return (up.length ? `<div class="mp-chips">${up.map(chip).join('')}</div>` : '<div class="sm">Chưa có ngày khám miễn phí sắp tới.</div>')
+    + (past.length ? `<details class="mp-past"><summary class="sm">Đã qua (${past.length})</summary><div class="mp-chips">${past.map(chip).join('')}</div></details>` : '');
+}
+async function mpSaveDays(list, msg){
+  const st2 = Object.assign({}, S.settings, {ngayMP: [...new Set(list)].filter(d => /^\d{4}-\d\d-\d\d$/.test(d)).sort()});
+  try { await withRetry(() => S.db.doc('cauhinh/chung').set(st2)); S.settings = st2; toast(msg); const b = $('#cMpList'); if (b) b.innerHTML = mpDaysHTML(); syncDayBtn(); }
+  catch(e){ toast(errMsg(e)); }
+}
 function rCaiDat(){
   const el = $('#v-cai-dat'); const st = S.settings; const I = S.imp; const tz = temSize(st);
   el.innerHTML = `<div class="cols" style="grid-template-columns:repeat(auto-fit,minmax(360px,1fr))">
@@ -3471,6 +3542,11 @@ function rCaiDat(){
     <div class="field"><label for="cGD">Người ký ô Giám đốc</label><input type="text" id="cGD" value="${esc(st.giamDocBA||'')}" placeholder="Người chịu trách nhiệm chuyên môn"></div></div>
     <p class="sm" style="margin-top:0">Dòng “Bệnh viện” trên mẫu in là tên phòng khám. Tài khoản nhân viên cần được tích mục “Bệnh án điện tử” ở phần phân quyền mới thấy tab này.</p>
     <div class="actions"><button class="btn" id="cBaTest">🖨 In thử bệnh án mẫu</button><button class="btn primary" id="cSave3">Lưu</button></div></div>
+  <div class="card" id="cMpCard"><h2>Ngày khám miễn phí <span class="hint">bấm là lưu ngay</span></h2>
+    <p class="sm" style="margin-top:-4px">Vào những ngày này, Khám bệnh dùng <b>${DM_MP}</b> riêng (sửa ở tab Thuốc, chọn “Khám miễn phí”) và toa mới tích sẵn ô “Miễn phí”; bác sĩ vẫn bỏ tích được.</p>
+    <div class="row mp-add"><input type="date" id="cMpD" value="${todayStr()}" aria-label="Ngày khám miễn phí"><button class="btn" id="cMpAdd">＋ Thêm ngày</button></div>
+    <div id="cMpList">${mpDaysHTML()}</div>
+    <div class="actions" style="justify-content:flex-start"><button class="btn" id="cMpDm">Sửa ${DM_MP.toLowerCase()} (${S.drugs.filter(t => t.mp).length} mẫu kê)</button></div></div>
   <div class="card"><h2>Nhập dữ liệu từ Google Sheets cũ</h2>
     <p class="sm" style="margin-top:-4px">Trên Google Sheets chọn <b>Tệp → Tải xuống → Microsoft Excel (.xlsx)</b>, rồi chọn file đó ở đây. App đọc các trang <b>Danh mục thuốc</b>, <b>Thông tin Bệnh nhân</b>, <b>Toa thuốc cũ</b> và <b>Gộp hồ sơ</b>. File chỉ được đọc trên trình duyệt này; nhập lại lần hai sẽ không tạo bản trùng.</p>
     <input type="file" id="impFile" accept=".xlsx,.xls"${S.imp && S.imp.run && S.imp.run.running ? ' disabled' : ''}>
@@ -3508,6 +3584,9 @@ function rCaiDat(){
   $('#cNotice').onclick = () => withForm(() => { if (!S.settings.lichKham){ toast('Nhập lịch khám lần tới trước.'); $('#cLK').focus(); return; } printHTML(noticeHTML()); });
   $('#impFile').onchange = e => { const f = e.target.files[0]; if (f) readImport(f); };
   $('#bkGo').onclick = exportAll;
+  $('#cMpAdd').onclick = () => { const d = $('#cMpD').value; if (!d){ toast('Chọn ngày trước.'); return; } if (isFreeDay(d)){ toast(viDate(d) + ' đã là ngày khám miễn phí.'); return; } mpSaveDays([...(S.settings.ngayMP || []), d], `Đã thêm ngày khám miễn phí ${viDate(d)}.`); };
+  $('#cMpList').onclick = e => { const x = e.target.closest('[data-mpx]'); if (!x) return; const d = x.dataset.mpx; mpSaveDays((S.settings.ngayMP || []).filter(y => y !== d), `Đã bỏ ngày khám miễn phí ${viDate(d)}.`); };
+  $('#cMpDm').onclick = () => { S.dmMp = true; S.thView = 'dm'; location.hash = 'thuoc'; };
   if (S.db && S.db._fire) loadStaff();
   bindImp();
 }
@@ -3526,8 +3605,11 @@ async function exportAll(){
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(pa), 'Thông tin Bệnh nhân');
     // Danh mục thuốc (giống sheet cũ: A ghi chú, B tên, C SL, D tiền, E..I, J giá bán lẻ)
     const da = [['','Tên thuốc','Số lượng','Tiền','Cách dùng','Buổi','Mỗi lần uống','Số ngày','Lưu ý','Giá bán lẻ']];
-    S.drugs.forEach(t => da.push([t.het?'hết':(t.ghiChu||''), t.ten, +t.sl||0, +t.tien||0, t.cachDung||'', t.buoi||'', t.moiLan||'', t.soNgay||'', t.luuY||'', +t.donGia||0]));
+    const dRow = t => [t.het?'hết':(t.ghiChu||''), t.ten, +t.sl||0, +t.tien||0, t.cachDung||'', t.buoi||'', t.moiLan||'', t.soNgay||'', t.luuY||'', +t.donGia||0];
+    S.drugs.filter(t => !t.mp).forEach(t => da.push(dRow(t)));
     const wd = XLSX.utils.aoa_to_sheet(da); numFmt(wd,[2,3,9]); XLSX.utils.book_append_sheet(wb, wd, 'Danh mục thuốc');
+    const mpd = S.drugs.filter(t => t.mp); // danh mục khám miễn phí: trang riêng, cùng cột
+    if (mpd.length){ const wm = XLSX.utils.aoa_to_sheet([da[0], ...mpd.map(dRow)]); numFmt(wm,[2,3,9]); XLSX.utils.book_append_sheet(wb, wm, DM_MP); }
     // Toa thuốc cũ (khối như sheet cũ, nhập lại được)
     const LB = ['Bác sĩ','Tên','Năm sinh','Địa chỉ','Số điện thoại','Lưu ý','Tiền sử','Dị ứng','Trạng thái','Chẩn đoán','Ghi chú lần khám này','Tổng tiền'];
     const ta = [['TOA THUỐC (SAO LƯU)','','','Mỗi khối = 1 lượt khám']];
@@ -3607,12 +3689,16 @@ async function readImport(f){
     const wb = XLSX.read(await f.arrayBuffer(), {type:'array'});
     const rows = n => { const s = findSheet(wb, n); return s ? XLSX.utils.sheet_to_json(wb.Sheets[s], {header:1, raw:true, defval:''}) : null; };
     // --- drugs
-    const drugs = []; const dr = rows('Danh mục thuốc');
+    const drugs = [];
+    const sheetRows = n => n ? XLSX.utils.sheet_to_json(wb.Sheets[n], {header:1, raw:true, defval:''}) : null;
+    const mpSheet = wb.SheetNames.find(x => norm(x) === norm(DM_MP)); // trang danh mục khám miễn phí (bản sao lưu từ app)
+    const dmSheet = wb.SheetNames.find(x => norm(x) === norm('Danh mục thuốc')) || wb.SheetNames.find(x => x !== mpSheet && norm(x).includes(norm('Danh mục thuốc')));
+    for (const [dr, mp] of [[sheetRows(dmSheet), false], [sheetRows(mpSheet), true]])
     if (dr){ let order = 0; for (const r of dr){ const ten = cell(r[1]); if (!ten || norm(ten)==='ten thuoc') continue;
       const note = String(cell(r[0])); const het = norm(note)==='het';
       const sl = parseQty(r[2]) || 1; const tien = parseMoney(r[3]); let dg = parseMoney(r[9]); if (!dg) dg = sl ? Math.round(tien/sl) : tien;
       const t = { ten:String(ten), ghiChu: het?'':note, het, sl, tien: tien || Math.round(sl*dg), donGia: dg, cachDung:String(cell(r[4])), buoi:String(cell(r[5])), moiLan:String(cell(r[6])), soNgay:String(cell(r[7])), luuY:String(cell(r[8])), thuTu: order++ };
-      t.id = 'd' + fnv(t.ten + '|' + t.sl + '|' + t.buoi); drugs.push(t); } }
+      t.id = (mp ? 'p' : 'd') + fnv(t.ten + '|' + t.sl + '|' + t.buoi); if (mp) t.mp = true; drugs.push(t); } }
     // --- patients
     const pats = new Map(); const pr = rows('Thông tin Bệnh nhân');
     if (pr){ const hi = pr.findIndex(r => norm(r[0]) === 'ma bn'); for (const r of pr.slice(hi+1)){ let ma = String(cell(r[0])); const ten = String(cell(r[1])); if (TMP_RE.test(ma)) ma = ma.toUpperCase(); else if (!/^[A-Za-z]+\.\d+$/.test(ma) || !ten) continue; if (!ten) continue; pats.set(ma, {ma, ten, namSinh:parseNS(r[2]), diaChi:String(cell(r[3])), dienThoai:fixPhone(cell(r[4])), luuY:String(cell(r[5])), tienSu:String(cell(r[6])), diUng:String(cell(r[7])), lk:[]}); } }
@@ -3659,7 +3745,7 @@ async function readImport(f){
     const noMa = visits.filter(v=>!v.maBN).length;
     S.imp = { drugs, pats, visits, merges, doctors:[...doctors], counts:{drugs:drugs.length, patients:pats.size, newPats:[...pats.keys()].filter(m => TMP_RE.test(m)).length, visits:visits.length, days:daysSet.size, doctors:doctors.size, merges:merges.length},
       warn: [noMa ? `${noMa} lượt khám không có mã BN sẽ được nhập nhưng không gắn vào hồ sơ.` : '', remapped ? `${remapped} lượt khám ghi mã hồ sơ đã được gộp vào hồ sơ khác, sẽ gắn vào hồ sơ giữ lại.` : ''].filter(Boolean).join(' ') };
-    if (!dr && !pr && !vr && !gr) S.imp = {error:'Không tìm thấy các trang "Danh mục thuốc", "Thông tin Bệnh nhân", "Toa thuốc cũ", "Gộp hồ sơ" trong file.'};
+    if (!dmSheet && !pr && !vr && !gr) S.imp = {error:'Không tìm thấy các trang "Danh mục thuốc", "Thông tin Bệnh nhân", "Toa thuốc cũ", "Gộp hồ sơ" trong file.'};
   } catch(e){ console.error(e); S.imp = {error:'Không đọc được file này.'}; }
   $('#impBox').innerHTML = impHTML(); bindImp();
 }
@@ -3739,6 +3825,7 @@ function syncDayBtn(){
   const lock = !canOtherDays(), b = $('#selDayBtn'), h = $('#btnToday');
   if (b){ b.disabled = lock; b.title = lock ? 'Chỉ quản lý và quản trị chọn được ngày khác' : ''; }
   if (h) h.hidden = lock;
+  const mt = $('#mpTag'); if (mt) mt.hidden = !isFreeDay(S.day);
 }
 function goDay(d){ if (!d) return; if (!canOtherDays()) d = todayStr(); S.day = d; $('#selDay').value = d; subscribeDay(); renderAll(true); }
 let dpY = 0, dpM = 0; // tháng đang xem trong lịch
