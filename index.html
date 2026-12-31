@@ -350,7 +350,7 @@ details > summary.qh > span:first-child::before{content:'▸';display:inline-blo
 .ac-it:hover,.ac-it.on{background:var(--surface-2)}
 .ac-it .m{font-size:11.5px;color:var(--muted)}
 .ac-it.het{opacity:.55}
-td.c-ton input.w-ton{width:76px;min-width:0;text-align:right;padding:3px 6px}.w-ton.ton-0{color:var(--danger);font-weight:600}.c-ton{white-space:nowrap}
+td.c-ton input.w-ton{width:76px;min-width:0;text-align:right;padding:3px 6px}.w-ton.ton-0{color:var(--danger);font-weight:600}.c-ton{white-space:nowrap}.ton-chung{font-size:11px;margin-top:2px}
 .ac-n{position:sticky;top:0;z-index:1;padding:5px 10px;font-size:11.5px;color:var(--muted);background:var(--surface);border-bottom:1px solid var(--grid)}
 .tag{display:inline-block;font-size:11px;padding:0 7px;border-radius:999px;background:var(--surface-3);color:var(--text-2);margin-left:6px;white-space:nowrap}
 .tag.red{background:var(--warn-bg);color:var(--warn-ink)}
@@ -957,7 +957,9 @@ const DM_MP = 'Danh mục thuốc khám miễn phí';
    Còn 0, hoặc còn ít hơn số lượng của mẫu kê, thì mẫu kê đó tự hiện "Hết" (không cần tích tay).
    Toa ngày khám miễn phí bấm "Đã xong" thì trừ số lượng; hết thuốc vẫn bấm Đã xong, tính tiền như thường. */
 const KHO_DOC = 'meta/khoMP';
-const khoK = ten => 'k' + fnv(drugKey(ten));
+// Tên dùng để gom số lượng: bỏ phần số viên ghi trong tên (Diclofenac 14v, Diclofenac 7 viên → Diclofenac), giữ hàm lượng (500mg)
+const khoName = ten => drugKey(ten).replace(/[(\[]?\s*\b\d+(?:[.,]\d+)?\s*(?:v|vien)\b\.?\s*[)\]]?/g, ' ').replace(/\s+/g, ' ').trim();
+const khoK = ten => 'k' + fnv(khoName(ten));
 const khoTonK = k => { const v = S.kho && S.kho.ton ? S.kho.ton[k] : undefined; return typeof v === 'number' ? v : null; };
 const khoTon = t => t && t.mp ? khoTonK(khoK(t.ten)) : null; // null: chưa theo dõi
 const khoShort = t => { const n = khoTon(t); return n !== null && (n <= 0 || n < (parseQty(t.sl) || 1)); };
@@ -1007,7 +1009,7 @@ async function khoRefund(v){
 const khoNote = kd => kd && kd.het && kd.het.length ? ` · Vừa hết: ${kd.het.join(', ')}` : '';
 // Nhập số lượng còn của một thuốc (để trống: thôi theo dõi)
 async function khoSet(t, n){
-  const k = khoK(t.ten), ten = String(t.ten || '').trim();
+  const k = khoK(t.ten), ten = String(t.ten || '').replace(/[(\[]?\s*\b\d+(?:[.,]\d+)?\s*(?:v|viên|vien)(?![\p{L}])\.?\s*[)\]]?/giu, ' ').replace(/\s+/g, ' ').trim() || String(t.ten || '').trim(); // tên không kèm số viên, để báo "Vừa hết"
   if (S.db._fire){
     const del = firebase.firestore.FieldValue.delete();
     await withRetry(()=> S.db.doc(KHO_DOC).set(n === null ? {ton: {[k]: del}, ten: {[k]: del}} : {ton: {[k]: n}, ten: {[k]: ten}}, {merge: true}));
@@ -3211,8 +3213,9 @@ function dmHetBox(t){
   return `<label title="Đang hết thuốc"><input type="checkbox" data-het="${esc(t.id)}"${t.het?' checked':''} aria-label="Đang hết thuốc: ${esc(t.ten)}"></label>`;
 }
 function dmTonTd(t){
-  const n = khoTon(t);
-  return `<td class="r c-ton"><input type="text" class="w-ton num${n !== null && n <= 0 ? ' ton-0' : ''}" data-ton="${esc(t.id)}" inputmode="decimal" value="${n === null ? '' : esc(fmtQ(n))}" placeholder="—" title="Số lượng ${esc(t.ten)} còn. Enter để lưu; xóa trống để thôi theo dõi." aria-label="Số lượng còn: ${esc(t.ten)}"></td>`;
+  const n = khoTon(t), same = S.drugs.filter(x => x.mp && khoK(x.ten) === khoK(t.ten)).length;
+  const chung = same > 1 ? `<div class="sm muted ton-chung" title="Các mẫu kê cùng tên thuốc dùng chung một số lượng: sửa ở dòng nào cũng được">chung ${same} mẫu</div>` : '';
+  return `<td class="r c-ton"><input type="text" class="w-ton num${n !== null && n <= 0 ? ' ton-0' : ''}" data-ton="${esc(t.id)}" inputmode="decimal" value="${n === null ? '' : esc(fmtQ(n))}" placeholder="—" title="Số lượng ${esc(t.ten)} còn. Enter để lưu; xóa trống để thôi theo dõi." aria-label="Số lượng còn: ${esc(t.ten)}">${chung}</td>`;
 }
 function rThuoc(){
   if (!canOtherDays()) S.thView = 'dm';
@@ -3248,7 +3251,7 @@ function rThuoc(){
       inp.disabled = true;
       try {
         await khoSet(t, n);
-        const same = S.drugs.filter(x => x.mp && drugKey(x.ten) === drugKey(t.ten)).length;
+        const same = S.drugs.filter(x => x.mp && khoK(x.ten) === khoK(t.ten)).length;
         const t2 = Object.assign({}, t), short = n !== null && (n <= 0 || n < (parseQty(t2.sl) || 1));
         toast(n === null ? `Thôi theo dõi số lượng: ${t.ten}` : `Đã cập nhật: ${t.ten} còn ${fmtQ(n)}` + (same > 1 ? ` (dùng chung ${same} mẫu kê)` : '') + (short ? ' · tự đánh dấu hết' : ''));
       } catch(e){ inp.value = old === null ? '' : fmtQ(old); toast(errMsg(e)); }
