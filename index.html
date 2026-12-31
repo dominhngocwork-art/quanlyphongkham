@@ -668,7 +668,7 @@ function LocalDB(){
 }
 
 /* ================= state ================= */
-const DEFAULT_SETTINGS = { gioLamViec:'Chủ nhật hằng tuần từ 7 giờ sáng đến 5 giờ chiều', hdChiTiet:false, baBat:false, ngayMP:[], tenPK:'Phòng khám', diaChi:'', dienThoai:'', phiKham:50000, phuThu:50000, phuThuMacDinh:false, bacSi:[], loiDan:'Uống thuốc đúng hướng dẫn. Tái khám khi hết thuốc hoặc khi có bất thường.', lichKham:'', lienHe:'', inGia:false, khoGiay:'A5', temRong:50, temCao:30, soYTe:'', khoaBA:'', tinhBA:'', giamDocBA:'' };
+const DEFAULT_SETTINGS = { gioLamViec:'Chủ nhật hằng tuần từ 7 giờ sáng đến 5 giờ chiều', baBat:false, ngayMP:[], tenPK:'Phòng khám', diaChi:'', dienThoai:'', phiKham:50000, phuThu:50000, phuThuMacDinh:false, bacSi:[], loiDan:'Uống thuốc đúng hướng dẫn. Tái khám khi hết thuốc hoặc khi có bất thường.', lichKham:'', lienHe:'', inGia:false, khoGiay:'A5', temRong:50, temCao:30, soYTe:'', khoaBA:'', tinhBA:'', giamDocBA:'' };
 const BIG_BILL = 1000000; // toa từ 1 triệu được tô nổi bật ở quầy thuốc (như định dạng có điều kiện của Dashboard cũ)
 const S = {
   db:null, dl:null, mode:'loading',
@@ -1653,7 +1653,7 @@ function khMainHTML(){
   return `<div class="card" id="khHead" style="margin-bottom:14px">${khHeadHTML()}</div>
   <div class="card" style="margin-bottom:14px"><h2>Các lần khám trước <span class="sp"></span><a href="#benh-nhan" id="khAllHist" class="sm">Xem tất cả</a></h2><div id="khHist"><div class="sm">Đang tải…</div></div></div>
   <div class="card">
-    <div class="kh-rxh"><h2>Khám & kê đơn</h2>${dxBox(Object.assign({}, v, {id: d.id, ngay: d.ngay}))}<button class="btn" id="khPrint" title="In toa thuốc đang kê (theo mẫu Toa thuốc)">🖨 In toa</button><button class="btn" id="khHd" title="${HD_TIP}">🧾 In hóa đơn</button><button class="btn" id="khSave">Lưu tạm</button><button class="btn primary big" id="khSend">${v.gioGui || v.trangThai==='cho-soan' || v.trangThai==='xong' ? 'Gửi lại toa đã sửa' : 'Gửi soạn thuốc'}</button></div>
+    <div class="kh-rxh"><h2>Khám & kê đơn</h2>${dxBox(Object.assign({}, v, {id: d.id, ngay: d.ngay}))}${hdBox(Object.assign({}, v, {id: d.id, ngay: d.ngay}))}<button class="btn" id="khPrint" title="In toa thuốc đang kê (theo mẫu Toa thuốc)">🖨 In toa</button><button class="btn" id="khHd" title="${HD_TIP}">🧾 In hóa đơn</button><button class="btn" id="khSave">Lưu tạm</button><button class="btn primary big" id="khSend">${v.gioGui || v.trangThai==='cho-soan' || v.trangThai==='xong' ? 'Gửi lại toa đã sửa' : 'Gửi soạn thuốc'}</button></div>
     <div class="sm bad" id="khErr" style="text-align:right"></div>
     ${isFreeDay(S.day) ? khMpHTML() : ''}
     <div class="f2"><div class="field"><label for="khCD">Chẩn đoán</label><input type="text" id="khCD" value="${esc(d.chanDoan)}"></div>
@@ -2746,7 +2746,7 @@ function rSoan(){
       ${dvLinesHTML(v)}
       <div class="actions" style="margin-top:14px">
         <button class="btn left" id="soBack">Trả về bác sĩ</button>
-        ${dxBox(v)}<button class="btn" id="soPrint" title="In toa thuốc theo mẫu (mở hộp thoại in)">🖨 In toa</button>${S.dl?'<button class="btn sm" id="soDl" title="Tải file đơn thuốc nếu máy không in thẳng được">⬇ Tải file</button>':''}<button class="btn" id="soTem" title="${TEM_TIP}">🏷 In tem</button><button class="btn" id="soHd" title="${HD_TIP}">🧾 In hóa đơn</button>
+        ${dxBox(v)}${hdBox(v)}<button class="btn" id="soPrint" title="In toa thuốc theo mẫu (mở hộp thoại in)">🖨 In toa</button>${S.dl?'<button class="btn sm" id="soDl" title="Tải file đơn thuốc nếu máy không in thẳng được">⬇ Tải file</button>':''}<button class="btn" id="soTem" title="${TEM_TIP}">🏷 In tem</button><button class="btn" id="soHd" title="${HD_TIP}">🧾 In hóa đơn</button>
         ${v.trangThai==='xong' ? `<button class="btn" id="soUndo">Đánh dấu chưa xong</button>` : `<button class="btn primary big" id="soDone" title="Đã soạn thuốc xong và thu tiền">Đã xong</button>`}
       </div></div>`;
   }
@@ -2981,15 +2981,15 @@ function hdHTML(v){
   const pk = String(st.tenPK || '').trim(), dc = String(st.diaChi || '').trim(), dt = String(st.dienThoai || '').trim(), glv = String(st.gioLamViec || '').trim();
   const tien = v.mienPhi ? 'Miễn phí' : fmt(rxTotalOf(v) || v.tongTien) + ' đ';
   const f = nho ? {pk: 12, tx: 9.5, ct: 8.5, ten: 11, tien: 15} : {pk: 15, tx: 11, ct: 10, ten: 13, tien: 19}; // cỡ chữ (pt)
-  const ct = st.hdChiTiet ? hdLines(v) : [];
+  const ct = v.hdChiTiet ? hdLines(v) : [];
   const ctHTML = ct.length ? `<hr><table class="ct"><thead><tr><th>Nội dung</th><th class="n">SL</th><th class="n">Tiền</th></tr></thead><tbody>${ct.map(x => `<tr><td>${esc(x.ten)}</td><td class="n">${esc(x.sl)}</td><td class="n">${x.tien < 0 ? '−' + fmt(-x.tien) : fmt(x.tien)}</td></tr>`).join('')}</tbody></table>` : '';
-  // Chiều dài giấy: ước trước, rồi đo đúng nội dung sau khi dựng (giấy cuộn không bị kéo dài trắng)
-  const perLine = nho ? 30 : 42, lines = s => Math.max(1, Math.ceil(s.length / perLine));
-  const h0 = Math.ceil(30 + lines(pk) * 6 + (dc ? lines(dc) * 5 : 0) + 10 + ct.length * 5 + (glv ? lines('Giờ làm việc: ' + glv) * 5 : 0) + 18);
-  return `<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8"><title>Hóa đơn ${esc(v.ten)}</title><style id="pg">@page{size:${w}mm ${h0}mm;margin:0}</style><style>
+  // Không đặt khổ trang: dùng khổ giấy chọn trong hộp thoại in (Xprinter: 80(72.1) x 3276 mm = giấy cuộn, in tới đâu cắt tới đó).
+  // Nếu web tự đặt khổ khác khổ giấy của máy in, trình duyệt sẽ đặt hóa đơn vào giữa tờ (trắng phía trên).
+  return `<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8"><title>Hóa đơn ${esc(v.ten)}</title><style>
+@page{margin:0}
 *{box-sizing:border-box}html,body{margin:0;padding:0}
-body{font-family:Arial,Helvetica,sans-serif;color:#000;width:${w}mm}
-.hd{width:${rong}mm;margin:0 auto;padding:3mm 0 4mm;font-size:${f.tx}pt;line-height:1.3}
+body{font-family:Arial,Helvetica,sans-serif;color:#000}
+.hd{width:100%;max-width:${rong}mm;margin:0 auto;padding:2mm 1mm 4mm;font-size:${f.tx}pt;line-height:1.3}
 .c{text-align:center}.pk{font-size:${f.pk}pt;font-weight:bold;text-transform:uppercase;line-height:1.2}
 hr{border:0;border-top:1px dashed #000;margin:2.5mm 0}
 .r{display:flex;justify-content:space-between;gap:3mm;align-items:baseline;margin:1mm 0}.r b{text-align:right}
@@ -3002,9 +3002,23 @@ ${pk ? `<div class="c pk">${esc(pk)}</div>` : ''}${dc ? `<div class="c">${esc(dc
 <hr><div class="r"><span>Họ tên</span><b class="ten">${esc(v.ten || '')}</b></div><div class="r"><span>Năm sinh</span><b>${esc(v.namSinh || '')}</b></div>
 ${ctHTML}<hr><div class="r"><span>Số tiền</span><b class="tien">${esc(tien)}</b></div>
 <hr>${glv ? `<div class="ft">Giờ làm việc: ${esc(glv)}</div>` : ''}<div class="ft">Khám lại khi có bất thường</div>
-</div><script>(function(){var e=document.querySelector('.hd');if(!e)return;var h=Math.ceil(e.getBoundingClientRect().height*25.4/96)+2;document.getElementById('pg').textContent='@page{size:${w}mm '+h+'mm;margin:0}';})();<\/script></body></html>`;
+</div></body></html>`;
 }
-function printHd(v){ printHTML(hdHTML(v)); }
+// Ô "In chi tiết hóa đơn" cạnh ô Hiện chẩn đoán: mặc định bỏ tích, không lưu; in hóa đơn xong tự bỏ tích lại;
+// tích thì hóa đơn in thêm khám bệnh, thuốc uống (tên, SL, tiền), thuốc chích/truyền ghi "Thủ thuật" kèm tiền
+const hdCtOn = new Set();
+const hdBox = v => `<label class="check rx-dx" title="Tích để hóa đơn in chi tiết: khám bệnh, thuốc uống (tên, SL, tiền), thuốc chích/truyền ghi “Thủ thuật” kèm tiền"><input type="checkbox" data-hdct="${esc(dxKey(v))}"${hdCtOn.has(dxKey(v)) ? ' checked' : ''}> In chi tiết hóa đơn</label>`;
+document.addEventListener('change', e => {
+  const c = e.target; if (!c || !c.matches || !c.matches('input[data-hdct]')) return;
+  const key = c.dataset.hdct; if (c.checked) hdCtOn.add(key); else hdCtOn.delete(key);
+  $$('input[data-hdct]').forEach(x => { if (x.dataset.hdct === key) x.checked = c.checked; });
+});
+function printHd(v){
+  const key = v && v.id ? dxKey(v) : '', ct = !!key && hdCtOn.has(key);
+  printHTML(hdHTML(Object.assign({}, v, {hdChiTiet: ct})));
+  // In xong thì ô trở lại bỏ tích (lần in sau mặc định không chi tiết)
+  if (ct){ hdCtOn.delete(key); $$('input[data-hdct]').forEach(x => { if (x.dataset.hdct === key) x.checked = false; }); }
+}
 // Tờ thông báo lịch khám (như các ô "LỊCH KHÁM BỆNH TUẦN TIẾP THEO" trong Google Sheets cũ)
 function noticeHTML(){
   const st = S.settings;
@@ -3060,7 +3074,7 @@ function visitDetailHTML(v){
     <div class="scroll"><table class="rx-view" style="margin-top:6px"><thead><tr><th>Tên</th><th class="r">SL</th><th class="r">Tiền</th><th>Cách dùng</th><th>Buổi</th><th>Mỗi lần</th><th>Ngày</th><th>Lưu ý</th></tr></thead><tbody>
     ${(v.thuoc||[]).map(l => `<tr>${tenTd(l.ten)}<td class="r num nw">${fmtQ(l.sl)}</td><td class="r num nw">${fmt(l.tien)}</td><td>${esc(l.cachDung)}</td><td class="c-buoi">${buoiTd(l.buoi)}</td><td class="nw">${esc(l.moiLan)}</td><td class="nw">${esc(l.soNgay)}</td>${lyTd(l.luuY, true)}</tr>`).join('')}${extraRowsHTML(v)}</tbody></table></div>${dvLinesHTML(v)}`;
 }
-function showVisitModal(v){ if (!v) return; const m = openModal(`<h3>${pad(v.stt,3)} — ${esc(v.ten)} <span class="sm">${esc(v.maBN||'')}</span></h3>${visitDetailHTML(v)}<div class="actions">${dxBox(v)}<button class="btn" data-a="p">🖨 In toa</button><button class="btn" data-a="t" title="${TEM_TIP}">🏷 In tem</button><button class="btn" data-a="h" title="${HD_TIP}">🧾 In hóa đơn</button>${v.trangThai === 'cho-soan' ? '<button class="btn primary" data-a="x" title="Đã soạn thuốc xong và thu tiền (như nút Đã xong ở Soạn thuốc)">✓ Đã xong</button>' : ''}<button class="btn" data-a="c">Đóng</button></div>`, true); m.querySelector('[data-a=c]').onclick = closeModal; m.querySelector('[data-a=p]').onclick = () => printRx(v); m.querySelector('[data-a=h]').onclick = () => printHd(v); m.querySelector('[data-a=t]').onclick = () => printTem(v);
+function showVisitModal(v){ if (!v) return; const m = openModal(`<h3>${pad(v.stt,3)} — ${esc(v.ten)} <span class="sm">${esc(v.maBN||'')}</span></h3>${visitDetailHTML(v)}<div class="actions">${dxBox(v)}${hdBox(v)}<button class="btn" data-a="p">🖨 In toa</button><button class="btn" data-a="t" title="${TEM_TIP}">🏷 In tem</button><button class="btn" data-a="h" title="${HD_TIP}">🧾 In hóa đơn</button>${v.trangThai === 'cho-soan' ? '<button class="btn primary" data-a="x" title="Đã soạn thuốc xong và thu tiền (như nút Đã xong ở Soạn thuốc)">✓ Đã xong</button>' : ''}<button class="btn" data-a="c">Đóng</button></div>`, true); m.querySelector('[data-a=c]').onclick = closeModal; m.querySelector('[data-a=p]').onclick = () => printRx(v); m.querySelector('[data-a=h]').onclick = () => printHd(v); m.querySelector('[data-a=t]').onclick = () => printTem(v);
   const x = m.querySelector('[data-a=x]'); if (x) x.onclick = async () => { x.disabled = true; try { await patchVisit(v, {trangThai:'xong', gioXong:new Date().toISOString()}); closeModal(); toast(`Xong: ${pad(v.stt,3)} ${v.ten}`); } catch(e){ x.disabled = false; toast(errMsg(e)); } }; }
 function needX(){ if (!window.XLSX){ toast('Thư viện Excel đang tải, thử lại sau giây lát.'); return false; } return true; }
 function numFmt(ws, cols){ const rg = XLSX.utils.decode_range(ws['!ref']); for (let r=rg.s.r; r<=rg.e.r; r++) for (const c of cols){ const cell = ws[XLSX.utils.encode_cell({r,c})]; if (cell && cell.t==='n') cell.z = '#,##0.##'; } }
@@ -3178,7 +3192,7 @@ async function patientModal(ma){
   try {
     const vs = []; for (let i=0;i<refs.length;i+=10){ vs.push(...(await Promise.all(refs.slice(i,i+10).map(getVisitByRef)))); if (!$('#pmList')) return; }
     const ok = vs.filter(Boolean);
-    $('#pmList').innerHTML = ok.map((v,i) => `<div class="hc" style="margin-bottom:10px">${visitDetailHTML(v)}<div class="actions" style="margin-top:6px">${dxBox(v)}<button class="btn sm" data-pi="${i}">🖨 In toa</button><button class="btn sm" data-ph="${i}" title="${HD_TIP}">🧾 In hóa đơn</button></div></div>`).join('') || '<div class="sm">Chưa có lần khám nào.</div>';
+    $('#pmList').innerHTML = ok.map((v,i) => `<div class="hc" style="margin-bottom:10px">${visitDetailHTML(v)}<div class="actions" style="margin-top:6px">${dxBox(v)}${hdBox(v)}<button class="btn sm" data-pi="${i}">🖨 In toa</button><button class="btn sm" data-ph="${i}" title="${HD_TIP}">🧾 In hóa đơn</button></div></div>`).join('') || '<div class="sm">Chưa có lần khám nào.</div>';
     $$('#pmList [data-pi]').forEach(b => b.onclick = () => printRx(ok[+b.dataset.pi]));
     $$('#pmList [data-ph]').forEach(b => b.onclick = () => printHd(ok[+b.dataset.ph]));
   } catch(e){ const b = $('#pmList'); if (b) b.innerHTML = '<div class="sm bad">Không tải được lịch sử.</div>'; }
@@ -3736,9 +3750,8 @@ function rCaiDat(){
     <div class="field"><label for="cTemW">Khổ tem dán túi thuốc (rộng × cao)</label><div class="tem-wh"><input type="number" id="cTemW" min="20" max="80" step="any" value="${tz.w}" aria-label="Rộng tem (mm)"><span>×</span><input type="number" id="cTemH" min="10" max="100" step="any" value="${tz.h}" aria-label="Cao tem (mm)"><span>mm</span></div></div>
     <div class="field"><label for="cHdKho">Khổ giấy hóa đơn (máy in nhiệt, VD Xprinter)</label><select id="cHdKho"><option value="80" ${hdKho(st)===80?'selected':''}>Cuộn 80mm</option><option value="58" ${hdKho(st)===58?'selected':''}>Cuộn 58mm</option></select></div>
     <div class="field"><label for="cGLV">Giờ làm việc — in cuối hóa đơn (để trống thì không in)</label><input type="text" id="cGLV" value="${esc(st.gioLamViec)}" placeholder="VD: Chủ nhật hằng tuần từ 7 giờ sáng đến 5 giờ chiều"></div>
-    <label class="check"><input type="checkbox" id="cHdCT" ${st.hdChiTiet ? 'checked' : ''}> In chi tiết trên hóa đơn: khám bệnh, thuốc uống (tên, SL, tiền), thuốc chích/truyền ghi “Thủ thuật” kèm tiền</label>
     <p class="sm" style="margin-top:4px">Muốn thuốc chích/truyền ghi chữ khác “Thủ thuật” (VD: Tiêm khớp, Truyền dịch): vào tab Thuốc, bấm mẫu kê đó, điền ô “Tên ghi trên hóa đơn”.</p>
-    <p class="sm" style="margin-top:0">Nút “🧾 In hóa đơn” (cạnh mọi nút In toa) in tên phòng khám, địa chỉ, điện thoại (lấy ở mục Thông tin phòng khám), họ tên, năm sinh, số tiền; cuối hóa đơn in giờ làm việc và “Khám lại khi có bất thường”. Khi in, chọn máy Xprinter, Lề: Không có, bỏ tích “Đầu trang và chân trang”.</p>
+    <p class="sm" style="margin-top:0">Nút “🧾 In hóa đơn” (cạnh mọi nút In toa) in tên phòng khám, địa chỉ, điện thoại (lấy ở mục Thông tin phòng khám), họ tên, năm sinh, số tiền; cuối hóa đơn in giờ làm việc và “Khám lại khi có bất thường”. Khi in, chọn máy Xprinter, Khổ giấy: 80(72.1) x 3276 mm (cuộn 58mm: 58(48) x 3276 mm), Lề: Không có, bỏ tích “Đầu trang và chân trang”.</p>
     <p class="sm" style="margin-top:0">Nút “🏷 In tem” cạnh nút In toa in tên, tuổi và giá tiền ra máy in tem (VD: CLabel CT221B). Cài driver máy in tem trên máy tính và đặt khổ giấy trong driver đúng bằng khổ tem; khi in, chọn máy in tem trong hộp thoại in.</p>
     <div class="actions"><button class="btn" id="cRxTest">🖨 In thử toa mẫu</button><button class="btn" id="cTemTest">🏷 In thử tem</button><button class="btn" id="cHdTest">🧾 In thử hóa đơn</button><button class="btn" id="cNotice">🖨 In thông báo lịch khám</button><button class="btn primary" id="cSave2">Lưu</button></div></div>
   <div class="card"><h2>Bệnh án ngoại trú <span class="hint">in trên mẫu 15/BV-01</span></h2>
@@ -3773,7 +3786,7 @@ function rCaiDat(){
     const st2 = Object.assign({}, S.settings, { maBN: ma, tenPK: $('#cTen').value.trim() || 'Phòng khám', diaChi: $('#cDC').value.trim(), dienThoai: $('#cDT').value.trim(), phiKham: parseAmount($('#cPhi').value), phuThu: parseAmount($('#cPhu').value), phuThuMacDinh: $('#cPhuOn').checked, bacSi: [...new Set($('#cBS').value.split('\n').map(s=>s.trim()).filter(Boolean))], loiDan: $('#cLD').value.trim() }, rxVals(), baVals());
     try { await withRetry(()=> S.db.doc('cauhinh/chung').set(st2)); S.settings = st2; toast('Đã lưu cài đặt.'); renderAll(true); } catch(e){ toast(errMsg(e)); }
   };
-  const rxVals = () => ({ lichKham: $('#cLK').value.trim(), lienHe: $('#cLH').value.split('\n').map(x => x.trim()).filter(Boolean).join('\n'), khoGiay: $('#cKG').value, inGia: $('#cInGia').checked, temRong: temNum($('#cTemW').value), temCao: temNum($('#cTemH').value), hdKho: +$('#cHdKho').value === 58 ? 58 : 80, gioLamViec: $('#cGLV').value.trim(), hdChiTiet: $('#cHdCT').checked });
+  const rxVals = () => ({ lichKham: $('#cLK').value.trim(), lienHe: $('#cLH').value.split('\n').map(x => x.trim()).filter(Boolean).join('\n'), khoGiay: $('#cKG').value, inGia: $('#cInGia').checked, temRong: temNum($('#cTemW').value), temCao: temNum($('#cTemH').value), hdKho: +$('#cHdKho').value === 58 ? 58 : 80, gioLamViec: $('#cGLV').value.trim() });
   const baVals = () => ({ soYTe: $('#cSYT').value.trim(), khoaBA: $('#cKhoa').value.trim(), tinhBA: $('#cTinh').value.trim(), giamDocBA: $('#cGD').value.trim() });
   const withForm = fn => { const keep = S.settings; S.settings = Object.assign({}, keep, rxVals()); try { fn(); } finally { S.settings = keep; } };
   $('#cSave2').onclick = () => $('#cSave').click();
