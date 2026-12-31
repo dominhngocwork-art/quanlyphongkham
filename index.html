@@ -668,7 +668,7 @@ function LocalDB(){
 }
 
 /* ================= state ================= */
-const DEFAULT_SETTINGS = { baBat:false, ngayMP:[], tenPK:'Phòng khám', diaChi:'', dienThoai:'', phiKham:50000, phuThu:50000, phuThuMacDinh:false, bacSi:[], loiDan:'Uống thuốc đúng hướng dẫn. Tái khám khi hết thuốc hoặc khi có bất thường.', lichKham:'', lienHe:'', inGia:false, khoGiay:'A5', temRong:50, temCao:30, soYTe:'', khoaBA:'', tinhBA:'', giamDocBA:'' };
+const DEFAULT_SETTINGS = { gioLamViec:'Chủ nhật hằng tuần từ 7 giờ sáng đến 5 giờ chiều', hdChiTiet:false, baBat:false, ngayMP:[], tenPK:'Phòng khám', diaChi:'', dienThoai:'', phiKham:50000, phuThu:50000, phuThuMacDinh:false, bacSi:[], loiDan:'Uống thuốc đúng hướng dẫn. Tái khám khi hết thuốc hoặc khi có bất thường.', lichKham:'', lienHe:'', inGia:false, khoGiay:'A5', temRong:50, temCao:30, soYTe:'', khoaBA:'', tinhBA:'', giamDocBA:'' };
 const BIG_BILL = 1000000; // toa từ 1 triệu được tô nổi bật ở quầy thuốc (như định dạng có điều kiện của Dashboard cũ)
 const S = {
   db:null, dl:null, mode:'loading',
@@ -2957,16 +2957,36 @@ const TEM_TIP = 'In tem dán túi thuốc: tên, tuổi, giá tiền (khổ tem 
    họ tên người đến khám, năm sinh, số tiền. Khổ cuộn đặt trong Cài đặt → Toa thuốc & lịch khám. ---- */
 const hdKho = st => +st.hdKho === 58 ? 58 : 80;
 const HD_TIP = 'In hóa đơn ra máy in nhiệt (VD Xprinter): tên phòng khám, địa chỉ, điện thoại, họ tên, năm sinh, số tiền';
+const HD_TT = 'Thủ thuật'; // chữ in thay tên thuốc chích/truyền khi mẫu kê chưa ghi "Tên ghi trên hóa đơn"
+// Mẫu kê của một dòng toa (theo mã, không có thì theo tên)
+const hdDrug = l => (l.thuocId && S.drugs.find(x => x.id === l.thuocId)) || S.drugs.find(x => drugKey(x.ten) === drugKey(l.ten)) || null;
+// Tên ghi thay cho thuốc chích/truyền: lấy ở mẫu kê (hoặc mẫu kê cùng tên ở danh mục kia), để trống thì "Thủ thuật"
+const hdTenTT = l => { const t = hdDrug(l), k = drugKey(l.ten); const own = t && String(t.tenHD || '').trim(); if (own) return own;
+  const o = S.drugs.find(x => drugKey(x.ten) === k && String(x.tenHD || '').trim()); return o ? String(o.tenHD).trim() : HD_TT; };
+// Các dòng chi tiết: Khám bệnh (tiền), thuốc uống (tên, SL, tiền), thuốc chích/truyền (chữ thay thế, tiền), cộng thêm / giảm tiền
+function hdLines(v){
+  const out = [];
+  (v.thuoc || []).filter(l => String(l.ten || '').trim()).forEach(l => {
+    const tien = +l.tien || 0;
+    if (isFeeLine(l)) out.push({ten: 'Khám bệnh', sl: '', tien});
+    else if (isInjLine(l)) out.push({ten: hdTenTT(l), sl: '', tien});
+    else out.push({ten: String(l.ten).trim(), sl: fmtQ(l.sl), tien});
+  });
+  if (+v.phuThu) out.push({ten: 'Cộng thêm' + (v.phuThuLyDo ? ` (${v.phuThuLyDo})` : ''), sl: '', tien: +v.phuThu});
+  if (+v.giamTien) out.push({ten: 'Giảm tiền' + (v.giamTienLyDo ? ` (${v.giamTienLyDo})` : ''), sl: '', tien: -v.giamTien});
+  return out;
+}
 function hdHTML(v){
   const st = S.settings, w = hdKho(st), nho = w === 58, rong = nho ? 48 : 72; // vùng in thực tế của đầu in (mm)
-  const pk = String(st.tenPK || '').trim(), dc = String(st.diaChi || '').trim(), dt = String(st.dienThoai || '').trim();
-  const tien = v.mienPhi ? 'Miễn phí' : fmt(v.tongTien) + ' đ';
-  const f = nho ? {pk: 12, tx: 9.5, ten: 11, tien: 15} : {pk: 15, tx: 11, ten: 13, tien: 19}; // cỡ chữ (pt)
-  // Ước chiều dài giấy cho vừa nội dung (giấy cuộn không bị kéo dài trắng)
+  const pk = String(st.tenPK || '').trim(), dc = String(st.diaChi || '').trim(), dt = String(st.dienThoai || '').trim(), glv = String(st.gioLamViec || '').trim();
+  const tien = v.mienPhi ? 'Miễn phí' : fmt(rxTotalOf(v) || v.tongTien) + ' đ';
+  const f = nho ? {pk: 12, tx: 9.5, ct: 8.5, ten: 11, tien: 15} : {pk: 15, tx: 11, ct: 10, ten: 13, tien: 19}; // cỡ chữ (pt)
+  const ct = st.hdChiTiet ? hdLines(v) : [];
+  const ctHTML = ct.length ? `<hr><table class="ct"><thead><tr><th>Nội dung</th><th class="n">SL</th><th class="n">Tiền</th></tr></thead><tbody>${ct.map(x => `<tr><td>${esc(x.ten)}</td><td class="n">${esc(x.sl)}</td><td class="n">${x.tien < 0 ? '−' + fmt(-x.tien) : fmt(x.tien)}</td></tr>`).join('')}</tbody></table>` : '';
+  // Chiều dài giấy: ước trước, rồi đo đúng nội dung sau khi dựng (giấy cuộn không bị kéo dài trắng)
   const perLine = nho ? 30 : 42, lines = s => Math.max(1, Math.ceil(s.length / perLine));
-  const h = Math.ceil(14 + lines(pk) * f.pk * .45 + (dc ? lines(dc) * f.tx * .45 : 0) + (dt ? f.tx * .45 : 0) + lines(String(v.ten || '')) * f.ten * .45 + f.tx * .45 + f.tien * .5 + 16);
-  return `<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8"><title>Hóa đơn ${esc(v.ten)}</title><style>
-@page{size:${w}mm ${h}mm;margin:0}
+  const h0 = Math.ceil(30 + lines(pk) * 6 + (dc ? lines(dc) * 5 : 0) + 10 + ct.length * 5 + (glv ? lines('Giờ làm việc: ' + glv) * 5 : 0) + 18);
+  return `<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8"><title>Hóa đơn ${esc(v.ten)}</title><style id="pg">@page{size:${w}mm ${h0}mm;margin:0}</style><style>
 *{box-sizing:border-box}html,body{margin:0;padding:0}
 body{font-family:Arial,Helvetica,sans-serif;color:#000;width:${w}mm}
 .hd{width:${rong}mm;margin:0 auto;padding:3mm 0 4mm;font-size:${f.tx}pt;line-height:1.3}
@@ -2974,11 +2994,15 @@ body{font-family:Arial,Helvetica,sans-serif;color:#000;width:${w}mm}
 hr{border:0;border-top:1px dashed #000;margin:2.5mm 0}
 .r{display:flex;justify-content:space-between;gap:3mm;align-items:baseline;margin:1mm 0}.r b{text-align:right}
 .ten{font-size:${f.ten}pt}.tien{font-size:${f.tien}pt}
+.ct{width:100%;border-collapse:collapse;font-size:${f.ct}pt}.ct th{font-weight:normal;text-align:left;border-bottom:1px solid #000;padding:0 0 .8mm}
+.ct td{padding:.8mm 0;vertical-align:top}.ct .n{text-align:right;white-space:nowrap;padding-left:2mm}
+.ft{text-align:center;font-size:${f.ct}pt;margin-top:1mm}
 </style></head><body><div class="hd">
 ${pk ? `<div class="c pk">${esc(pk)}</div>` : ''}${dc ? `<div class="c">${esc(dc)}</div>` : ''}${dt ? `<div class="c">ĐT: ${esc(dt)}</div>` : ''}
 <hr><div class="r"><span>Họ tên</span><b class="ten">${esc(v.ten || '')}</b></div><div class="r"><span>Năm sinh</span><b>${esc(v.namSinh || '')}</b></div>
-<hr><div class="r"><span>Số tiền</span><b class="tien">${esc(tien)}</b></div>
-</div></body></html>`;
+${ctHTML}<hr><div class="r"><span>Số tiền</span><b class="tien">${esc(tien)}</b></div>
+<hr>${glv ? `<div class="ft">Giờ làm việc: ${esc(glv)}</div>` : ''}<div class="ft">Khám lại khi có bất thường</div>
+</div><script>(function(){var e=document.querySelector('.hd');if(!e)return;var h=Math.ceil(e.getBoundingClientRect().height*25.4/96)+2;document.getElementById('pg').textContent='@page{size:${w}mm '+h+'mm;margin:0}';})();<\/script></body></html>`;
 }
 function printHd(v){ printHTML(hdHTML(v)); }
 // Tờ thông báo lịch khám (như các ô "LỊCH KHÁM BỆNH TUẦN TIẾP THEO" trong Google Sheets cũ)
@@ -3345,6 +3369,7 @@ function drugModal(t){
     <div class="field"><label>Buổi</label><div class="dm-buoi" id="dmBuoi">${BUOI_OPTS.map((o,i) => `<label class="check"><input type="checkbox" data-bo="${i}"${buoiParts(d.buoi).on[i]?' checked':''}> ${esc(o)}</label>`).join('')}</div></div>
     <div class="f2"><div class="field"><label for="dmML">Mỗi lần uống</label><span id="dmMLw"><select id="dmML" class="w-ml" data-k="moiLan">${mlOptions(d.moiLan)}</select></span></div>${F('soNgay','Số ngày','inputmode="numeric"')}</div>
     ${F('luuY','Lưu ý')}
+    ${F('tenHD','Tên ghi trên hóa đơn — chỉ cho thuốc chích/truyền (để trống thì in “Thủ thuật”)', 'placeholder="VD: Tiêm khớp gối, Truyền dịch"')}
     <div class="sm" id="dmCalc"></div><div class="sm bad" id="dmErr"></div>
     <div class="actions">${t?'<button class="btn danger left" data-a="del">Xóa</button>':''}<button class="btn" data-a="no">Hủy</button><button class="btn primary" data-a="ok">Lưu</button></div>`);
   let buoiChg = false; // chưa tích lại thì giữ nguyên chữ cũ (ví dụ "Tối")
@@ -3710,7 +3735,10 @@ function rCaiDat(){
     <p class="sm" style="margin-top:0">Toa in giống mẫu “Toa thuốc” cũ: họ tên, năm sinh, chẩn đoán, từng thuốc kèm số lượng và cách uống (Sáng 1 viên – Chiều 1 viên), dặn dò, ngày khám. Mặc định không in giá và không in dòng “Khám bệnh”.</p>
     <div class="field"><label for="cTemW">Khổ tem dán túi thuốc (rộng × cao)</label><div class="tem-wh"><input type="number" id="cTemW" min="20" max="80" step="any" value="${tz.w}" aria-label="Rộng tem (mm)"><span>×</span><input type="number" id="cTemH" min="10" max="100" step="any" value="${tz.h}" aria-label="Cao tem (mm)"><span>mm</span></div></div>
     <div class="field"><label for="cHdKho">Khổ giấy hóa đơn (máy in nhiệt, VD Xprinter)</label><select id="cHdKho"><option value="80" ${hdKho(st)===80?'selected':''}>Cuộn 80mm</option><option value="58" ${hdKho(st)===58?'selected':''}>Cuộn 58mm</option></select></div>
-    <p class="sm" style="margin-top:0">Nút “🧾 In hóa đơn” (cạnh mọi nút In toa) in tên phòng khám, địa chỉ, điện thoại (lấy ở mục Thông tin phòng khám), họ tên, năm sinh và số tiền. Khi in, chọn máy Xprinter, Lề: Không có, bỏ tích “Đầu trang và chân trang”.</p>
+    <div class="field"><label for="cGLV">Giờ làm việc — in cuối hóa đơn (để trống thì không in)</label><input type="text" id="cGLV" value="${esc(st.gioLamViec)}" placeholder="VD: Chủ nhật hằng tuần từ 7 giờ sáng đến 5 giờ chiều"></div>
+    <label class="check"><input type="checkbox" id="cHdCT" ${st.hdChiTiet ? 'checked' : ''}> In chi tiết trên hóa đơn: khám bệnh, thuốc uống (tên, SL, tiền), thuốc chích/truyền ghi “Thủ thuật” kèm tiền</label>
+    <p class="sm" style="margin-top:4px">Muốn thuốc chích/truyền ghi chữ khác “Thủ thuật” (VD: Tiêm khớp, Truyền dịch): vào tab Thuốc, bấm mẫu kê đó, điền ô “Tên ghi trên hóa đơn”.</p>
+    <p class="sm" style="margin-top:0">Nút “🧾 In hóa đơn” (cạnh mọi nút In toa) in tên phòng khám, địa chỉ, điện thoại (lấy ở mục Thông tin phòng khám), họ tên, năm sinh, số tiền; cuối hóa đơn in giờ làm việc và “Khám lại khi có bất thường”. Khi in, chọn máy Xprinter, Lề: Không có, bỏ tích “Đầu trang và chân trang”.</p>
     <p class="sm" style="margin-top:0">Nút “🏷 In tem” cạnh nút In toa in tên, tuổi và giá tiền ra máy in tem (VD: CLabel CT221B). Cài driver máy in tem trên máy tính và đặt khổ giấy trong driver đúng bằng khổ tem; khi in, chọn máy in tem trong hộp thoại in.</p>
     <div class="actions"><button class="btn" id="cRxTest">🖨 In thử toa mẫu</button><button class="btn" id="cTemTest">🏷 In thử tem</button><button class="btn" id="cHdTest">🧾 In thử hóa đơn</button><button class="btn" id="cNotice">🖨 In thông báo lịch khám</button><button class="btn primary" id="cSave2">Lưu</button></div></div>
   <div class="card"><h2>Bệnh án ngoại trú <span class="hint">in trên mẫu 15/BV-01</span></h2>
@@ -3745,7 +3773,7 @@ function rCaiDat(){
     const st2 = Object.assign({}, S.settings, { maBN: ma, tenPK: $('#cTen').value.trim() || 'Phòng khám', diaChi: $('#cDC').value.trim(), dienThoai: $('#cDT').value.trim(), phiKham: parseAmount($('#cPhi').value), phuThu: parseAmount($('#cPhu').value), phuThuMacDinh: $('#cPhuOn').checked, bacSi: [...new Set($('#cBS').value.split('\n').map(s=>s.trim()).filter(Boolean))], loiDan: $('#cLD').value.trim() }, rxVals(), baVals());
     try { await withRetry(()=> S.db.doc('cauhinh/chung').set(st2)); S.settings = st2; toast('Đã lưu cài đặt.'); renderAll(true); } catch(e){ toast(errMsg(e)); }
   };
-  const rxVals = () => ({ lichKham: $('#cLK').value.trim(), lienHe: $('#cLH').value.split('\n').map(x => x.trim()).filter(Boolean).join('\n'), khoGiay: $('#cKG').value, inGia: $('#cInGia').checked, temRong: temNum($('#cTemW').value), temCao: temNum($('#cTemH').value), hdKho: +$('#cHdKho').value === 58 ? 58 : 80 });
+  const rxVals = () => ({ lichKham: $('#cLK').value.trim(), lienHe: $('#cLH').value.split('\n').map(x => x.trim()).filter(Boolean).join('\n'), khoGiay: $('#cKG').value, inGia: $('#cInGia').checked, temRong: temNum($('#cTemW').value), temCao: temNum($('#cTemH').value), hdKho: +$('#cHdKho').value === 58 ? 58 : 80, gioLamViec: $('#cGLV').value.trim(), hdChiTiet: $('#cHdCT').checked });
   const baVals = () => ({ soYTe: $('#cSYT').value.trim(), khoaBA: $('#cKhoa').value.trim(), tinhBA: $('#cTinh').value.trim(), giamDocBA: $('#cGD').value.trim() });
   const withForm = fn => { const keep = S.settings; S.settings = Object.assign({}, keep, rxVals()); try { fn(); } finally { S.settings = keep; } };
   $('#cSave2').onclick = () => $('#cSave').click();
