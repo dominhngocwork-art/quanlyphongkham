@@ -1653,7 +1653,7 @@ function khMainHTML(){
   return `<div class="card" id="khHead" style="margin-bottom:14px">${khHeadHTML()}</div>
   <div class="card" style="margin-bottom:14px"><h2>Các lần khám trước <span class="sp"></span><a href="#benh-nhan" id="khAllHist" class="sm">Xem tất cả</a></h2><div id="khHist"><div class="sm">Đang tải…</div></div></div>
   <div class="card">
-    <div class="kh-rxh"><h2>Khám & kê đơn</h2>${dxBox(Object.assign({}, v, {id: d.id, ngay: d.ngay}))}<button class="btn" id="khPrint" title="In toa thuốc đang kê (theo mẫu Toa thuốc)">🖨 In toa</button><button class="btn" id="khSave">Lưu tạm</button><button class="btn primary big" id="khSend">${v.gioGui || v.trangThai==='cho-soan' || v.trangThai==='xong' ? 'Gửi lại toa đã sửa' : 'Gửi soạn thuốc'}</button></div>
+    <div class="kh-rxh"><h2>Khám & kê đơn</h2>${dxBox(Object.assign({}, v, {id: d.id, ngay: d.ngay}))}<button class="btn" id="khPrint" title="In toa thuốc đang kê (theo mẫu Toa thuốc)">🖨 In toa</button><button class="btn" id="khHd" title="${HD_TIP}">🧾 In hóa đơn</button><button class="btn" id="khSave">Lưu tạm</button><button class="btn primary big" id="khSend">${v.gioGui || v.trangThai==='cho-soan' || v.trangThai==='xong' ? 'Gửi lại toa đã sửa' : 'Gửi soạn thuốc'}</button></div>
     <div class="sm bad" id="khErr" style="text-align:right"></div>
     ${isFreeDay(S.day) ? khMpHTML() : ''}
     <div class="f2"><div class="field"><label for="khCD">Chẩn đoán</label><input type="text" id="khCD" value="${esc(d.chanDoan)}"></div>
@@ -1857,6 +1857,7 @@ function bindKhMain(){
   const khRx = () => { const v = S.visits.find(x => x.id === d.id) || {}; const thuoc = d.thuoc.filter(l => String(l.ten).trim()); const p = S.patients.get(d.maBN) || v;
     return Object.assign({}, v, PINFO(v.ten ? v : p), {id: d.id, ngay: d.ngay, maBN: d.maBN, chanDoan: d.chanDoan, ghiChu: d.ghiChu, thuoc, phuThu: +d.phuThu||0, phuThuLyDo: d.phuThu ? d.ptLyDo||'' : '', giamTien: +d.giamTien||0, giamTienLyDo: d.giamTien ? d.gtLyDo||'' : '', mienPhi: !!d.mienPhi, tongTien: rxTotalOf({thuoc, phuThu: d.phuThu, giamTien: d.giamTien, mienPhi: d.mienPhi}), bacSi: S.bacSi || v.bacSi || ''}); };
   $('#khPrint').onclick = () => printRx(khRx());
+  $('#khHd').onclick = () => printHd(khRx());
   $('#khSave').onclick = () => saveExam(false);
   $('#khSend').onclick = () => saveExam(true);
 }
@@ -3035,7 +3036,7 @@ function visitDetailHTML(v){
     <div class="scroll"><table class="rx-view" style="margin-top:6px"><thead><tr><th>Tên</th><th class="r">SL</th><th class="r">Tiền</th><th>Cách dùng</th><th>Buổi</th><th>Mỗi lần</th><th>Ngày</th><th>Lưu ý</th></tr></thead><tbody>
     ${(v.thuoc||[]).map(l => `<tr>${tenTd(l.ten)}<td class="r num nw">${fmtQ(l.sl)}</td><td class="r num nw">${fmt(l.tien)}</td><td>${esc(l.cachDung)}</td><td class="c-buoi">${buoiTd(l.buoi)}</td><td class="nw">${esc(l.moiLan)}</td><td class="nw">${esc(l.soNgay)}</td>${lyTd(l.luuY, true)}</tr>`).join('')}${extraRowsHTML(v)}</tbody></table></div>${dvLinesHTML(v)}`;
 }
-function showVisitModal(v){ if (!v) return; const m = openModal(`<h3>${pad(v.stt,3)} — ${esc(v.ten)} <span class="sm">${esc(v.maBN||'')}</span></h3>${visitDetailHTML(v)}<div class="actions">${dxBox(v)}<button class="btn" data-a="p">🖨 In toa</button><button class="btn" data-a="t" title="${TEM_TIP}">🏷 In tem</button>${v.trangThai === 'cho-soan' ? '<button class="btn primary" data-a="x" title="Đã soạn thuốc xong và thu tiền (như nút Đã xong ở Soạn thuốc)">✓ Đã xong</button>' : ''}<button class="btn" data-a="c">Đóng</button></div>`, true); m.querySelector('[data-a=c]').onclick = closeModal; m.querySelector('[data-a=p]').onclick = () => printRx(v); m.querySelector('[data-a=t]').onclick = () => printTem(v);
+function showVisitModal(v){ if (!v) return; const m = openModal(`<h3>${pad(v.stt,3)} — ${esc(v.ten)} <span class="sm">${esc(v.maBN||'')}</span></h3>${visitDetailHTML(v)}<div class="actions">${dxBox(v)}<button class="btn" data-a="p">🖨 In toa</button><button class="btn" data-a="t" title="${TEM_TIP}">🏷 In tem</button><button class="btn" data-a="h" title="${HD_TIP}">🧾 In hóa đơn</button>${v.trangThai === 'cho-soan' ? '<button class="btn primary" data-a="x" title="Đã soạn thuốc xong và thu tiền (như nút Đã xong ở Soạn thuốc)">✓ Đã xong</button>' : ''}<button class="btn" data-a="c">Đóng</button></div>`, true); m.querySelector('[data-a=c]').onclick = closeModal; m.querySelector('[data-a=p]').onclick = () => printRx(v); m.querySelector('[data-a=h]').onclick = () => printHd(v); m.querySelector('[data-a=t]').onclick = () => printTem(v);
   const x = m.querySelector('[data-a=x]'); if (x) x.onclick = async () => { x.disabled = true; try { await patchVisit(v, {trangThai:'xong', gioXong:new Date().toISOString()}); closeModal(); toast(`Xong: ${pad(v.stt,3)} ${v.ten}`); } catch(e){ x.disabled = false; toast(errMsg(e)); } }; }
 function needX(){ if (!window.XLSX){ toast('Thư viện Excel đang tải, thử lại sau giây lát.'); return false; } return true; }
 function numFmt(ws, cols){ const rg = XLSX.utils.decode_range(ws['!ref']); for (let r=rg.s.r; r<=rg.e.r; r++) for (const c of cols){ const cell = ws[XLSX.utils.encode_cell({r,c})]; if (cell && cell.t==='n') cell.z = '#,##0.##'; } }
@@ -3153,8 +3154,9 @@ async function patientModal(ma){
   try {
     const vs = []; for (let i=0;i<refs.length;i+=10){ vs.push(...(await Promise.all(refs.slice(i,i+10).map(getVisitByRef)))); if (!$('#pmList')) return; }
     const ok = vs.filter(Boolean);
-    $('#pmList').innerHTML = ok.map((v,i) => `<div class="hc" style="margin-bottom:10px">${visitDetailHTML(v)}<div class="actions" style="margin-top:6px">${dxBox(v)}<button class="btn sm" data-pi="${i}">🖨 In toa</button></div></div>`).join('') || '<div class="sm">Chưa có lần khám nào.</div>';
+    $('#pmList').innerHTML = ok.map((v,i) => `<div class="hc" style="margin-bottom:10px">${visitDetailHTML(v)}<div class="actions" style="margin-top:6px">${dxBox(v)}<button class="btn sm" data-pi="${i}">🖨 In toa</button><button class="btn sm" data-ph="${i}" title="${HD_TIP}">🧾 In hóa đơn</button></div></div>`).join('') || '<div class="sm">Chưa có lần khám nào.</div>';
     $$('#pmList [data-pi]').forEach(b => b.onclick = () => printRx(ok[+b.dataset.pi]));
+    $$('#pmList [data-ph]').forEach(b => b.onclick = () => printHd(ok[+b.dataset.ph]));
   } catch(e){ const b = $('#pmList'); if (b) b.innerHTML = '<div class="sm bad">Không tải được lịch sử.</div>'; }
 }
 
@@ -3708,7 +3710,7 @@ function rCaiDat(){
     <p class="sm" style="margin-top:0">Toa in giống mẫu “Toa thuốc” cũ: họ tên, năm sinh, chẩn đoán, từng thuốc kèm số lượng và cách uống (Sáng 1 viên – Chiều 1 viên), dặn dò, ngày khám. Mặc định không in giá và không in dòng “Khám bệnh”.</p>
     <div class="field"><label for="cTemW">Khổ tem dán túi thuốc (rộng × cao)</label><div class="tem-wh"><input type="number" id="cTemW" min="20" max="80" step="any" value="${tz.w}" aria-label="Rộng tem (mm)"><span>×</span><input type="number" id="cTemH" min="10" max="100" step="any" value="${tz.h}" aria-label="Cao tem (mm)"><span>mm</span></div></div>
     <div class="field"><label for="cHdKho">Khổ giấy hóa đơn (máy in nhiệt, VD Xprinter)</label><select id="cHdKho"><option value="80" ${hdKho(st)===80?'selected':''}>Cuộn 80mm</option><option value="58" ${hdKho(st)===58?'selected':''}>Cuộn 58mm</option></select></div>
-    <p class="sm" style="margin-top:0">Nút “🧾 In hóa đơn” ở Soạn thuốc in tên phòng khám, địa chỉ, điện thoại (lấy ở mục Thông tin phòng khám), họ tên, năm sinh và số tiền. Khi in, chọn máy Xprinter, Lề: Không có, bỏ tích “Đầu trang và chân trang”.</p>
+    <p class="sm" style="margin-top:0">Nút “🧾 In hóa đơn” (cạnh mọi nút In toa) in tên phòng khám, địa chỉ, điện thoại (lấy ở mục Thông tin phòng khám), họ tên, năm sinh và số tiền. Khi in, chọn máy Xprinter, Lề: Không có, bỏ tích “Đầu trang và chân trang”.</p>
     <p class="sm" style="margin-top:0">Nút “🏷 In tem” cạnh nút In toa in tên, tuổi và giá tiền ra máy in tem (VD: CLabel CT221B). Cài driver máy in tem trên máy tính và đặt khổ giấy trong driver đúng bằng khổ tem; khi in, chọn máy in tem trong hộp thoại in.</p>
     <div class="actions"><button class="btn" id="cRxTest">🖨 In thử toa mẫu</button><button class="btn" id="cTemTest">🏷 In thử tem</button><button class="btn" id="cHdTest">🧾 In thử hóa đơn</button><button class="btn" id="cNotice">🖨 In thông báo lịch khám</button><button class="btn primary" id="cSave2">Lưu</button></div></div>
   <div class="card"><h2>Bệnh án ngoại trú <span class="hint">in trên mẫu 15/BV-01</span></h2>
