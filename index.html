@@ -2983,13 +2983,13 @@ function hdHTML(v){
   const f = nho ? {pk: 12, tx: 9.5, ct: 8.5, ten: 11, tien: 15} : {pk: 15, tx: 11, ct: 10, ten: 13, tien: 19}; // cỡ chữ (pt)
   const ct = st.hdChiTiet ? hdLines(v) : [];
   const ctHTML = ct.length ? `<hr><table class="ct"><thead><tr><th>Nội dung</th><th class="n">SL</th><th class="n">Tiền</th></tr></thead><tbody>${ct.map(x => `<tr><td>${esc(x.ten)}</td><td class="n">${esc(x.sl)}</td><td class="n">${x.tien < 0 ? '−' + fmt(-x.tien) : fmt(x.tien)}</td></tr>`).join('')}</tbody></table>` : '';
-  // Chiều dài giấy: ước trước, rồi đo đúng nội dung sau khi dựng (giấy cuộn không bị kéo dài trắng)
-  const perLine = nho ? 30 : 42, lines = s => Math.max(1, Math.ceil(s.length / perLine));
-  const h0 = Math.ceil(30 + lines(pk) * 6 + (dc ? lines(dc) * 5 : 0) + 10 + ct.length * 5 + (glv ? lines('Giờ làm việc: ' + glv) * 5 : 0) + 18);
-  return `<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8"><title>Hóa đơn ${esc(v.ten)}</title><style id="pg">@page{size:${w}mm ${h0}mm;margin:0}</style><style>
+  // Không đặt khổ trang: dùng khổ giấy chọn trong hộp thoại in (Xprinter: 80(72.1) x 3276 mm = giấy cuộn, in tới đâu cắt tới đó).
+  // Nếu web tự đặt khổ khác khổ giấy của máy in, trình duyệt sẽ đặt hóa đơn vào giữa tờ (trắng phía trên).
+  return `<!DOCTYPE html><html lang="vi"><head><meta charset="utf-8"><title>Hóa đơn ${esc(v.ten)}</title><style>
+@page{margin:0}
 *{box-sizing:border-box}html,body{margin:0;padding:0}
-body{font-family:Arial,Helvetica,sans-serif;color:#000;width:${w}mm}
-.hd{width:${rong}mm;margin:0 auto;padding:3mm 0 4mm;font-size:${f.tx}pt;line-height:1.3}
+body{font-family:Arial,Helvetica,sans-serif;color:#000}
+.hd{width:100%;max-width:${rong}mm;margin:0 auto;padding:2mm 1mm 4mm;font-size:${f.tx}pt;line-height:1.3}
 .c{text-align:center}.pk{font-size:${f.pk}pt;font-weight:bold;text-transform:uppercase;line-height:1.2}
 hr{border:0;border-top:1px dashed #000;margin:2.5mm 0}
 .r{display:flex;justify-content:space-between;gap:3mm;align-items:baseline;margin:1mm 0}.r b{text-align:right}
@@ -3002,7 +3002,7 @@ ${pk ? `<div class="c pk">${esc(pk)}</div>` : ''}${dc ? `<div class="c">${esc(dc
 <hr><div class="r"><span>Họ tên</span><b class="ten">${esc(v.ten || '')}</b></div><div class="r"><span>Năm sinh</span><b>${esc(v.namSinh || '')}</b></div>
 ${ctHTML}<hr><div class="r"><span>Số tiền</span><b class="tien">${esc(tien)}</b></div>
 <hr>${glv ? `<div class="ft">Giờ làm việc: ${esc(glv)}</div>` : ''}<div class="ft">Khám lại khi có bất thường</div>
-</div><script>(function(){var e=document.querySelector('.hd');if(!e)return;var h=Math.ceil(e.getBoundingClientRect().height*25.4/96)+2;document.getElementById('pg').textContent='@page{size:${w}mm '+h+'mm;margin:0}';})();<\/script></body></html>`;
+</div></body></html>`;
 }
 function printHd(v){ printHTML(hdHTML(v)); }
 // Tờ thông báo lịch khám (như các ô "LỊCH KHÁM BỆNH TUẦN TIẾP THEO" trong Google Sheets cũ)
@@ -3738,7 +3738,7 @@ function rCaiDat(){
     <div class="field"><label for="cGLV">Giờ làm việc — in cuối hóa đơn (để trống thì không in)</label><input type="text" id="cGLV" value="${esc(st.gioLamViec)}" placeholder="VD: Chủ nhật hằng tuần từ 7 giờ sáng đến 5 giờ chiều"></div>
     <label class="check"><input type="checkbox" id="cHdCT" ${st.hdChiTiet ? 'checked' : ''}> In chi tiết trên hóa đơn: khám bệnh, thuốc uống (tên, SL, tiền), thuốc chích/truyền ghi “Thủ thuật” kèm tiền</label>
     <p class="sm" style="margin-top:4px">Muốn thuốc chích/truyền ghi chữ khác “Thủ thuật” (VD: Tiêm khớp, Truyền dịch): vào tab Thuốc, bấm mẫu kê đó, điền ô “Tên ghi trên hóa đơn”.</p>
-    <p class="sm" style="margin-top:0">Nút “🧾 In hóa đơn” (cạnh mọi nút In toa) in tên phòng khám, địa chỉ, điện thoại (lấy ở mục Thông tin phòng khám), họ tên, năm sinh, số tiền; cuối hóa đơn in giờ làm việc và “Khám lại khi có bất thường”. Khi in, chọn máy Xprinter, Lề: Không có, bỏ tích “Đầu trang và chân trang”.</p>
+    <p class="sm" style="margin-top:0">Nút “🧾 In hóa đơn” (cạnh mọi nút In toa) in tên phòng khám, địa chỉ, điện thoại (lấy ở mục Thông tin phòng khám), họ tên, năm sinh, số tiền; cuối hóa đơn in giờ làm việc và “Khám lại khi có bất thường”. Khi in, chọn máy Xprinter, Khổ giấy: 80(72.1) x 3276 mm (cuộn 58mm: 58(48) x 3276 mm), Lề: Không có, bỏ tích “Đầu trang và chân trang”.</p>
     <p class="sm" style="margin-top:0">Nút “🏷 In tem” cạnh nút In toa in tên, tuổi và giá tiền ra máy in tem (VD: CLabel CT221B). Cài driver máy in tem trên máy tính và đặt khổ giấy trong driver đúng bằng khổ tem; khi in, chọn máy in tem trong hộp thoại in.</p>
     <div class="actions"><button class="btn" id="cRxTest">🖨 In thử toa mẫu</button><button class="btn" id="cTemTest">🏷 In thử tem</button><button class="btn" id="cHdTest">🧾 In thử hóa đơn</button><button class="btn" id="cNotice">🖨 In thông báo lịch khám</button><button class="btn primary" id="cSave2">Lưu</button></div></div>
   <div class="card"><h2>Bệnh án ngoại trú <span class="hint">in trên mẫu 15/BV-01</span></h2>
