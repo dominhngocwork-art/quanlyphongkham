@@ -639,6 +639,14 @@ function confirmBox(title, msg, yes){
     m.querySelector('[data-a=yes]').onclick = () => { res(true); closeModal(); };
   });
 }
+// Hộp báo chỉ có nút OK (không chặn thao tác, bấm OK là làm tiếp)
+function okBox(title, msg){
+  return new Promise(res => {
+    const m = openModal(`<h3>${esc(title)}</h3><p class="muted" style="margin:0 0 16px">${esc(msg)}</p><div class="actions"><button class="btn primary" data-a="ok">OK</button></div>`);
+    S._mc = () => res(true);
+    m.querySelector('[data-a=ok]').onclick = () => { res(true); closeModal(); };
+  });
+}
 // Hộp hỏi nhiều lựa chọn: trả về khóa của nút được bấm, null nếu Hủy / Esc
 function choiceBox(title, msg, opts){
   return new Promise(res => {
@@ -858,7 +866,7 @@ function subscribeDay(){
   const onData = s => {
     S.visits = s.docs.map(d => Object.assign({}, d.data(), {id:d.id})).sort((a,b) => (a.stt||0)-(b.stt||0));
     if (!s.metadata.fromCache && !S.dayLoaded){ S.dayLoaded = true; clearTimeout(S.dayTimer); if ($('#banner').classList.contains('warn')) setBanner(''); }
-    scheduleRender();
+    scheduleRender(); khBsWatch();
   };
   const onErr = e => { console.error(e); clearTimeout(S.dayTimer); setBanner(e && e.code === 'resource-exhausted' ? errMsg(e) : 'Lỗi tải dữ liệu: ' + (e && e.code), 'warn'); };
   const q = S.db.collection(visitPath(S.day));
@@ -1076,6 +1084,7 @@ window.addEventListener('hashchange', applyRoute);
 /* ================= render dispatcher ================= */
 let lastRoute = null;
 function renderAll(force){
+  if (S.route !== 'soan-thuoc' && S.soXem) soXemSet(null); // rời tab Soạn thuốc: thôi báo đang mở toa
   $('#hName').textContent = S.settings.tenPK || 'Phòng khám';
   const nk = S.visits.filter(v => v.trangThai==='cho-kham').length, ns = S.visits.filter(v => v.trangThai==='cho-soan').length;
   const ck = $('#cnt-kham'), cs = $('#cnt-soan'); ck.hidden = !nk; ck.textContent = nk; cs.hidden = !ns; cs.textContent = ns; baBadge();
@@ -1632,6 +1641,9 @@ function dvEdit(g){
 function rKham(){
   const el = $('#v-kham-benh');
   const docs = S.settings.bacSi || [];
+  // Vẽ lại (máy khác phát số, gửi toa…) không làm danh sách chờ khám / danh mục chọn nhanh nhảy về đầu
+  const oq = el.querySelector('.kh-q'), od = el.querySelector('#khDm');
+  if (oq && oq.clientHeight) S.khTop = {q: oq.scrollTop, d: od ? od.scrollTop : 0};
   el.innerHTML = `<div class="cols c-exam">
     <div class="kh-side"><div class="card kh-q">
       <div class="field"><label for="khBS">Bác sĩ khám</label><select id="khBS"><option value="">— Chọn bác sĩ —</option>${docs.map(d => `<option ${d===S.bacSi?'selected':''}>${esc(d)}</option>`).join('')}${S.bacSi && !docs.includes(S.bacSi)?`<option selected>${esc(S.bacSi)}</option>`:''}</select></div>
@@ -1642,6 +1654,14 @@ function rKham(){
   $('#khBS').onchange = e => { S.bacSi = e.target.value; lsSet(lsK('pk-bacsi'), S.bacSi); };
   const sw = $('#khMpSw'); if (sw) sw.onclick = khMpSwitch;
   bindKhQueue(); bindKhDm(); bindKhMain();
+  khScrollKeep();
+}
+function khScrollKeep(){
+  const q = $('#v-kham-benh .kh-q'), d = $('#khDm'), t = S.khTop || {};
+  const put = (e, v) => { if (!e || !v) return; e.scrollTop = v; if (Math.abs(e.scrollTop - v) > 1) requestAnimationFrame(() => { e.scrollTop = v; }); };
+  put(q, t.q); put(d, t.d);
+  const save = () => { if (q && q.isConnected && q.clientHeight) S.khTop = {q: q.scrollTop, d: d ? d.scrollTop : 0}; };
+  if (q) q.onscroll = save; if (d) d.onscroll = save;
 }
 // Dòng báo ngày khám miễn phí: ở đầu Khám bệnh khi chưa mở ai, trong khung Khám & kê đơn khi đang mở bệnh nhân, kèm nút chuyển riêng bệnh nhân đang mở sang khám thường (và chuyển lại)
 function khMpHTML(){
@@ -1994,10 +2014,12 @@ async function loadHistory(ma, curId){
 async function openExam(id){
   const v = S.visits.find(x => x.id === id); if (!v) return;
   if (S.draft && S.draft.id !== id && S.draft._dirty !== false){ /* switching: drafts are not auto-saved */ }
-  if (v.trangThai === 'dang-kham' && v.bacSi && S.bacSi && v.bacSi !== S.bacSi){
-    if (!(await confirmBox('Bệnh nhân đang được khám', `${v.ten} đang được ${v.bacSi} khám. Vẫn mở?`, 'Vẫn mở'))) return;
-  }
   if (!S.bacSi){ toast('Hãy chọn bác sĩ khám trước.'); $('#khBS')?.focus(); return; }
+  // Bác sĩ khác đang khám: chỉ báo, bấm OK là mở và kê, gửi toa bình thường (không chặn)
+  const cur = await khFresh(v);
+  if (cur.trangThai === 'dang-kham' && cur.bacSi && cur.bacSi !== S.bacSi){
+    await okBox('Bệnh nhân đang được khám', `${v.ten} đang được ${cur.bacSi} khám${cur.gioKham ? ' (mở lúc ' + hhmm(cur.gioKham) + ')' : ''}. Bấm OK để tiếp tục — bạn vẫn xem, sửa và gửi toa được.`);
+  }
   S.selKham = id; khEndEdit();
   const thuoc = (v.thuoc && v.thuoc.length) ? JSON.parse(JSON.stringify(v.thuoc)) : [];
   const feeAdded = ensureFee(thuoc) && thuoc.length > 1; // toa đã kê mà chưa có dòng Khám bệnh: thêm ở đầu toa và báo
@@ -2009,14 +2031,61 @@ async function openExam(id){
   S.draft.gtOn = +v.giamTien > 0; S.draft.gtTien = +v.giamTien || 0; S.draft.gtLyDo = v.giamTienLyDo || ''; S.draft.giamTien = S.draft.gtOn ? S.draft.gtTien : 0;
   S.draft.khamThuong = !!v.khamThuong;
   S.draft.mienPhi = v.mienPhi != null ? !!v.mienPhi : isFreeDay(v.ngay) && !v.khamThuong && !(v.thuoc && v.thuoc.length); // toa đã lưu thì giữ như đã lưu
-  if (v.trangThai === 'cho-kham'){ try { await patchVisit(v, {trangThai:'dang-kham', bacSi:S.bacSi, gioKham:nowISO()}); } catch(e){ toast(errMsg(e)); } }
+  S.draft._bsThay = ''; // bác sĩ khác mở cùng lúc: báo một lần (khBsWatch)
+  khDraftRestore(v);
+  if (cur.trangThai === 'cho-kham'){ try { await patchVisit(v, {trangThai:'dang-kham', bacSi:S.bacSi, gioKham:nowISO()}); } catch(e){ toast(errMsg(e)); } }
   rKham(); window.scrollTo({top:0, behavior:'smooth'});
   if (feeAdded) toast('Toa này chưa có dòng Khám bệnh nên đã thêm sẵn ' + money(phiKham()) + ' ở đầu toa.', true);
 }
+// Trạng thái mới nhất của lượt khám trên máy chủ (để biết bác sĩ khác vừa mở cùng lúc); mạng chậm thì dùng bản đang có
+async function khFresh(v){
+  if (!(S.db && S.db._fire) || !navigator.onLine) return v;
+  try {
+    const s = await Promise.race([S.db.collection(visitPath(v.ngay)).doc(v.id).get({source: 'server'}), sleep(1500).then(() => null)]);
+    return s && s.exists ? Object.assign({}, v, s.data()) : v;
+  } catch(e){ return v; }
+}
+// Đang mở bệnh nhân mà bác sĩ khác cũng vừa mở (hai người bấm gần như cùng lúc): báo một lần, không chặn
+function khBsWatch(){
+  const d = S.draft; if (!d || S.route !== 'kham-benh') return;
+  const v = S.visits.find(x => x.id === d.id);
+  if (!v || v.trangThai !== 'dang-kham' || !v.bacSi || v.bacSi === S.bacSi || d._bsThay === v.bacSi) return;
+  d._bsThay = v.bacSi;
+  okBox('Bác sĩ khác cũng đang khám', `${v.ten} vừa được ${v.bacSi} mở khám trên máy khác. Bạn vẫn kê và gửi toa được; toa nào gửi sau sẽ là toa cuối cùng ở quầy thuốc.`);
+}
+/* ---- Tự lưu toa đang kê (chưa gửi) trên máy này: tải lại trang, mất điện, lỡ bấm sang bệnh nhân khác vẫn khôi phục được ---- */
+const NHAP_KEY = id => 'pk-nhap:' + (S.cn || 'cn1') + ':' + id;
+const nhapPick = d => { const o = {}; Object.keys(d).forEach(k => { if (!/^(_|id$|ngay$|maBN$|prevStatus$)/.test(k)) o[k] = d[k]; }); return o; };
+function khDraftSave(){
+  const d = S.draft; if (!d || !d.id) return;
+  const j = JSON.stringify(nhapPick(d));
+  if (j === d._j0){ if (d._jSaved){ try { localStorage.removeItem(NHAP_KEY(d.id)); } catch(e){} d._jSaved = ''; } return; }
+  if (j === d._jSaved) return;
+  try { localStorage.setItem(NHAP_KEY(d.id), JSON.stringify({ngay: d.ngay, luc: nowISO(), d: nhapPick(d)})); d._jSaved = j; } catch(e){}
+}
+function khDraftDrop(id){ try { localStorage.removeItem(NHAP_KEY(id)); } catch(e){} if (S.draft && S.draft.id === id){ S.draft._jSaved = ''; S.draft._j0 = JSON.stringify(nhapPick(S.draft)); } }
+function khDraftRestore(v){
+  const d = S.draft; d._j0 = JSON.stringify(nhapPick(d)); d._jSaved = '';
+  let sv = null; try { sv = JSON.parse(localStorage.getItem(NHAP_KEY(v.id)) || 'null'); } catch(e){}
+  if (!sv || !sv.d || sv.ngay !== v.ngay) return;
+  const sent = v.gioSua || v.gioGui || ''; // toa đã gửi sau lúc lưu nháp: nháp cũ, bỏ
+  if ((sent && sent > sv.luc) || JSON.stringify(sv.d) === d._j0){ khDraftDrop(v.id); return; }
+  setTimeout(async () => {
+    if (!S.draft || S.draft.id !== v.id) return;
+    if (await confirmBox('Khôi phục toa đang kê dở?', `Máy này còn toa của ${v.ten} đang kê dở, chưa lưu lên máy chủ (lúc ${hhmm(sv.luc)}). Khôi phục để kê tiếp?`, 'Khôi phục')){
+      if (!S.draft || S.draft.id !== v.id) return;
+      Object.assign(S.draft, sv.d); S.draft._jSaved = JSON.stringify(nhapPick(S.draft)); rKham(); toast('Đã khôi phục toa đang kê dở.');
+    } else khDraftDrop(v.id);
+  }, 50);
+}
+setInterval(khDraftSave, 1500);
+window.addEventListener('beforeunload', khDraftSave);
+window.addEventListener('pagehide', khDraftSave);
+(function nhapDon(){ try { const lim = Date.now() - 3 * 86400000; for (let i = localStorage.length - 1; i >= 0; i--){ const k = localStorage.key(i); if (!k || !k.startsWith('pk-nhap:')) continue; let o = null; try { o = JSON.parse(localStorage.getItem(k)); } catch(e){} if (!o || !o.luc || Date.parse(o.luc) < lim) localStorage.removeItem(k); } } catch(e){} })();
 // Đóng khung khám mà không đổi trạng thái (bệnh nhân đang khám vẫn ở mục Đang khám)
 function closeExam(){ S.draft = null; S.selKham = null; khEndEdit(); rKham(); }
 async function cancelExam(){
-  const d = S.draft; if (!d) return; const v = S.visits.find(x => x.id === d.id);
+  const d = S.draft; if (!d) return; const v = S.visits.find(x => x.id === d.id); khDraftDrop(d.id);
   if (v && v.trangThai === 'dang-kham'){ try { await patchVisit(v, {trangThai:'cho-kham'}); } catch(e){} }
   S.draft = null; S.selKham = null; khEndEdit(); rKham();
 }
@@ -2058,6 +2127,7 @@ async function saveExam(send){
   const btns = $$('#khMain .kh-rxh button, #khMain .kh-btns button'); btns.forEach(b => b.disabled = true);
   try {
     const kd = await patchVisit(v, patch);
+    khDraftDrop(v.id);
     S.histCache.delete(`${v.ngay}/${v.id}`);
     if (send){ await linkVisitToPatient(Object.assign({}, v, patch)); baEnsure(Object.assign({}, v, patch)); const mpd = examFree(v.ngay), ad = await addNewDrugsToCatalog(patch.thuoc, mpd), dmT = mpd ? DM_MP : 'Danh mục thuốc';
       toast(`${patch.suaLan ? 'Đã gửi lại toa sửa lần ' + patch.suaLan : 'Đã gửi soạn thuốc'}: ${pad(v.stt,3)} ${v.ten} — ${money(tongTien)}${ad.n ? ` · đã thêm ${ad.n} mục mới vào ${dmT}` : ''}${ad.denied ? ` · ${ad.denied} mục mới chưa vào ${dmT} (tài khoản chưa có quyền mục này)` : ''}${ad.fail ? ` · ${ad.fail} mục mới chưa thêm được vào ${dmT}` : ''}${khoNote(kd)}`, !!(ad.n || ad.denied || ad.fail || khoNote(kd))); S.draft = null; S.selKham = null; rKham();
@@ -2738,15 +2808,39 @@ function bindBacSi(){
 }
 
 /* ================= SOẠN THUỐC ================= */
+/* ---- Soạn thuốc: biết máy khác đang mở xem toa nào (không khóa). Mỗi máy ghi xem.<mã máy> = {ten, luc} vào lượt khám
+   khi mở toa, xóa khi chuyển toa / Đã xong / rời tab / đóng trang. Quá 15 phút không tính. ---- */
+const MAY_ID = (() => { let k = lsGet('pk-may'); if (!k){ k = 'm' + uid(); lsSet('pk-may', k); } return k; })();
+const XEM_TTL = 15 * 60000;
+const xemKhac = v => Object.entries((v && v.xem) || {}).filter(([k, o]) => k !== MAY_ID && o && o.luc && nowMs() - Date.parse(o.luc) < XEM_TTL).map(([, o]) => o);
+const xemTen = () => S.me && S.me.email ? userName(S.me.email) : 'máy khác';
+async function xemGhi(v, on){
+  if (!v) return;
+  try {
+    const ref = S.db.collection(visitPath(v.ngay)).doc(v.id);
+    if (S.db._fire) await ref.update({['xem.' + MAY_ID]: on ? {ten: xemTen(), luc: nowISO()} : firebase.firestore.FieldValue.delete()});
+    else { const xem = Object.assign({}, v.xem || {}); if (on) xem[MAY_ID] = {ten: xemTen(), luc: nowISO()}; else delete xem[MAY_ID]; await ref.update({xem}); }
+  } catch(e){ console.warn(e); }
+}
+// Ghi máy này đang mở toa nào (chỉ khi đổi toa), xóa ở toa cũ
+function soXemSet(id){
+  if (S.soXem === id) return;
+  const old = S.soXem && S.visits.find(x => x.id === S.soXem); S.soXem = id || null;
+  if (old) xemGhi(old, false);
+  const v = id && S.visits.find(x => x.id === id); if (v && v.trangThai === 'cho-soan') xemGhi(v, true);
+}
+window.addEventListener('pagehide', () => { if (S.soXem) soXemSet(null); });
 function rSoan(){
   const el = $('#v-soan-thuoc');
   const wait = S.visits.filter(v => v.trangThai === 'cho-soan');
   const done = S.visits.filter(v => v.trangThai === 'xong');
   if (S.selSoan && !S.visits.some(v => v.id === S.selSoan)) S.selSoan = null;
-  if (!S.selSoan && wait.length) S.selSoan = wait[0].id;
+  if (!S.selSoan && wait.length) S.selSoan = (wait.find(x => !xemKhac(x).length) || wait[0]).id; // tự chọn toa chưa có máy khác mở
   const v = S.visits.find(x => x.id === S.selSoan);
+  soXemSet(v && v.trangThai === 'cho-soan' ? v.id : null);
+  const xk = x => x.trangThai === 'cho-soan' && xemKhac(x).length ? ` <span class="tag" title="Đang mở trên máy khác: ${esc(xemKhac(x).map(o => o.ten + ' từ ' + hhmm(o.luc)).join(', '))}">👁 đang mở</span>` : '';
   const sua = x => +x.suaLan > 1 ? ` <span class="tag red">đã sửa lần ${+x.suaLan}</span>` : '';
-  const it = x => `<div class="qi ${S.selSoan===x.id?'on':''}" data-v="${esc(x.id)}"><div class="stt num">${pad(x.stt,3)}</div><div class="grow"><div class="nm">${esc(x.ten)} <span class="yr">${esc(x.namSinh)}</span>${sua(x)}</div><div class="meta num">${+x.tongTien >= BIG_BILL ? `<b class="big-bill">${fmt(x.tongTien)}</b>` : fmt(x.tongTien)}</div></div></div>`;
+  const it = x => `<div class="qi ${S.selSoan===x.id?'on':''}" data-v="${esc(x.id)}"><div class="stt num">${pad(x.stt,3)}</div><div class="grow"><div class="nm">${esc(x.ten)} <span class="yr">${esc(x.namSinh)}</span>${sua(x)}${xk(x)}</div><div class="meta num">${+x.tongTien >= BIG_BILL ? `<b class="big-bill">${fmt(x.tongTien)}</b>` : fmt(x.tongTien)}</div></div></div>`;
   let main;
   if (!v) main = `<div class="card empty"><h3>Không có toa chờ soạn</h3><p>Toa sẽ hiện ở đây ngay khi bác sĩ bấm "Gửi soạn thuốc".</p></div>`;
   else {
@@ -2775,7 +2869,11 @@ function rSoan(){
   el.innerHTML = `<div class="cols c-disp"><div class="card"><div class="qhl st-cho-soan"><span>Chờ soạn thuốc</span><span class="qc num">${wait.length}</span></div><div class="q">${wait.map(it).join('') || '<div class="sm">Trống.</div>'}</div>
     <details class="q-done" id="soXong"${S.soXongMo ? ' open' : ''}><summary class="qhl st-xong" title="Bấm để xem hoặc ẩn danh sách đã xong"><span>Đã xong${done.length ? '<span class="qhint">bấm để xem</span>' : ''}</span><span class="qc num">${done.length}</span></summary><div class="q">${done.slice().reverse().map(it).join('') || '<div class="sm">Chưa có.</div>'}</div></details></div><div>${main}</div></div>`;
   $('#soXong').ontoggle = e => { S.soXongMo = e.target.open; }; // nhớ đang mở hay thu gọn khi danh sách cập nhật
-  $$('#v-soan-thuoc [data-v]').forEach(q => q.onclick = () => { S.selSoan = q.dataset.v; rSoan(); });
+  $$('#v-soan-thuoc [data-v]').forEach(q => q.onclick = () => {
+    const x = S.visits.find(t => t.id === q.dataset.v), o = x ? xemKhac(x) : [];
+    S.selSoan = q.dataset.v; rSoan();
+    if (o.length && x.trangThai === 'cho-soan') okBox('Có người đang soạn toa thuốc này', `Toa số ${pad(x.stt,3)} – ${x.ten} đang được mở trên máy khác (${o.map(t => t.ten + ' từ ' + hhmm(t.luc)).join(', ')}). Kiểm tra lại để tránh soạn trùng.`);
+  });
   if (!v) return;
   const dn = $('#soDone'); if (dn) dn.onclick = async () => { try { await patchVisit(v, {trangThai:'xong', gioXong:nowISO()}); toast(`Xong: ${pad(v.stt,3)} ${v.ten}`); S.selSoan = null; } catch(e){ toast(errMsg(e)); } };
   const un = $('#soUndo'); if (un) un.onclick = async () => { try { await patchVisit(v, {trangThai:'cho-soan'}); } catch(e){ toast(errMsg(e)); } };
