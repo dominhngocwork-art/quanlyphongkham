@@ -866,7 +866,7 @@ function subscribeDay(){
   const onData = s => {
     S.visits = s.docs.map(d => Object.assign({}, d.data(), {id:d.id})).sort((a,b) => (a.stt||0)-(b.stt||0));
     if (!s.metadata.fromCache && !S.dayLoaded){ S.dayLoaded = true; clearTimeout(S.dayTimer); if ($('#banner').classList.contains('warn')) setBanner(''); }
-    scheduleRender(); khBsWatch();
+    scheduleRender();
   };
   const onErr = e => { console.error(e); clearTimeout(S.dayTimer); setBanner(e && e.code === 'resource-exhausted' ? errMsg(e) : 'Lỗi tải dữ liệu: ' + (e && e.code), 'warn'); };
   const q = S.db.collection(visitPath(S.day));
@@ -2014,12 +2014,10 @@ async function loadHistory(ma, curId){
 async function openExam(id){
   const v = S.visits.find(x => x.id === id); if (!v) return;
   if (S.draft && S.draft.id !== id && S.draft._dirty !== false){ /* switching: drafts are not auto-saved */ }
-  if (!S.bacSi){ toast('Hãy chọn bác sĩ khám trước.'); $('#khBS')?.focus(); return; }
-  // Bác sĩ khác đang khám: chỉ báo, bấm OK là mở và kê, gửi toa bình thường (không chặn)
-  const cur = await khFresh(v);
-  if (cur.trangThai === 'dang-kham' && cur.bacSi && cur.bacSi !== S.bacSi){
-    await okBox('Bệnh nhân đang được khám', `${v.ten} đang được ${cur.bacSi} khám${cur.gioKham ? ' (mở lúc ' + hhmm(cur.gioKham) + ')' : ''}. Bấm OK để tiếp tục — bạn vẫn xem, sửa và gửi toa được.`);
+  if (v.trangThai === 'dang-kham' && v.bacSi && S.bacSi && v.bacSi !== S.bacSi){
+    if (!(await confirmBox('Bệnh nhân đang được khám', `${v.ten} đang được ${v.bacSi} khám. Vẫn mở?`, 'Vẫn mở'))) return;
   }
+  if (!S.bacSi){ toast('Hãy chọn bác sĩ khám trước.'); $('#khBS')?.focus(); return; }
   S.selKham = id; khEndEdit();
   const thuoc = (v.thuoc && v.thuoc.length) ? JSON.parse(JSON.stringify(v.thuoc)) : [];
   const feeAdded = ensureFee(thuoc) && thuoc.length > 1; // toa đã kê mà chưa có dòng Khám bệnh: thêm ở đầu toa và báo
@@ -2031,27 +2029,10 @@ async function openExam(id){
   S.draft.gtOn = +v.giamTien > 0; S.draft.gtTien = +v.giamTien || 0; S.draft.gtLyDo = v.giamTienLyDo || ''; S.draft.giamTien = S.draft.gtOn ? S.draft.gtTien : 0;
   S.draft.khamThuong = !!v.khamThuong;
   S.draft.mienPhi = v.mienPhi != null ? !!v.mienPhi : isFreeDay(v.ngay) && !v.khamThuong && !(v.thuoc && v.thuoc.length); // toa đã lưu thì giữ như đã lưu
-  S.draft._bsThay = ''; // bác sĩ khác mở cùng lúc: báo một lần (khBsWatch)
   khDraftRestore(v);
-  if (cur.trangThai === 'cho-kham'){ try { await patchVisit(v, {trangThai:'dang-kham', bacSi:S.bacSi, gioKham:nowISO()}); } catch(e){ toast(errMsg(e)); } }
+  if (v.trangThai === 'cho-kham'){ try { await patchVisit(v, {trangThai:'dang-kham', bacSi:S.bacSi, gioKham:nowISO()}); } catch(e){ toast(errMsg(e)); } }
   rKham(); window.scrollTo({top:0, behavior:'smooth'});
   if (feeAdded) toast('Toa này chưa có dòng Khám bệnh nên đã thêm sẵn ' + money(phiKham()) + ' ở đầu toa.', true);
-}
-// Trạng thái mới nhất của lượt khám trên máy chủ (để biết bác sĩ khác vừa mở cùng lúc); mạng chậm thì dùng bản đang có
-async function khFresh(v){
-  if (!(S.db && S.db._fire) || !navigator.onLine) return v;
-  try {
-    const s = await Promise.race([S.db.collection(visitPath(v.ngay)).doc(v.id).get({source: 'server'}), sleep(1500).then(() => null)]);
-    return s && s.exists ? Object.assign({}, v, s.data()) : v;
-  } catch(e){ return v; }
-}
-// Đang mở bệnh nhân mà bác sĩ khác cũng vừa mở (hai người bấm gần như cùng lúc): báo một lần, không chặn
-function khBsWatch(){
-  const d = S.draft; if (!d || S.route !== 'kham-benh') return;
-  const v = S.visits.find(x => x.id === d.id);
-  if (!v || v.trangThai !== 'dang-kham' || !v.bacSi || v.bacSi === S.bacSi || d._bsThay === v.bacSi) return;
-  d._bsThay = v.bacSi;
-  okBox('Bác sĩ khác cũng đang khám', `${v.ten} vừa được ${v.bacSi} mở khám trên máy khác. Bạn vẫn kê và gửi toa được; toa nào gửi sau sẽ là toa cuối cùng ở quầy thuốc.`);
 }
 /* ---- Tự lưu toa đang kê (chưa gửi) trên máy này: tải lại trang, mất điện, lỡ bấm sang bệnh nhân khác vẫn khôi phục được ---- */
 const NHAP_KEY = id => 'pk-nhap:' + (S.cn || 'cn1') + ':' + id;
