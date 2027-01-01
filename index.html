@@ -350,7 +350,8 @@ details > summary.qh > span:first-child::before{content:'▸';display:inline-blo
 .ac-it:hover,.ac-it.on{background:var(--surface-2)}
 .ac-it .m{font-size:11.5px;color:var(--muted)}
 .ac-it.het{opacity:.55}
-td.c-ton input.w-ton{width:76px;min-width:0;text-align:right;padding:3px 6px}.w-ton.ton-0{color:var(--danger);font-weight:600}.c-ton{white-space:nowrap}.ton-chung{font-size:11px;margin-top:2px}
+td.c-ton input.w-ton{width:76px;min-width:0;text-align:right;padding:3px 6px}.w-ton.ton-0{color:var(--danger);font-weight:600}.c-ton{white-space:nowrap}
+.c-mv{white-space:nowrap;width:1%;padding-right:4px!important}.mv-h{cursor:grab;color:var(--muted);padding:0 4px;user-select:none}.mv-b{border:1px solid var(--border);background:var(--surface);border-radius:6px;font-size:10px;line-height:1;padding:3px 5px;margin-left:2px;cursor:pointer;color:var(--text)}.mv-b:disabled{opacity:.3;cursor:default}tr.mv-drag{opacity:.45}tr.mv-up td{box-shadow:inset 0 2px 0 var(--accent)}tr.mv-dn td{box-shadow:inset 0 -2px 0 var(--accent)}.ton-chung{font-size:11px;margin-top:2px}
 .ac-n{position:sticky;top:0;z-index:1;padding:5px 10px;font-size:11.5px;color:var(--muted);background:var(--surface);border-bottom:1px solid var(--grid)}
 .tag{display:inline-block;font-size:11px;padding:0 7px;border-radius:999px;background:var(--surface-3);color:var(--text-2);margin-left:6px;white-space:nowrap}
 .tag.red{background:var(--warn-bg);color:var(--warn-ink)}
@@ -754,7 +755,8 @@ async function withRetry(fn, tries=3){
     catch(e){ const c = e && e.code; if (i < tries-1 && (c==='unavailable' || c==='resource_exhausted' || c==='aborted')){ await sleep((c==='resource_exhausted'?1500:400)*(i+1) + Math.random()*400); continue; } throw e; }
   }
 }
-const drugSort = docs => docs.map(d => Object.assign({}, d.data(), {id:d.id})).sort((a,b) => (a.thuTu??9999)-(b.thuTu??9999) || String(a.ten).localeCompare(String(b.ten),'vi'));
+const drugCmp = (a,b) => (a.thuTu??9999)-(b.thuTu??9999) || String(a.ten).localeCompare(String(b.ten),'vi');
+const drugSort = docs => docs.map(d => Object.assign({}, d.data(), {id:d.id})).sort(drugCmp);
 function subscribeStatic(){
   S.db.doc('cauhinh/chung').onSnapshot(s => { if (s.exists) S.settings = Object.assign({}, DEFAULT_SETTINGS, s.data()); S.setOk = true; syncBaOn(); syncDayBtn(); scheduleRender(); }, e => { console.error(e); quotaBanner(e); });
   S.db.doc('cauhinh/trung').onSnapshot(s => { S.dupHidden = new Set((s.exists && s.data().an) || []); S._dupFor = null; if (S.route === 'benh-nhan') scheduleRender(); }, e => console.error(e));
@@ -3297,6 +3299,30 @@ const dmDrugs = () => S.drugs.filter(t => !!t.mp === !!S.dmMp); // danh mục đ
 const dmSegHTML = () => !dmMpShow() ? '' : `<div class="seg dm-seg" id="dmSeg" role="tablist" aria-label="Danh mục"><button data-v="" class="${S.dmMp ? '' : 'on'}">Danh mục thường</button><button data-v="1" class="${S.dmMp ? 'on' : ''}">Khám miễn phí</button></div>`;
 const dmCol = () => S.db.collection('thuoc');
 const thSegHTML = () => !canOtherDays() ? '' : `<div class="th-seg"><div class="seg" id="thSeg" role="tablist"><button data-v="dm" class="${S.thView !== 'tk' ? 'on' : ''}">Danh mục thuốc</button><button data-v="tk" class="${S.thView === 'tk' ? 'on' : ''}">Thống kê thuốc</button></div></div>`;
+/* ---- Sắp xếp danh mục thuốc: kéo thả hoặc ▲ ▼, trong cùng một nhóm (Chích, Thuốc uống…). Lưu bằng trường thuTu. ---- */
+const dmSameGroup = (a, b) => { const all = dmDrugs(), x = all.find(t => t.id === a), y = all.find(t => t.id === b); return !!(x && y) && drugGroup(x) === drugGroup(y); };
+function dmStep(id, dir){
+  const all = dmDrugs(), t = all.find(x => x.id === id); if (!t) return;
+  const same = all.filter(x => drugGroup(x) === drugGroup(t)), k = same.findIndex(x => x.id === id), o = same[k + dir];
+  if (o) dmMove(id, o.id, dir > 0);
+}
+function dmMove(id, toId, after){
+  const all = dmDrugs().slice(), i = all.findIndex(t => t.id === id); if (i < 0) return;
+  const [t] = all.splice(i, 1); let j = all.findIndex(x => x.id === toId); if (j < 0) return;
+  all.splice(after ? j + 1 : j, 0, t);
+  dmSaveOrder(all);
+}
+async function dmSaveOrder(arr){
+  const ch = arr.map((t, i) => [t.id, i]).filter(([id, i]) => { const d = S.drugs.find(x => x.id === id); return d && d.thuTu !== i; });
+  if (!ch.length) return;
+  ch.forEach(([id, i]) => { const d = S.drugs.find(x => x.id === id); if (d) d.thuTu = i; });
+  S.drugs.sort(drugCmp); rThuoc(); // đổi ngay trên màn hình, ghi lên máy chủ sau
+  try {
+    if (S.db._fire){
+      for (let k = 0; k < ch.length; k += 400){ const b = S.db._fs.batch(); ch.slice(k, k + 400).forEach(([id, i]) => b.update(S.db.collection('thuoc').doc(id), {thuTu: i})); await withRetry(() => b.commit()); }
+    } else { for (const [id, i] of ch) await withRetry(() => S.db.collection('thuoc').doc(id).update({thuTu: i})); }
+  } catch(e){ toast(errMsg(e)); }
+}
 // Ô tích Hết: thuốc có số lượng còn mà không đủ mẫu kê thì tự tích, không bỏ tích tay được (nhập thêm số lượng thì tự bỏ)
 function dmHetBox(t){
   const auto = khoShort(t), n = khoTon(t);
@@ -3318,12 +3344,13 @@ function rThuoc(){
   const q = norm(S.drugSearch); const all = dmDrugs(), wait = false;
   const list = all.filter(t => !q || norm(t.ten+' '+(t.ghiChu||'')).includes(q));
   const groups = new Map(); list.forEach(t => { const g = drugGroup(t); if (!groups.has(g)) groups.set(g, []); groups.get(g).push(t); });
+  const mv = !q; // đang tìm thì không sắp xếp (danh sách bị lọc)
   el.innerHTML = thSegHTML() + `<div class="card"><h2>${S.dmMp ? DM_MP : 'Danh mục thuốc & dịch vụ'} <span class="hint">${esc(CN_NAME[S.cn] || '')} ·</span> <span class="hint">${wait ? 'đang tải…' : all.length + ' mẫu kê'}</span><span class="sp"></span>${dmSegHTML()}${S.dmMp ? '<button class="btn sm" id="dmCopy" title="Chép các mẫu kê từ danh mục thường sang danh mục khám miễn phí">Chép từ danh mục thường…</button>' : ''}<button class="btn sm primary" id="dmAdd" ${wait ? 'disabled' : ''}>＋ Thêm</button></h2>
     ${S.dmMp ? `<p class="sm mp-note">Dùng khi kê toa vào các ngày khám miễn phí (chọn ngày ở Cài đặt). ${(S.settings.ngayMP || []).filter(d => d >= todayStr()).length ? 'Ngày sắp tới: ' + (S.settings.ngayMP || []).filter(d => d >= todayStr()).slice(0, 4).map(viDate).join(', ') + '.' : 'Chưa có ngày khám miễn phí sắp tới.'}</p>` : ''}
-    <p class="sm" style="margin-top:-6px">Mỗi dòng là một <b>mẫu kê</b> (cùng thuốc có thể có nhiều mẫu, ví dụ 7 viên hoặc 14 viên). Khi kê, dòng thuốc lấy Tiền của mẫu kê; nếu đổi số lượng/buổi/số ngày thì Tiền = Số lượng × Đơn giá.</p>
+    <p class="sm" style="margin-top:-6px">Mỗi dòng là một <b>mẫu kê</b> (cùng thuốc có thể có nhiều mẫu, ví dụ 7 viên hoặc 14 viên). Khi kê, dòng thuốc lấy Tiền của mẫu kê; nếu đổi số lượng/buổi/số ngày thì Tiền = Số lượng × Đơn giá. Sắp xếp: kéo thả dòng hoặc bấm ▲ ▼ ở cột đầu (trong cùng một nhóm); thứ tự này cũng dùng cho danh mục chọn nhanh bên Khám bệnh.</p>
     <input type="search" id="dmQ" placeholder="Tìm thuốc…" value="${esc(S.drugSearch)}" style="margin-bottom:10px">
-    ${list.length ? `<div class="scroll"><table><thead><tr><th class="c-het" title="Tích khi đang hết thuốc${S.dmMp ? '. Thuốc có nhập số lượng còn thì tự tích khi còn 0 hoặc không đủ mẫu kê' : ''}">Hết</th><th>Tên thuốc</th><th>Ghi chú</th><th class="r">SL</th>${S.dmMp ? '<th class="r c-ton" title="Số lượng thuốc còn. Bấm vào ô để nhập; để trống nếu không cần theo dõi. Các mẫu kê cùng thuốc dùng chung một số.">Còn</th>' : ''}<th class="r">Tiền</th><th class="r">Đơn giá</th><th>Cách dùng</th><th>Buổi</th><th>Mỗi lần</th><th>Ngày</th><th>Lưu ý</th></tr></thead><tbody>
-    ${[...groups.entries()].map(([g, arr]) => `<tr><td colspan="${S.dmMp ? 12 : 11}" style="background:var(--surface-2);font-weight:600">${esc(g)} <span class="sm">(${arr.length})</span></td></tr>` + arr.map(t => `<tr class="click" data-d="${esc(t.id)}"><td class="c-het">${dmHetBox(t)}</td><td><b>${esc(t.ten)}</b>${isHet(t)?'<span class="tag red">hết</span>':''}</td><td class="sm">${esc(t.ghiChu)}</td><td class="r num">${fmtQ(t.sl)}</td>${S.dmMp ? dmTonTd(t) : ''}<td class="r num">${fmt(t.tien)}</td><td class="r num">${fmt(t.donGia)}</td><td class="sm">${esc(t.cachDung)}</td><td class="sm">${esc(t.buoi)}</td><td class="sm">${esc(t.moiLan)}</td><td class="num sm">${esc(t.soNgay)}</td><td class="sm">${esc(t.luuY)}</td></tr>`).join('')).join('')}
+    ${list.length ? `<div class="scroll"><table><thead><tr><th class="c-mv" title="Sắp xếp: kéo thả dòng (máy tính) hoặc bấm ▲ ▼. Thứ tự này cũng là thứ tự trong danh mục chọn nhanh bên Khám bệnh."></th><th class="c-het" title="Tích khi đang hết thuốc${S.dmMp ? '. Thuốc có nhập số lượng còn thì tự tích khi còn 0 hoặc không đủ mẫu kê' : ''}">Hết</th><th>Tên thuốc</th><th>Ghi chú</th><th class="r">SL</th>${S.dmMp ? '<th class="r c-ton" title="Số lượng thuốc còn. Bấm vào ô để nhập; để trống nếu không cần theo dõi. Các mẫu kê cùng thuốc dùng chung một số.">Còn</th>' : ''}<th class="r">Tiền</th><th class="r">Đơn giá</th><th>Cách dùng</th><th>Buổi</th><th>Mỗi lần</th><th>Ngày</th><th>Lưu ý</th></tr></thead><tbody>
+    ${[...groups.entries()].map(([g, arr]) => `<tr><td colspan="${S.dmMp ? 13 : 12}" style="background:var(--surface-2);font-weight:600">${esc(g)} <span class="sm">(${arr.length})</span></td></tr>` + arr.map((t, k) => `<tr class="click" data-d="${esc(t.id)}"${mv ? ' draggable="true"' : ''}><td class="c-mv">${mv ? `<span class="mv-h" aria-hidden="true">⠿</span><button type="button" class="mv-b" data-mv="-1" title="Chuyển lên" aria-label="Chuyển ${esc(t.ten)} lên"${k ? '' : ' disabled'}>▲</button><button type="button" class="mv-b" data-mv="1" title="Chuyển xuống" aria-label="Chuyển ${esc(t.ten)} xuống"${k < arr.length - 1 ? '' : ' disabled'}>▼</button>` : ''}</td><td class="c-het">${dmHetBox(t)}</td><td><b>${esc(t.ten)}</b>${isHet(t)?'<span class="tag red">hết</span>':''}</td><td class="sm">${esc(t.ghiChu)}</td><td class="r num">${fmtQ(t.sl)}</td>${S.dmMp ? dmTonTd(t) : ''}<td class="r num">${fmt(t.tien)}</td><td class="r num">${fmt(t.donGia)}</td><td class="sm">${esc(t.cachDung)}</td><td class="sm">${esc(t.buoi)}</td><td class="sm">${esc(t.moiLan)}</td><td class="num sm">${esc(t.soNgay)}</td><td class="sm">${esc(t.luuY)}</td></tr>`).join('')).join('')}
     </tbody></table></div>` : wait ? '<div class="empty">Đang tải…</div>' : (S.dmMp ? `<div class="empty"><h3>${DM_MP} đang trống</h3><p>Bấm “＋ Thêm”, hoặc “Chép từ danh mục thường…” để chọn các thuốc dùng cho ngày khám miễn phí.</p></div>` : '<div class="empty"><h3>Danh mục trống</h3><p>Thêm thuốc, hoặc nhập từ Google Sheets cũ ở mục Cài đặt.</p></div>')}</div>`;
   bindThSeg();
   $$('#dmSeg button').forEach(b => b.onclick = () => { const v = !!b.dataset.v; if (v === !!S.dmMp) return; S.dmMp = v; rThuoc(); });
@@ -3332,6 +3359,20 @@ function rThuoc(){
   $('#dmAdd').onclick = () => drugModal(null);
   $$('#v-thuoc tr[data-d]').forEach(tr => tr.onclick = () => drugModal(dmDrugs().find(t => t.id === tr.dataset.d)));
   $$('#v-thuoc td.c-het').forEach(td => td.onclick = e => e.stopPropagation());
+  $$('#v-thuoc td.c-mv').forEach(td => td.onclick = e => e.stopPropagation());
+  $$('#v-thuoc [data-mv]').forEach(b => b.onclick = e => { e.stopPropagation(); dmStep(b.closest('tr').dataset.d, +b.dataset.mv); });
+  let dragId = null;
+  $$('#v-thuoc tr[draggable]').forEach(tr => {
+    tr.ondragstart = e => { dragId = tr.dataset.d; tr.classList.add('mv-drag'); try { e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', dragId); } catch(_){} };
+    tr.ondragend = () => { dragId = null; $$('#v-thuoc tr.mv-drag, #v-thuoc tr.mv-up, #v-thuoc tr.mv-dn').forEach(x => x.classList.remove('mv-drag', 'mv-up', 'mv-dn')); };
+    tr.ondragover = e => {
+      if (!dragId || dragId === tr.dataset.d || !dmSameGroup(dragId, tr.dataset.d)) return;
+      e.preventDefault(); const r = tr.getBoundingClientRect(), dn = e.clientY > r.top + r.height / 2;
+      tr.classList.toggle('mv-dn', dn); tr.classList.toggle('mv-up', !dn);
+    };
+    tr.ondragleave = () => tr.classList.remove('mv-up', 'mv-dn');
+    tr.ondrop = e => { e.preventDefault(); const dn = tr.classList.contains('mv-dn'); tr.classList.remove('mv-up', 'mv-dn'); if (dragId && dragId !== tr.dataset.d && dmSameGroup(dragId, tr.dataset.d)) dmMove(dragId, tr.dataset.d, dn); };
+  });
   $$('#v-thuoc td.c-ton').forEach(td => td.onclick = e => e.stopPropagation());
   $$('#v-thuoc [data-ton]').forEach(inp => {
     const save = async () => {
