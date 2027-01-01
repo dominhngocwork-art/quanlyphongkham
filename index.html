@@ -550,7 +550,6 @@ const nowISO = () => new Date(nowMs()).toISOString();
 const vnDate = ms => new Date(ms + (VN_OFF + new Date(ms).getTimezoneOffset()) * 60000);
 const vnNow = () => vnDate(nowMs());
 function todayStr(){ const d = vnNow(); return `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`; }
-const lechTxt = ms => { const m = Math.round(Math.abs(ms) / 60000), d = Math.floor(m / 1440), h = Math.floor(m % 1440 / 60), mi = m % 60; return [d && d + ' ngày', h && h + ' giờ', (mi || (!d && !h)) && mi + ' phút'].filter(Boolean).join(' '); };
 async function syncClock(){
   try {
     const t0 = Date.now(), r = await fetch(location.pathname + '?gio=' + t0, {method: 'HEAD', cache: 'no-store'}), t1 = Date.now();
@@ -4279,7 +4278,6 @@ async function boot(){
     const t = todayStr(), n = vnNow();
     if (S.day === t0) S.day = t; if (S.ba.day === t0) S.ba.day = t;
     if (m0 === S.tkYear * 100 + S.tkMonth){ S.tkYear = n.getFullYear(); S.tkMonth = n.getMonth() + 1; }
-    setTimeout(() => toast(`Đồng hồ máy này đang sai (lệch ${lechTxt(CLOCK_OFF)}). Web dùng giờ chuẩn Việt Nam: ${hhmm(nowISO())} ngày ${t.split('-').reverse().join('/')}.`, true), 1500);
   }
   setInterval(syncClock, 30 * 60000);
   bindHeader(); applyRoute();
